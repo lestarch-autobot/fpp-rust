@@ -63,10 +63,10 @@ impl FppLspConfig {
 
     /// Resolve this config against the directory containing the `.fpp-lsp` file
     /// into a concrete [`Workspace`].
-    pub fn resolve(&self, base_dir: &Path) -> Workspace {
+    pub fn resolve(&self, base_dir: &Path, paths: &crate::uri::Paths) -> Workspace {
         // 1. Explicit locs file wins.
         if let Some(locs) = &self.locs {
-            match locs_uri(base_dir, locs) {
+            match locs_uri(paths, base_dir, locs) {
                 Some(uri) => return Workspace::LocsFile(uri),
                 None => {
                     tracing::warn!(locs = %locs, "failed to resolve `locs` path in .fpp-lsp");
@@ -77,7 +77,7 @@ impl FppLspConfig {
         // 2. Build cache directory -> <buildCache>/locs.fpp.
         if let Some(build_cache) = &self.build_cache {
             let locs = Path::new(build_cache).join(LOCS_FILE_NAME);
-            match locs_uri(base_dir, &locs) {
+            match locs_uri(paths, base_dir, &locs) {
                 Some(uri) => return Workspace::LocsFile(uri),
                 None => {
                     tracing::warn!(build_cache = %build_cache, "failed to resolve `buildCache` locs in .fpp-lsp");
@@ -175,14 +175,27 @@ pub fn generate_config(dir: &Path) -> std::io::Result<PathBuf> {
 
 /// Compute the default build cache path relative to `dir`, honoring the F´
 /// `settings.ini` `project_root` when present.
+/// The build cache of the F Prime project that `dir` is in, relative to
+/// `dir`: `settings.ini` is looked for in `dir` and then in each directory
+/// above it, as `fprime-util` does, and `project_root` is relative to the
+/// directory that has it.
 fn default_build_cache(dir: &Path) -> String {
-    match read_fprime_project_root(dir) {
-        Some(root) if root != "." && !root.is_empty() => {
-            // Keep it forward-slashed and relative for the YAML.
-            format!("{}/{DEFAULT_BUILD_CACHE}", root.trim_end_matches('/'))
+    let mut up = String::new();
+    for settings_dir in dir.ancestors() {
+        if settings_dir.join(FPRIME_SETTINGS_FILE).is_file() {
+            return match read_fprime_project_root(settings_dir) {
+                Some(root) if Path::new(&root).is_absolute() => {
+                    format!("{}/{DEFAULT_BUILD_CACHE}", root.trim_end_matches('/'))
+                }
+                Some(root) if root != "." => {
+                    format!("{up}{}/{DEFAULT_BUILD_CACHE}", root.trim_end_matches('/'))
+                }
+                _ => format!("{up}{DEFAULT_BUILD_CACHE}"),
+            };
         }
-        _ => DEFAULT_BUILD_CACHE.to_string(),
+        up.push_str("../");
     }
+    DEFAULT_BUILD_CACHE.to_string()
 }
 
 /// Whether `uri` names a file that configures the project and is not FPP:
@@ -195,8 +208,8 @@ pub fn is_configuration(uri: &Uri) -> bool {
 }
 
 /// Build a file `Uri` for a locs path relative to `base_dir`.
-fn locs_uri(base_dir: &Path, relative: impl AsRef<Path>) -> Option<Uri> {
-    let path = crate::uri::real_path(&base_dir.join(relative));
+fn locs_uri(paths: &crate::uri::Paths, base_dir: &Path, relative: impl AsRef<Path>) -> Option<Uri> {
+    let path = paths.real_path(&base_dir.join(relative));
     let uri = crate::uri::from_file_path(&path).ok()?;
     Uri::from_str(&uri).ok()
 }
@@ -209,7 +222,10 @@ fn locs_uri(base_dir: &Path, relative: impl AsRef<Path>) -> Option<Uri> {
 /// configuration of the first folder that has one is the project; the
 /// second value is the configuration files of the other folders, which are
 /// not used (the server says so to the user, `Task::ReloadWorkspace`).
-pub fn discover(workspace_folders: Option<&[WorkspaceFolder]>) -> (Workspace, Vec<PathBuf>) {
+pub fn discover(
+    workspace_folders: Option<&[WorkspaceFolder]>,
+    paths: &crate::uri::Paths,
+) -> (Workspace, Vec<PathBuf>) {
     let Some(folders) = workspace_folders else {
         return (Workspace::None, vec![]);
     };
@@ -226,7 +242,7 @@ pub fn discover(workspace_folders: Option<&[WorkspaceFolder]>) -> (Workspace, Ve
             Ok(contents) => {
                 if let Some(cfg) = FppLspConfig::parse(&contents) {
                     tracing::info!(path = %config_path.display(), config = ?cfg, "discovered .fpp-lsp");
-                    used = Some(cfg.resolve(&root));
+                    used = Some(cfg.resolve(&root, paths));
                 }
             }
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
@@ -279,7 +295,7 @@ mod tests {
             locs: Some("custom/locs.fpp".into()),
             scan_workspace: true,
         };
-        match cfg.resolve(base) {
+        match cfg.resolve(base, &Default::default()) {
             Workspace::LocsFile(uri) => assert!(uri.as_str().ends_with("/proj/custom/locs.fpp")),
             other => panic!("expected LocsFile, got {other:?}"),
         }
@@ -292,7 +308,7 @@ mod tests {
             build_cache: Some("build-fprime-automatic-native".into()),
             ..Default::default()
         };
-        match cfg.resolve(base) {
+        match cfg.resolve(base, &Default::default()) {
             Workspace::LocsFile(uri) => {
                 assert!(
                     uri.as_str()
@@ -309,13 +325,16 @@ mod tests {
             scan_workspace: true,
             ..Default::default()
         };
-        assert_eq!(cfg.resolve(Path::new("/proj")), Workspace::Full);
+        assert_eq!(
+            cfg.resolve(Path::new("/proj"), &Default::default()),
+            Workspace::Full
+        );
     }
 
     #[test]
     fn resolve_empty_is_none() {
         assert_eq!(
-            FppLspConfig::default().resolve(Path::new("/proj")),
+            FppLspConfig::default().resolve(Path::new("/proj"), &Default::default()),
             Workspace::None
         );
     }
@@ -381,6 +400,65 @@ mod tests {
             cfg.build_cache.as_deref(),
             Some("build-fprime-automatic-native")
         );
+    }
+
+    /// `settings.ini` of a deployment is in a directory above it
+    /// (`TestDeploymentsProject/Ref` of F Prime): the build cache is there.
+    #[test]
+    fn generate_finds_settings_ini_above() {
+        let cases = [
+            (
+                "project_root: .\n",
+                "Ref",
+                "../build-fprime-automatic-native",
+            ),
+            ("", "Ref", "../build-fprime-automatic-native"),
+            (
+                "project_root: .\n",
+                "a/Ref",
+                "../../build-fprime-automatic-native",
+            ),
+            (
+                "project_root: sub\n",
+                "Ref",
+                "../sub/build-fprime-automatic-native",
+            ),
+            (
+                "project_root: /abs/\n",
+                "Ref",
+                "/abs/build-fprime-automatic-native",
+            ),
+            (
+                "project_root: sub\n",
+                ".",
+                "sub/build-fprime-automatic-native",
+            ),
+        ];
+        for (n, (root, below, expected)) in cases.into_iter().enumerate() {
+            let dir = temp_dir(&format!("settings-above-{n}"));
+            std::fs::write(dir.join("settings.ini"), format!("[fprime]\n{root}")).unwrap();
+            let deployment = dir.join(below);
+            std::fs::create_dir_all(&deployment).unwrap();
+            let path = generate_config(&deployment).unwrap();
+            let cfg = FppLspConfig::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+            assert_eq!(cfg.build_cache.as_deref(), Some(expected), "case {n}");
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    /// The nearest `settings.ini` is the one of the project.
+    #[test]
+    fn generate_uses_the_nearest_settings_ini() {
+        let dir = temp_dir("settings-nearest");
+        std::fs::write(dir.join("settings.ini"), "[fprime]\nproject_root: far\n").unwrap();
+        let project = dir.join("project");
+        std::fs::create_dir_all(project.join("Ref")).unwrap();
+        std::fs::write(project.join("settings.ini"), "[fprime]\n").unwrap();
+        assert_eq!(
+            default_build_cache(&project.join("Ref")),
+            "../build-fprime-automatic-native"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

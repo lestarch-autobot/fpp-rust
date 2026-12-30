@@ -49,7 +49,11 @@ struct LspDiagnosticsEmitterInner {
 /// The diagnostics of the analysis, as the client is told them: grouped by
 /// document, with ranges in the position encoding negotiated with the client.
 #[derive(Clone)]
-pub struct LspDiagnosticsEmitter(Arc<Mutex<LspDiagnosticsEmitterInner>>, PositionEncoding);
+pub struct LspDiagnosticsEmitter(
+    Arc<Mutex<LspDiagnosticsEmitterInner>>,
+    PositionEncoding,
+    crate::uri::Paths,
+);
 
 impl LspDiagnosticsEmitterInner {
     pub fn clear(&mut self) {
@@ -77,8 +81,8 @@ impl LspDiagnosticsEmitterInner {
 impl LspDiagnosticsEmitter {
     /// An emitter without diagnostics, for a client that counts columns in
     /// `encoding`.
-    pub fn new(encoding: PositionEncoding) -> LspDiagnosticsEmitter {
-        LspDiagnosticsEmitter(Default::default(), encoding)
+    pub fn new(encoding: PositionEncoding, paths: crate::uri::Paths) -> LspDiagnosticsEmitter {
+        LspDiagnosticsEmitter(Default::default(), encoding, paths)
     }
 
     /// Whether the text of `uri` has a syntax error
@@ -549,7 +553,7 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                     range,
                     severity: Some(diagnostic_level_to_severity(diagnostic.level)),
                     source: Some("fpp".to_owned()),
-                    message: uris_to_paths(diagnostic.message),
+                    message: uris_to_paths(&self.2, diagnostic.message),
                     related_information,
                     ..Diagnostic::default()
                 }
@@ -579,13 +583,13 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
 /// Replace each `file://` URI in `message` by its path. The server names files
 /// by URI, so a message about a file (one that cannot be opened, say) carries
 /// the URI where `fpp-check` prints the path.
-fn uris_to_paths(message: String) -> String {
+fn uris_to_paths(paths: &crate::uri::Paths, message: String) -> String {
     if !message.contains("file://") {
         return message;
     }
     message
         .split(' ')
-        .map(|word| match crate::uri::path_in_a_message(word) {
+        .map(|word| match paths.path_in_a_message(word) {
             Some(path) if word.starts_with("file://") => path.display().to_string(),
             _ => word.to_string(),
         })

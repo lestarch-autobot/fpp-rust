@@ -555,18 +555,25 @@ A file is one document to the server however the client writes its URI
 had found as `c++/a.fpp` was a second file, and each of its definitions a
 `redefinition of symbol`).
 
-- **One place.** Every URI of a message of the client is rewritten to
-  one form where the message is read (`transport::parse` calls
-  `uri::canonical_message`): each string member named `uri` or ending in
-  `Uri`, at any depth. The URIs the server makes itself
-  (`uri::from_file_path`, `uri::join_relative`) have that form. Nothing
-  after that place compares two spellings.
-- **The form.** For a `file:` URI: the path is decoded and written again,
+- **One place.** Every URI of a message of the client is replaced by the
+  URI under which the server keeps the file where the server proper reads
+  the message (`uri::Names::real_message`), and written back in the
+  spelling of the client where a message leaves
+  (`uri::Names::client_message`). The members are those of type `Uri` of
+  the protocol types, not a list of names: `uri`, every `...Uri`,
+  `target` of a document link, `href`, `document`, and the keys of
+  `changes` and `relatedDocuments`
+  (`uri::tests::every_uri_member_of_the_protocol` reads the fields from
+  the source of `lsp-types` and from `lsp_ext.rs`; Unit F review, area 2
+  F-D: `DocumentLink.target` went out as the real path). Nothing between
+  the two places compares two spellings. Up to the Unit F review the
+  transport rewrote every URI to one form first, so the spelling of the
+  client was lost before it could be kept (area 2 F-O).
+- **The form of the server.** For a `file:` URI: the real path (below),
   the characters of a path of RFC 3986 (`A-Z a-z 0-9 - . _ ~ ! $ & ' ( ) *
   + , ; = : @ /`) as they are and every other byte as `%XX` with
-  upper-case hex. The scheme is written `file`, the authority `localhost`
-  is left out, and the segments `.` and `..` are removed as text. A URI of
-  another scheme is kept as received.
+  upper-case hex, the scheme `file`, no authority. A URI of another
+  scheme is kept as received.
 - **The file system is asked: a document is the file of its real path**
   (seventeenth review, finding 2: a project opened through a link to it
   lost the framework, because the `../../` paths of the `locs.fpp` of its
@@ -575,21 +582,37 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   scan had found it under its target was a second file with
   `redefinition of symbol`). The rule, in the two places where a name of
   a file enters:
-  - *A URI of the client* (`uri::real_message`, where the message is
-    read): after the form above, the path is replaced by the path the
-    system resolves it to (`realpath`: links followed, and on a file
-    system that ignores case or normalizes names the name as the
-    directory holds it). Of a path that does not exist the longest part
-    that exists is resolved and the rest kept.
+  - *A URI of the client* (`uri::Paths::real`): the path is decoded and
+    replaced by the path the system resolves it to: links followed, `..`
+    after a link is the directory above the target of the link (macOS
+    run of the Unit F review, M5; it was removed as text before, which
+    names another file), and each name as its directory stores it. Of a
+    path that does not exist the longest part that exists is resolved
+    and the rest kept, in the spelling the server knew it by where the
+    directory folds names.
   - *A path read from disk* (the scan of the workspace, `.fpp-lsp`,
-    `locs.fpp` and its location specifiers, `include`): the same
-    function. A relative specifier is joined to the real directory of the
-    file that holds it, its `.` and `..` are removed as text (as the
-    reference does with `Path.normalize`: `lnk/../x.fpp` is `x.fpp`
-    beside the specifier), and the result is resolved.
+    `locs.fpp` and its location specifiers, `include`;
+    `uri::Paths::real_path`). A relative specifier is joined to the
+    directory of the file that holds it, its `.` and `..` are removed as
+    text (as the reference does with `Path.normalize`: `lnk/../x.fpp` is
+    `x.fpp` beside the specifier), and the result is resolved. The
+    directory is the real one where the file is reached through a linked
+    directory (the server is right there and `fpp-check` given the link
+    fails), and the directory of the link first where the file itself is
+    a link, as `fpp-check` given the link joins it (Unit F review, area 2
+    F-L; `a_linked_file_includes_as_fpp_check`, the layout
+    `inputs/linked-file` of that review, on which the reference exits
+    with 0). A link to a file is known once a path through it was
+    resolved (the scan, a location, a document).
 - **The client is answered in its own spelling** (`uri::client_message`,
   where a message is written): a document that is or was open is named
-  by the URI the client opened it by; a file below a folder of the
+  by the URI the client opened it by, byte for byte (escapes in either
+  case, `file://localhost/`, `file:/`, `//`, `.` and `..` segments:
+  `a_uri_is_answered_as_the_client_wrote_it`; area 2 F-O, macOS M6), and
+  keeps that name after `didClose` until a name of it is another file,
+  so a document closed and opened again by another name gets no list
+  under a name the client did not open
+  (`a_document_opened_again_by_another_name`; macOS M2); a file below a folder of the
   workspace by the name of the folder as the client gave it and the path
   below it. The keys of `changes` of a workspace edit are URIs and are
   written the same way. A document that is opened by another name than
@@ -616,13 +639,24 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   `cannot read the located file <path>` at the specifier.
 - **Case and normalization.** On a file system that takes `A.fpp` and
   `a.fpp`, or the composed and decomposed spelling of one name, for one
-  file, they are one document. The server folds nothing itself. On macOS
-  `realpath` gives the stored name for every spelling. On Linux, in a
-  directory of ext4 that folds (`chattr +F`), `realpath` gives a name
-  back as it was written (measured), so the server also asks which file
-  a real path is (device and file number, on Unix) and takes the path it
-  first reached that file by. A file with more than one hard link is
-  left out of that: two links are two files, as to `fpp-check`.
+  file, they are one document, named as the directory stores the name.
+  The server asks the file system and folds nothing itself for a name
+  that exists: on macOS the system gives the stored path (`F_GETPATH`,
+  which also resolves `/.vol/<device>/<number>`;
+  `a_path_of_the_volume_file_system`, macOS only); elsewhere `realpath`
+  gives a name back as it was written in a directory that folds (ext4
+  with `chattr +F`, measured), so each directory is asked for the entry
+  (`uri::Paths::stored`). The identity is the path, per component, not
+  the device and number of the file: a file that is replaced by a new
+  one (how editors and git save) is the same document, and a file that
+  is gone keeps the spelling it was known by, compared decomposed and in
+  lower case (Unit F review, area 2 F-N; macOS M4: a file renamed to
+  another spelling is named by the new one;
+  `another_spelling_of_a_file_that_is_new_or_gone`). What the server
+  remembers of paths belongs to the server, not to the process
+  (`uri::Paths`). A hard link: two links found on disk are two files, as
+  to `fpp-check`; a link that only the client names is the file found on
+  disk (`a_hard_link_from_outside_the_workspace`; macOS M5).
   `the_other_names_of_a_file` (`tests/real_paths.rs`) opens a file and a
   directory in the other case, a file and a directory in the other
   normalization, `/tmp` and `/var/tmp` beside `/private/...`, and a
@@ -630,6 +664,14 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   a folding directory (`FPP_TEST_TREES`; eight of the ten cases, the two
   of `/private` are of macOS). **Not run**: Windows; a macOS volume
   made case-sensitive fails the test rather than pass it empty.
+  **Limits.** The supervisor keeps the open documents by the URI as
+  written: a client that changes or closes a document under another
+  spelling than it opened it by is answered, but the text replayed to a
+  restarted server is the one of the spelling it opened. An editor that
+  names a linked folder by its real path (Neovim, Eglot of Emacs) shows
+  the server no link: a link that is given another target is seen only
+  when the editor names the folder again (a restart of its client;
+  `editors/nvim/README.md`, `editors/emacs/README.md`; macOS M8).
 - **Tests.** `tests/uri_forms.rs`: 19 directory names (`c++`, `a&b`,
   `a,b`, `a=b`, `a@b`, `a(b)`, `a'b`, `a!b`, `a$b`, `a;b`, a space,
   non-ASCII, brackets, `#`, `%`, `~`, `:`, `*`, plain), each opened with
@@ -653,7 +695,7 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   asks the file system for the folders and for the URIs it names; every
   name is resolved again at `fpp/reloadWorkspace`, at
   `workspace/didChangeWatchedFiles` and when a message shows a name that
-  is another file by now; `didClose` forgets the name of the document. When a name is another file, what was
+  is another file by now; a document that is closed keeps its name until then. When a name is another file, what was
   published is taken back, the files of the old path are forgotten, and
   the workspace is read again from disk. The text of an open document
   belongs to the client. The server keeps with it whether it was the text
@@ -681,7 +723,7 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   written in place and a directory put in the place of another below
   the folder, each event kind, for the directory and for the folder; 12
   of 12 cases fail without it). `fpp/reloadWorkspace` is accepted with
-  `null`, `{}` and no parameters (`a_reload_is_asked_with_any_parameters`);
+  `null`, `{}` and no parameters (`a_reload_is_asked_without_parameters`);
   it was refused with `{}` (-32602), which the reload tests here sent
   and did not look at. `Client::request` of the test support now fails
   on an error answer (`Client::answer` is for a test about the error),
@@ -756,7 +798,7 @@ each. "Another file" is one that does not use the file in that state.
 
 | File | Text | Open document | On the disk only | Deleted |
 | --- | --- | --- | --- | --- |
-| Model | valid | navigation sweeps, Scala request oracle | `every_state_of_a_file_of_the_project`, `lsp-lifecycle-fuzz.py` | the same two |
+| Model | valid | navigation sweeps, Scala request oracle | `every_state_of_a_file_…` (two tests), `lsp-lifecycle-fuzz.py` | the same two |
 | Model | syntax error | name-removed sweep (every use of the corpus), `lsp-diagnostics-vs-check.py` | `every_state…`; `unrelated_error_tests` (kind `syntax-error`) | n/a |
 | Model | semantic error, by pass | `every_state…` (one error for each of seven passes) | `unrelated_error_tests` (eight kinds, every identifier of every other file), Scala oracle `--planted`, `lsp-diagnostics-vs-check.py` (first error equal to `fpp-check`) | n/a |
 | Included file | valid, syntax error, each pass | `every_state…` | `every_state…`; sweep kind "in an included file" (valid) | `every_state…` |
@@ -766,9 +808,10 @@ each. "Another file" is one that does not use the file in that state.
 | `.fpp-lsp` | syntax error, unknown key, missing locations file, empty | `every_state…` | `every_state…` | n/a |
 | `settings.ini` | valid | `configuration_files_are_opened…` | the same | not covered: read only to find the build cache |
 
-`every_state_of_a_file_of_the_project` (`fpp_lsp_server/tests/workspace.rs`)
-goes through 104 states in two projects (one with a locations file, one
-that scans). In each, a hover in another file is answered, with the answer
+`every_state_of_a_file_of_a_project_with_locations` and
+`every_state_of_a_file_of_a_scanned_project`
+(`fpp_lsp_server/tests/workspace.rs`) go through 128 states, 64 in each
+project. In each state, a hover in another file is answered, with the answer
 of the valid project when the state is of a model or an included file; the
 project is read at most twice and then no more; and back in the valid state
 the answer and the diagnostics are those of the start.

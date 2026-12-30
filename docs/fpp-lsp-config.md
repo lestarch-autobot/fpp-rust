@@ -4,7 +4,9 @@ The language server (`fpp_lsp_server`) analyzes one project. A YAML file
 named `.fpp-lsp` at the root of a workspace folder says which files are that
 project. Every editor plugin of this repository uses it; none has settings
 of its own for the project. `fpp_lsp_server --generate-config` writes one in
-the current directory.
+the current directory; its `buildCache` is the build cache of the F Prime
+project whose `settings.ini` is in that directory or the nearest one above
+it (a deployment below the project: `../build-fprime-automatic-native`).
 
 ```yaml
 # All keys are optional.
@@ -17,13 +19,21 @@ scanWorkspace: false                           # true: every .fpp below the fold
 | --- | --- |
 | `locs` | Path of a locs file: the one of an F Prime build, or the output of `fpp-locate-defs`. The project is the files that its location specifiers name. |
 | `buildCache` | Path of a build cache of F Prime. Stands for `locs: <buildCache>/locs.fpp`. |
-| `scanWorkspace` | `true`: the project is every `.fpp` file below the workspace folders. |
+| `scanWorkspace` | `true`: the project is every `.fpp` file below the workspace folders, also below a directory that `.gitignore`, `.ignore` or `.git/info/exclude` names; not a file or directory whose name starts with a dot. |
 
 Paths are relative to the directory of the `.fpp-lsp` file. The first of
 `locs`, `buildCache`, `scanWorkspace: true` that is set decides. A file with
 none of them (`{}`), no file, or a file that is not YAML means **no
 project**: the server analyzes nothing, reports no error, answers no
 navigation request, and says so once in a message.
+
+A locs file that `locs` or `buildCache` names and that cannot be read (not
+there before `fprime-util generate`, a directory, no permission) is **no
+project** as well, not an empty one: the server analyzes nothing, takes
+back what it reported, and names the file in one warning message
+(`window/showMessage`; again only after the file was read in between). It
+does not fall back to another key. The project is read when the file is
+there and the server reads the configuration again (below).
 
 A document that is open in the editor and that the locs file does not name
 is analyzed with the project.
@@ -77,7 +87,8 @@ the next reload or notification of changed files.
 A notification of changed files that names a directory stands for every
 file below it: the texts read from there are forgotten and the workspace
 is read again. `fpp/reloadWorkspace` takes no parameters; the server
-accepts it with `null`, with `{}` and with none.
+accepts it with `null`, with `{}` and with none, and refuses anything
+else (`-32602`, invalid parameters) without reading anything again.
 
 A scan of the workspace (`scanWorkspace`) follows the linked directories
 below a folder (`lib/fprime -> ...`). Each file is read once, under its

@@ -289,6 +289,36 @@ where the server finds no `.fpp-lsp'."
             (kill-buffer)))
       (delete-directory repository t))))
 
+(ert-deftest fpp-mode-has-one-project-through-a-link ()
+  "A project reached through a symbolic link is the project of its true name.
+Unit F review, area 5 F5: `xref' opens a definition by the true name of its
+file, the root was then another string than through the link, and Eglot
+started a second server."
+  (let* ((top (file-name-as-directory (file-truename (make-temp-file "fpp-emacs-" t))))
+         (real (file-name-as-directory (expand-file-name "real" top)))
+         (link (file-name-as-directory (expand-file-name "link" top))))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name "src" real) t)
+          (with-temp-file (expand-file-name ".fpp-lsp" real) (insert "scanWorkspace: true\n"))
+          (with-temp-file (expand-file-name "src/a.fpp" real) (insert fpp-test--model))
+          (make-symbolic-link (directory-file-name real) (directory-file-name link))
+          (let ((through-link (fpp--project (expand-file-name "src/" link)))
+                (by-true-name (fpp--project (expand-file-name "src/" real))))
+            (should (equal through-link (cons 'transient real)))
+            (should (equal through-link by-true-name)))
+          ;; As Eglot asks, for the buffers of the two names of one file
+          (let ((find-file-visit-truename nil)
+                (project-find-functions nil)
+                roots)
+            (dolist (name (list link real))
+              (with-current-buffer (find-file-noselect (expand-file-name "src/a.fpp" name))
+                (should (eq major-mode 'fpp-mode))
+                (push (project-root (project-current)) roots)
+                (kill-buffer)))
+            (should (equal roots (list real real)))))
+      (delete-directory top t))))
+
 (defun fpp-test--accept (label)
   "Accept the candidate LABEL of the completion of Eglot at point.
 What `completion-at-point' does with a candidate that is chosen: the text

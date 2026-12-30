@@ -5,9 +5,9 @@
 //! URI of a path it found on disk, leaves as they are (`c%2B%2B` and `c++`).
 //! Kept by the URI as received, the two were two files, and every
 //! definition of the file a `redefinition of symbol` of itself. The server
-//! rewrites every URI of a message of the client to one form where the
-//! message is read (`uri::canonical`, `docs/lsp-robustness.md`, "One file,
-//! one URI").
+//! keeps a file by the URI of its real path (`uri::Paths::real`,
+//! `docs/lsp-robustness.md`, "One file, one URI") and answers in the
+//! spelling the client opened it by.
 
 mod support;
 
@@ -29,20 +29,6 @@ fn encoded(path: &std::path::Path, upper: bool) -> String {
             }
             _ if upper => uri.push_str(&format!("%{byte:02X}")),
             _ => uri.push_str(&format!("%{byte:02x}")),
-        }
-    }
-    uri
-}
-
-/// The URI the server writes for `path`: the characters of a path of RFC
-/// 3986 as they are, every other byte encoded with upper-case hex
-fn canonical(path: &std::path::Path) -> String {
-    let mut uri = String::from("file://");
-    for byte in path.to_str().unwrap().bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' => uri.push(byte as char),
-            _ if b"-._~!$&'()*+,;=:@/".contains(&byte) => uri.push(byte as char),
-            _ => uri.push_str(&format!("%{byte:02X}")),
         }
     }
     uri
@@ -82,9 +68,9 @@ fn one_file(name: &str, directory: &str, uri: impl Fn(&std::path::Path) -> Strin
         .and_then(|uri| uri.as_str())
         .unwrap()
         .to_string();
-    // The answer names the file as the server writes every URI
-    let canonical = canonical(&workspace.path(&format!("{directory}/a.fpp")));
-    assert_eq!(place, canonical, "{directory:?} opened as {b}");
+    // The answer names the file as the client opened it, byte for byte
+    // (Unit F review, area 2 F-O; macOS run, M6)
+    assert_eq!(place, a, "{directory:?} opened as {b}");
     client.stop();
 }
 
