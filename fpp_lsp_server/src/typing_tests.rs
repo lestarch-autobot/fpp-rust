@@ -476,12 +476,14 @@ fn report(failures: &[String], asked: &Asked) {
 }
 
 /// The models of the review, every use cut: `default B` of an enumeration
-/// (3.A1) and `stack size Stac` of an instance (3.A2) are two of the cuts
+/// (3.A1) and `stack size Stac` of an instance (3.A2) are two of the cuts;
+/// and a name that is a keyword when half is typed (`instance typeDemo` to
+/// `instance type` in a topology), which is read as the name
 #[test]
 fn a_name_half_typed_silences_nothing_else() {
     let mut total = Asked::default();
     let mut failures = vec![];
-    for model in ["enumdef", "inst"] {
+    for model in ["enumdef", "inst", "keyword"] {
         let directory = scratch(&format!("typing-hand/{model}"));
         copy(&models().join("typing").join(model), &directory, &|_| false);
         let before = failures.len();
@@ -491,7 +493,7 @@ fn a_name_half_typed_silences_nothing_else() {
         }
     }
     report(&failures, &total);
-    assert_eq!(total.workspaces, 2, "{total:?}");
+    assert_eq!(total.workspaces, 3, "{total:?}");
     assert!(total.cuts >= 15, "{total:?}");
     assert_eq!(total.offered, total.cuts, "{total:?}");
     assert!(total.answered >= 1_000, "{total:?}");
@@ -583,11 +585,10 @@ fn the_reference_models() {
 /// on other lines: what uses the definition that the cut is in (the ports
 /// of a topology whose instance is cut, the connections of a pattern).
 /// The number at the reference pin; with the ports of an instance lost
-/// for an error in its definition (3.A2) it is higher. 67 of them are
-/// after a name that is cut to a keyword (`parameters` to `param`): a
-/// syntax error, after which the text is not read as written
-/// (`fpp_analysis::Analysis::text_not_read`).
-const REFERENCE_LOST: usize = 1_483;
+/// for an error in its definition (3.A2) it is higher, and so it is when
+/// a name that is cut to a keyword (`parameters` to `param`) is not read
+/// as the name (67 more).
+const REFERENCE_LOST: usize = 1_416;
 
 /// One use in so many of the reference models is cut: each cut is an
 /// analysis of the workspace
@@ -597,9 +598,9 @@ const REFERENCE_EVERY: usize = 1;
 const FPRIME_EVERY: usize = 10;
 
 /// As [`REFERENCE_LOST`], in the model of F Prime at the commit that
-/// `devtools.yml` checks out. 997 of them are after `typeDemo` cut to the
-/// keyword `type` in the topology of Ref.
-const FPRIME_LOST: usize = 1_658;
+/// `devtools.yml` checks out. With `typeDemo` cut to the keyword `type`
+/// in the topology of Ref not read as the name, it is 997 higher.
+const FPRIME_LOST: usize = 661;
 
 /// The model of the Ref deployment of F Prime, as one workspace
 #[test]
