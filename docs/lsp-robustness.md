@@ -707,8 +707,10 @@ had found as `c++/a.fpp` was a second file, and each of its definitions a
   (the client saved it). A document with nothing unsaved takes the text
   of the file that its name is now, read from disk, and the text of the
   client stays the one its next change applies to; one with a change that
-  is not saved keeps the text of the client
-  (`a_change_that_is_not_saved_is_kept`: after a reload, after events,
+  is not saved, and one whose name is no file now, keeps the text of the
+  client and stays open
+  (`a_document_with_no_file_under_a_moved_link_stays_open`;
+  `a_change_that_is_not_saved_is_kept`: after a reload, after events,
   after an event for the link and after a request only;
   `a_change_is_of_the_text_of_the_client`). The same rule holds where
   **a directory is put in the place of another under the same path** (a

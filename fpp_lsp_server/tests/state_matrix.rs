@@ -576,6 +576,64 @@ fn a_document_that_a_moved_link_leaves_outside_is_as_at_a_fresh_server() {
     }
 }
 
+/// The folder of the project is a link and a document with nothing
+/// unsaved is open in it. Its file is deleted, and the link is given a
+/// target that has no such file: the document stays open with the text
+/// of the client, as at a server that is started then (seed 870 of the
+/// sequences of area 2)
+#[test]
+fn a_document_with_no_file_under_a_moved_link_stays_open() {
+    use std::os::unix::fs::symlink;
+    let text = "constant b = 1\n";
+    for sends in ["a request only", "event", "event for the link", "reload"] {
+        let tree = Workspace::new(
+            &format!("state_no_file_{}", sends.replace(' ', "_")),
+            &[(".fpp-lsp", "")],
+        );
+        for copy in ["c1", "c2"] {
+            tree.write(&format!("{copy}/.fpp-lsp"), SCAN);
+            tree.write(&format!("{copy}/a.fpp"), "constant a = b + nope\n");
+        }
+        tree.write("c1/d/b.fpp", text);
+        std::fs::create_dir_all(tree.path("c2/d")).unwrap();
+        let link = tree.path("link");
+        let document = tree.uri("link/d/b.fpp");
+        symlink(tree.path("c1"), &link).unwrap();
+        let mut client = Client::start_at(&tree.uri("link"));
+        client.sync();
+        client.open(&document, text);
+        // The server has read that the text is the text of the file
+        client.sync();
+        std::fs::remove_file(tree.path("c1/d/b.fpp")).unwrap();
+        client.watched(&[(&document, 3)]);
+        client.sync();
+
+        std::fs::remove_file(&link).unwrap();
+        symlink(tree.path("c2"), &link).unwrap();
+        match sends {
+            "event" => client.watched(&[(&document, 2)]),
+            "event for the link" => client.watched(&[(&tree.uri("link"), 2)]),
+            "reload" => {
+                client.request("fpp/reloadWorkspace", Value::Null);
+            }
+            _ => {}
+        }
+        client.sync();
+        let running = client.all_diagnostics();
+        drop(client);
+
+        let mut fresh = Client::start_at(&tree.uri("link"));
+        fresh.sync();
+        fresh.open(&document, text);
+        fresh.sync();
+        let fresh = fresh.all_diagnostics();
+        // `b` is of the document only
+        assert_eq!(fresh.len(), 1, "{fresh:?}");
+        assert_eq!(fresh[0].1[0].4, "symbol nope is not defined");
+        assert_eq!(running, fresh, "after {sends}");
+    }
+}
+
 /// A sequence of numbers that follows from the seed
 struct Draw(u64);
 
