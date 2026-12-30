@@ -36,6 +36,8 @@ describes the workflows that use them.
 | `test-ratchet.py` | mutate a test and require that the ratchet reports it |
 | `check-case-collisions.py` | fail if two paths differ only in case or in the normal form of Unicode (one vanishes on macOS and Windows) |
 | `check-recursive-deletes.py` | fail on a recursive delete (`rm -r`, `find -delete`, `git clean`, `shutil.rmtree`, `remove_dir_all`) outside the two helpers below and the counted test code of `recursive-deletes.txt`; `--self-test` plants each kind (CI) |
+| `in-folding-directory.sh` | run a command with `FPP_TEST_TREES` in a directory of ext4 that folds the case and the Unicode form of names (Linux, `sudo` for the mount): the tests of `fpp_lsp_server/tests/real_paths.rs` that need one file under two spellings |
+| `reported-errors.py` | `fpp-query` and the Python bindings report the one error that the reference reports, at its place, on the planted cases of the server tests and on `tests/reported-errors/extra`; `--scala` checks `tests/reported-errors/expected.tsv` against the reference tools, `--update` writes it from them |
 | `remove-tree.sh`, `scratch.py` | the only recursive deletes of the shell and Python scripts: a path is removed only below the directory of temporary files, `target/`, or a directory the caller names or marked; never an empty path, the current directory, the repository or a checkout |
 | `coverage.sh`, `coverage-summary.py` | line coverage per crate under the tests, and its floor; removes its profiles (`target/*.profraw`, tens of gigabytes) and its instrumented builds when it ends, fails or is interrupted |
 

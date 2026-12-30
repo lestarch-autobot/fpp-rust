@@ -70,7 +70,9 @@ def expected_answers(uri):
         "hover": {"contents": {"kind": "markdown", "value": "(Constant) M.a = 1"}, "range": _range(2, 15, 16)},
         "definition": place(1, 11),
         "references": [place(1, 11), place(2, 15), place(2, 19)],
-        "completion": ["M", "a", "b"],
+        # Not `b`, which may not be used in its own value; `c` is the
+        # constant of `bad.fpp`, of the same workspace
+        "completion": ["M", "a", "c"],
         # Five numbers a token: line and column after the one before, length,
         # kind (0 a module, 8 a constant, 38 a number), no modifier
         "semantic tokens": [0, 7, 1, 0, 0, 1, 11, 1, 8, 0, 0, 4, 1, 38, 0, 1, 11, 1, 8, 0, 0, 4, 1, 8, 0, 0, 4, 1, 8, 0],
@@ -209,7 +211,7 @@ def unchecked(directory):
         if path.name in OWN:
             if OWN[path.name] not in text:
                 problems.append(f"{path.name}: its check `{OWN[path.name]}` is gone")
-        elif not re.search(r"^import lsp_answers$", text, re.M) or "lsp_answers.checked(" not in text:
+        elif not re.search(r"^import lsp_answers( +#.*)?$", text, re.M) or "lsp_answers.checked(" not in text:
             problems.append(f"{path.name}: frames a message and does not call lsp_answers.checked")
     return problems
 
