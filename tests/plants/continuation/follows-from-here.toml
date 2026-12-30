@@ -1,0 +1,9 @@
+what = "follows_from_here() is not called for a use that names a definition in error"
+source = "review of area 1, finding 4, plant e-follows-from-here"
+status = "required"
+owner = "WP-20"
+file = "fpp_analysis/src/passes/check_uses_helpers.rs"
+old = '''                crate::errors::follows_from_here();'''
+new = '''                {}'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "continuation"]
+expect = ["a_use_that_may_name_what_is_not_written_reports_nothing"]

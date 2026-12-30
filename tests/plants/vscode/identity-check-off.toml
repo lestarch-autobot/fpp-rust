@@ -1,0 +1,9 @@
+what = "identity check off"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/code/src/serverVersion.ts"
+old = '''isFppRust: /\(fpp-rust\)/.test(stdout)'''
+new = '''isFppRust: true'''
+test = ["sh", "-c", "yarn -s compile && yarn -s build && yarn -s test:smoke && yarn -s test:grammar && xvfb-run -a yarn -s test:e2e"]
+cwd = "editors/code"

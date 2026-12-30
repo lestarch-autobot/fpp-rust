@@ -19,20 +19,20 @@ use crate::ir_core::{ModelData, UnitData};
 use crate::lower_core;
 use crate::model::{Model, SyntaxTree};
 use fpp_core::FileReader;
-use pyo3::exceptions::{PyOSError, PyRuntimeError, PyValueError};
+use pyo3::exceptions::{PyOSError, PyRuntimeError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyString};
+use pyo3::types::{PyBytes, PyDict, PyString};
 use pyo3_stub_gen::derive::gen_stub_pyfunction;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-/// One or more `.fpp` file paths: `str` for a single file, any iterable of `str`
-/// for several.
+/// One or more `.fpp` file paths: a `str` or an `os.PathLike` for a single file,
+/// any iterable of them for several.
 ///
 /// The hand-rolled `FromPyObject` + [`pyo3_stub_gen::PyStubType`] pair (like the
 /// union `*Ref` newtypes in `crate::sem`, but for an *argument*) is what makes the
-/// stub render `str | list[str]` instead of the `Any` a bare `Bound<PyAny>` gives.
+/// stub render the types instead of the `Any` a bare `Bound<PyAny>` gives.
 pub struct Paths(Vec<String>);
 
 impl<'py> FromPyObject<'_, 'py> for Paths {
@@ -40,22 +40,60 @@ impl<'py> FromPyObject<'_, 'py> for Paths {
 
     fn extract(obj: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
         // Before the iterable protocol: a `str` is itself iterable, over its chars.
-        if let Ok(s) = obj.cast::<PyString>() {
-            return Ok(Paths(vec![s.extract()?]));
+        if let Some(path) = file_path(&obj)? {
+            return Ok(Paths(vec![path]));
         }
         let mut paths = Vec::new();
         for item in obj.try_iter().map_err(|_| {
-            PyValueError::new_err("expected a file path (str) or an iterable of file paths")
+            PyValueError::new_err(
+                "expected a file path (str or os.PathLike) or an iterable of file paths",
+            )
         })? {
-            paths.push(item?.extract::<String>()?);
+            let item = item?;
+            paths.push(file_path(&item)?.ok_or_else(|| not_a_path(&item))?);
         }
         Ok(Paths(paths))
     }
 }
 
+/// `object` as a path, as `os.fspath` has it; `None` if it is not one.
+fn file_path(object: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
+    let is_path = object.is_instance_of::<PyString>()
+        || object.is_instance_of::<PyBytes>()
+        || object.get_type().hasattr("__fspath__")?;
+    if !is_path {
+        return Ok(None);
+    }
+    let path = object
+        .py()
+        .import("os")?
+        .call_method1("fspath", (object,))?;
+    match path.cast::<PyString>() {
+        Ok(text) => text.extract().map(Some),
+        Err(_) => Err(not_a_path(&path)),
+    }
+}
+
+fn not_a_path(object: &Bound<'_, PyAny>) -> PyErr {
+    let kind = object.get_type().name();
+    let kind = kind.map_or_else(|_| "another type".to_string(), |name| name.to_string());
+    PyTypeError::new_err(format!(
+        "a file path must be a str or an os.PathLike of a str, not {kind}"
+    ))
+}
+
 impl pyo3_stub_gen::PyStubType for Paths {
     fn type_output() -> pyo3_stub_gen::TypeInfo {
-        pyo3_stub_gen::TypeInfo::builtin("str") | pyo3_stub_gen::TypeInfo::list_of::<String>()
+        use pyo3_stub_gen::TypeInfo;
+        let one = TypeInfo::builtin("str")
+            | TypeInfo::with_module("os.PathLike[builtins.str]", "os".into());
+        // Not `list`: a `list[pathlib.Path]` is no `list[str | os.PathLike[str]]`
+        let mut many = TypeInfo::with_module(
+            &format!("collections.abc.Iterable[{}]", one.name),
+            "collections.abc".into(),
+        );
+        many.import.extend(one.import.iter().cloned());
+        one | many
     }
 }
 
@@ -369,7 +407,7 @@ fn compile(
 
 /// Parse FPP sources into a syntax tree, without semantic analysis.
 ///
-/// `paths` is a single `.fpp` file path or an iterable of them; `source` is
+/// `paths` is a single `.fpp` file path (`str` or `os.PathLike`) or an iterable of them; `source` is
 /// in-memory FPP text labelled `uri`. Either or both may be given, and each input
 /// becomes one translation unit. `include` directives are resolved, which reads
 /// the included files.

@@ -1,0 +1,13 @@
+what = "a directory that folds the form of Unicode is taken to fold the letter case too (one flag for both)"
+source = "Unit F close-out, macOS run of integ/unit-f-closeout, C"
+status = "required"
+owner = "WP-9"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''    match folds.case {
+        true => name.to_lowercase(),
+'''
+new = '''    match folds.any() {
+        true => name.to_lowercase(),
+'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--", "the_case_and_the_form_are_folded_apart", "a_file_that_was_never_on_disk_by_another_case_or_form"]
+expect = ["the_case_and_the_form_are_folded_apart"]

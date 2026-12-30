@@ -1,0 +1,9 @@
+what = "stdio arg gone"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/intellij/src/main/kotlin/com/github/fprime_community/fpp_tools/util/LspCli.kt"
+old = '''withParameters("--stdio")'''
+new = '''withParameters()'''
+test = ["./gradlew", "check"]
+cwd = "editors/intellij"

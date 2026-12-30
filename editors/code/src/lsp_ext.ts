@@ -41,6 +41,8 @@ export type DiagramElement = {
     displayName: string,
     /** Range of the element's definition name in the document. */
     range: lc.Range,
+    /** Range of the whole definition. */
+    definitionRange: lc.Range,
 };
 
 /** List the diagrammable elements defined in a document (drives CodeLens). */

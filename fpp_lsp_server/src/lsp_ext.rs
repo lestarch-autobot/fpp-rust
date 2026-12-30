@@ -10,11 +10,32 @@ pub struct UriRequest {
     pub uri: lsp_types::Uri,
 }
 
+/// The parameters of a request that has none: left out, `null` or `{}`
+/// (what a client library makes of "no parameters" differs). Anything else
+/// is refused as invalid parameters.
+#[derive(Debug, PartialEq, Eq, Clone)]
+pub struct NoParams;
+
+impl<'de> serde::Deserialize<'de> for NoParams {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match serde_json::Value::deserialize(deserializer)? {
+            serde_json::Value::Null => Ok(NoParams),
+            serde_json::Value::Object(members) if members.is_empty() => Ok(NoParams),
+            other => Err(serde::de::Error::custom(format!(
+                "the request takes no parameters, got {other}"
+            ))),
+        }
+    }
+}
+
+impl serde::Serialize for NoParams {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_unit()
+    }
+}
+
 impl Request for ReloadWorkspace {
-    /// Nothing is read from the parameters: a client may leave them out or
-    /// send `null` or `{}` (what a client library makes of "no parameters"
-    /// differs), and the request is the same
-    type Params = Option<serde_json::Value>;
+    type Params = NoParams;
     type Result = ();
     const METHOD: &'static str = "fpp/reloadWorkspace";
 }
@@ -123,6 +144,8 @@ pub struct DiagramElement {
     pub display_name: String,
     /// The range of the element's definition name in the document.
     pub range: lsp_types::Range,
+    /// The range of the whole definition, which says whether a cursor is in it.
+    pub definition_range: lsp_types::Range,
 }
 
 /// A request listing the diagrammable elements (topologies, components, and

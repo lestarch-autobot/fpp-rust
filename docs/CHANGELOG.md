@@ -5,6 +5,21 @@ present state and lists the open items; history goes here and, with the
 measurements, to [HISTORY.md](../HISTORY.md), so that an open item is not
 buried in it.
 
+## Developer tools (unit F)
+
+| Pull request | What it did |
+| --- | --- |
+| close-out WP-4 | One rule for the errors a tool reports, `fpp_core::ReportedErrors`: the first error, or every invalid token of the first file that has one, as the reference. `fpp-check` and the other compiler tools, `fpp-diagram`, `fpp-query`, the language server and the Python bindings all ask it; `fpp-query` and the bindings reported what followed from the first error. `Diagnostic.display` of the bindings has the line and column of `fpp-check`. `Analysis.errors_outside_the_rule` is no longer in the bindings (it counted for the editor). `scripts/reported-errors.py` and `fpp_python/tests/test_reported_errors.py`: 418 models against `fpp-check`, `fpp-syntax` and `fpp-syntax -e` of the reference. |
+| close-out WP-9, macOS run | The path identity never opens what is not a regular file or a directory (a FIFO in the workspace stopped the server on macOS); a path that `realpath` does not resolve and that exists (`/.vol/<device>/<number>`) is asked of the system; what a directory folds is asked per property, letter case and form of Unicode (`uri::Folds`: a case-sensitive volume of APFS folds the form only). `scripts/in-folding-directory.sh` runs on macOS too, on the volume of the checkout. |
+| close-out WP-9 | Path identity of the language server, `uri::Paths`, owned by the server and not the process: a path is resolved name by name as its directory stores it (case and normalization), so a file that is replaced or gone keeps one identity, and so does a name that was never on disk below a directory that folds names; `..` of a URI is taken after links; a file that is itself a link resolves `include` and locations against the directory of the link first, as `fpp-check`; a hard link that only the client names is the file found on disk; `/.vol` paths of macOS are resolved. Every member of type `Uri`, `DocumentLink.target` included, is answered in the spelling of the client, byte for byte, and a closed document keeps its name. Emacs names a project by its true name, so a project behind a link has one server. |
+
+## Language server, formatter, editors (unit F)
+
+| Pull request | What it did |
+| --- | --- |
+| close-out, a name that is a keyword so far | `instance typeDemo` typed as far as `instance type` took definition, references and hover from every identifier of the topology around it (335 in topology Ref of F Prime). The recovery of the parser for the editor (`parse_with_missing_name`) now reads a keyword at a syntax error as the name when that repairs the error; the diagnostic stays. |
+| close-out WP-8 (project configuration) | A locs file that `.fpp-lsp` names and that cannot be read is one stated state: no project, nothing reported, one message, read when it is there (it was a project without files: `symbol Fw is not defined` in every open file). `scanWorkspace` reads the files that an ignore file names (not hidden ones, as before). `--generate-config` finds `settings.ini` in a directory above. `fpp/reloadWorkspace` refuses parameters other than none, `null` and `{}`. |
+
 ## Reference pin (unit P)
 
 | Pull request | What it did |

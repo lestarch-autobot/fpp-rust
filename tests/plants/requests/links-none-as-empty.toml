@@ -1,0 +1,11 @@
+what = "link target keeps the closing quote"
+source = "review of area 3, test strength, plant links_none_as_empty"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/links.rs"
+old = '''relative_path: fpp_parser::string_literal_value(
+                                        &file.to_string(),
+                                    ),'''
+new = '''relative_path: file.to_string(),'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "answers"]
+expect = ["the_link_of_an_include_in_a_component_is_its_path"]

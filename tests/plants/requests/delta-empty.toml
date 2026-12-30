@@ -1,0 +1,9 @@
+what = "token delta is always empty"
+source = "review of area 3, test strength, plant delta_empty"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/lsp/utils.rs"
+old = '''let edits = diff_tokens(&previous.data, &current.data);'''
+new = '''let edits = diff_tokens(&previous.data, &previous.data);'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "answers"]
+expect = ["the_delta_of_the_tokens_gives_the_tokens_after_the_change"]

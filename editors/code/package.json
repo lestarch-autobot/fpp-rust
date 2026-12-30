@@ -14,7 +14,7 @@
     "version": "1.0.32",
     "icon": "fprime-logo.png",
     "engines": {
-        "vscode": "^1.81.0"
+        "vscode": "^1.82.0"
     },
     "categories": [
         "Programming Languages"
@@ -220,7 +220,7 @@
                     "items": {
                         "type": "string"
                     },
-                    "markdownDescription": "Glob patterns in order of priority to search for an `locs.fpp` on project startup if no other locs is selected",
+                    "markdownDescription": "Glob patterns, in order of priority, of the `locs.fpp` files that the command `FPP: Select Locs file inside workspace` offers",
                     "default": [
                         "**/build-fprime-automatic-native/locs.fpp",
                         "**/build-fprime-*/locs.fpp"
@@ -232,6 +232,7 @@
                 },
                 "fpp.enableCodeLens": {
                     "type": "boolean",
+                    "markdownDescription": "Show \"Open in Diagram\" above the components, topologies and state machines of a file",
                     "default": true
                 },
                 "fpp.lspServerRunLogLevel": {
@@ -545,9 +546,6 @@
                     "template": [
                         "entity.name.type.class"
                     ],
-                    "templateParameter": [
-                        "entity.name.type.parameter"
-                    ],
                     "annotation": [
                         "comment.block.documentation"
                     ],
@@ -587,7 +585,7 @@
         "@mermaid-js/layout-elk": "^0.2",
         "@types/js-yaml": "^4.0.9",
         "@types/node": "^22",
-        "@types/vscode": "^1.81.0",
+        "@types/vscode": "~1.82.0",
         "@vscode/test-electron": "^3.1.0",
         "@vscode/vsce": "^3.2.1",
         "css-loader": "^7.1.2",

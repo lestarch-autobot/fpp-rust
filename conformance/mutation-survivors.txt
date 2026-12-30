@@ -1,0 +1,50 @@
+# The mutants that no test of their crate sees (scripts/mutation-survivors.py).
+# This list only shrinks: write a test that sees a mutant, then remove its line.
+fpp_format/src/doc.rs: replace + with * in render
+fpp_format/src/doc.rs: replace + with - in align
+fpp_format/src/doc.rs: replace -= with += in fits
+fpp_format/src/doc.rs: replace -= with /= in fits
+fpp_format/src/doc.rs: replace < with <= in align
+fpp_format/src/doc.rs: replace <impl Drop for Doc>::drop with ()
+fpp_format/src/doc.rs: replace >= with < in fits
+fpp_format/src/doc.rs: replace Doc::take_parts with ()
+fpp_format/src/formatter.rs: replace && with || in Formatter::lower_token
+fpp_format/src/formatter.rs: replace is_hex_literal -> bool with false
+fpp_format/src/formatter.rs: replace || with && in is_eol_separated_element
+fpp_format/src/formatter.rs: replace || with && in is_hex_literal
+fpp_format/src/include.rs: delete match arm MODULE_MEMBER_LIST in context_entry
+fpp_format/src/include.rs: replace != with == in FormattedUnit::changed
+fpp_format/src/include.rs: replace FormattedUnit::changed -> bool with false
+fpp_format/src/include.rs: replace FormattedUnit::changed -> bool with true
+fpp_format/src/lib.rs: replace > with < in <impl std::fmt::Display for FormatError>::fmt
+fpp_format/src/lib.rs: replace > with == in <impl std::fmt::Display for FormatError>::fmt
+fpp_format/src/lib.rs: replace > with >= in <impl std::fmt::Display for FormatError>::fmt
+fpp_format/src/lib.rs: replace format_file -> Result<String, FormatError> with Ok("xyzzy".into())
+fpp_format/src/lib.rs: replace format_file -> Result<String, FormatError> with Ok(String::new())
+fpp_format/src/main.rs: delete match arm Some(FormatError::ParseError(failure)) in report
+fpp_format/src/main.rs: replace != with == in format_stdin
+fpp_format/src/main.rs: replace &= with ^= in format_file_cmd
+fpp_lsp_parser/src/lexed_str.rs: replace + with * in LexedStr<'a>::text
+fpp_lsp_parser/src/lexed_str.rs: replace + with - in LexedStr<'a>::text
+fpp_lsp_parser/src/lexed_str.rs: replace < with <= in LexedStr<'a>::token_at_error
+fpp_lsp_parser/src/lexed_str.rs: replace < with == in LexedStr<'a>::token_at_error
+fpp_lsp_parser/src/lexed_str.rs: replace < with > in LexedStr<'a>::token_at_error
+fpp_lsp_parser/src/lexed_str.rs: replace LexedStr<'a>::text -> &str with ""
+fpp_lsp_parser/src/lexed_str.rs: replace LexedStr<'a>::text -> &str with "xyzzy"
+fpp_lsp_parser/src/lib.rs: replace <impl Drop for Parse>::drop with ()
+fpp_lsp_parser/src/output.rs: replace | with ^ in Output::cut_node
+fpp_lsp_parser/src/output.rs: replace | with ^ in Output::enter_node
+fpp_lsp_parser/src/output.rs: replace | with ^ in Output::enter_node
+fpp_lsp_parser/src/output.rs: replace | with ^ in Output::leave_node
+fpp_lsp_parser/src/output.rs: replace | with ^ in Output::token
+fpp_lsp_parser/src/output.rs: replace | with ^ in Output::token
+fpp_lsp_parser/src/shared.rs: delete ! in events
+fpp_lsp_parser/src/shared.rs: delete match arm (TokenKind::Eol, None) in text_tokens
+fpp_lsp_parser/src/shared.rs: delete match arm (TokenKind::Eol, Some(previous)) in text_tokens
+fpp_lsp_parser/src/shared.rs: replace <= with > in parse_text
+fpp_lsp_parser/src/shared.rs: replace == with != in events
+fpp_lsp_parser/src/shared.rs: replace match guard at <= token.start with false in parse_text
+fpp_lsp_parser/src/shared.rs: replace match guard at <= token.start with true in parse_text
+fpp_lsp_parser/src/shortcuts.rs: replace == with != in LexedStr<'_>::intersperse_trivia
+fpp_lsp_parser/src/shortcuts.rs: replace Builder<'_, '_>::flush_pending_exit with ()
+fpp_lsp_parser/src/syntax_error.rs: replace SyntaxError::expected -> Option<SyntaxKind> with None

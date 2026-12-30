@@ -92,7 +92,7 @@ plant_in fpp_lexer/src/lexer.rs 'self.reference_stopped |= !self.reference_has_t
 
 # The reference stops at the first file that fails; the defect goes on to
 # report the invalid tokens of the file included after it
-plant_in fpp/src/reference_emitter.rs 'if !last.ptr_eq(&file) =>' 'if false =>' --lexer-includes
+plant_in fpp_core/src/reported.rs 'if !last.ptr_eq(&file) =>' 'if false =>' --lexer-includes
 
 # The parts of an identifier are those of the Java runtime; the defect
 # leaves out the first character of each range of them

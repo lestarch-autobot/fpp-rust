@@ -1,0 +1,1 @@
+{"model": "module Fw { array DpCfgZ = [3] U32 }\ntype FwOpcodeType\nconstant zok = 3\n", "twin": "module Fw { array DpCfgZ = [3] U32 }\n\nconstant zok = 3\n", "users": "constant zu = zok + 1\n", "first": 1, "last": 1}

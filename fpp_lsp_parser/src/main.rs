@@ -1,8 +1,9 @@
 // The standard output is written by `fpp_core::output` alone
 
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::process::ExitCode;
 
+use fpp_core::output::{FAILED, USAGE as USAGE_ERROR, cannot_read, cannot_write, fail};
 use fpp_lsp_parser::{TopEntryPoint, parse};
 
 const USAGE: &str = "\
@@ -19,7 +20,10 @@ Options:
   -V, --version          Print the version
 ";
 
-fn run() -> Result<(), String> {
+/// The message and the status of a run that fails
+type Failure = (String, i32);
+
+fn run() -> Result<(), Failure> {
     let mut entry = TopEntryPoint::Module;
 
     let mut args = std::env::args().skip(1);
@@ -35,12 +39,12 @@ fn run() -> Result<(), String> {
             "--entry" => {
                 let name = args
                     .next()
-                    .ok_or_else(|| "--entry requires an argument".to_string())?;
+                    .ok_or_else(|| ("--entry requires an argument".to_string(), USAGE_ERROR))?;
                 entry = TopEntryPoint::from_name(&name)
-                    .ok_or_else(|| format!("unknown entrypoint: {name}"))?;
+                    .ok_or_else(|| (format!("unknown entrypoint: {name}"), USAGE_ERROR))?;
             }
             other => {
-                return Err(format!("unexpected argument: {other}"));
+                return Err((format!("unexpected argument: {other}"), USAGE_ERROR));
             }
         }
     }
@@ -48,7 +52,7 @@ fn run() -> Result<(), String> {
     let mut bytes = Vec::new();
     io::stdin()
         .read_to_end(&mut bytes)
-        .map_err(|e| format!("failed to read stdin: {e}"))?;
+        .map_err(|e| (cannot_read("the standard input", &e), FAILED))?;
     // The parser is error tolerant: bytes that are not UTF-8 become U+FFFD,
     // which it reports as a syntax error at that place in the tree.
     let src = String::from_utf8_lossy(&bytes);
@@ -57,7 +61,7 @@ fn run() -> Result<(), String> {
     // Written as it is formatted: the dump of a deep tree is far larger than
     // the tree (the indentation grows with the depth).
     fpp_core::output::to_stdout(|mut stdout| out.write_debug_dump(&mut stdout))
-        .map_err(|e| format!("failed to write the tree: {e}"))?;
+        .map_err(|e| (cannot_write("the standard output", &e), FAILED))?;
 
     Ok(())
 }
@@ -70,10 +74,13 @@ fn main() -> ExitCode {
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
-        Err(err) => {
-            let _ = writeln!(io::stderr(), "error: {err}");
-            let _ = write!(io::stderr(), "{USAGE}");
-            ExitCode::FAILURE
+        Err((message, status)) => {
+            let usage = if status == USAGE_ERROR { USAGE } else { "" };
+            fail(
+                "fpp_lsp_parser",
+                status,
+                format!("{message}\n{usage}").trim_end(),
+            )
         }
     }
 }

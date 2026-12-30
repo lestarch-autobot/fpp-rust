@@ -1,0 +1,9 @@
+fpp-filenames
+duplicate_port.fpp:5.1
+port Duplicate(u: U32)
+^
+error: duplicate C++ file DuplicatePortAc.hpp
+previous file would be generated here:
+duplicate_port.fpp:2.3
+  port Duplicate(u: U32)
+  ^

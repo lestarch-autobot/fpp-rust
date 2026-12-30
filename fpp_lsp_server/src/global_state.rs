@@ -41,7 +41,25 @@ pub enum Workspace {
     #[default]
     None,
     LocsFile(Uri),
+    /// `.fpp-lsp` names a locs file that cannot be read: no project, until
+    /// the file is there
+    LocsUnreadable(Uri),
     Full,
+}
+
+impl Workspace {
+    /// Whether there are project files to analyze a document with.
+    pub fn is_project(&self) -> bool {
+        matches!(self, Workspace::LocsFile(_) | Workspace::Full)
+    }
+
+    /// The locs file that the configuration names, readable or not.
+    pub fn locs_file(&self) -> Option<&Uri> {
+        match self {
+            Workspace::LocsFile(uri) | Workspace::LocsUnreadable(uri) => Some(uri),
+            Workspace::None | Workspace::Full => None,
+        }
+    }
 }
 
 pub struct TaskWithReply {
@@ -77,6 +95,9 @@ pub struct GlobalState {
     /// again may still be named here: it is no longer in `cache`)
     pub(crate) units: FxHashMap<String, SourceFile>,
     pub(crate) files: FxHashMap<String, Vec<SourceFile>>,
+    /// Which files have a unit, as it follows from the project and the
+    /// open documents (`GlobalState::reconcile`)
+    pub(crate) state: crate::analysis::UnitIndex,
     /// Computed compiler analysis
     pub(crate) analysis: Arc<Analysis>,
     pub(crate) analysis_diagnostics: FxHashSet<usize>,
@@ -106,6 +127,8 @@ pub struct GlobalState {
     /// The `.fpp-lsp` files of other workspace folders that the client was
     /// last told are not used.
     pub(crate) unused_configurations_noticed: Vec<std::path::PathBuf>,
+    /// The locs file that the client was last told cannot be read.
+    pub(crate) locs_unreadable_noticed: Option<String>,
 
     pub(crate) capabilities: Arc<lsp::capabilities::ClientCapabilities>,
 
@@ -120,8 +143,12 @@ impl GlobalState {
         capabilities: lsp::capabilities::ClientCapabilities,
     ) -> GlobalState {
         let (task_tx, task_rx) = crossbeam_channel::unbounded();
-        let diagnostics = LspDiagnosticsEmitter::new(capabilities.negotiated_encoding());
+        let vfs = vfs::Vfs::new();
+        let paths = vfs.paths().clone();
+        let diagnostics =
+            LspDiagnosticsEmitter::new(capabilities.negotiated_encoding(), paths.clone());
         let names = crate::uri::Names::new(
+            paths,
             (workspace_folders.iter().flatten()).map(|folder| folder.uri.as_str()),
         );
         let client_folders = workspace_folders;
@@ -134,10 +161,11 @@ impl GlobalState {
             req_queue: Default::default(),
             task_rx,
             task_tx,
-            vfs: vfs::Vfs::new(),
+            vfs,
             shutdown_requested: false,
             no_project_notice_sent: false,
             unused_configurations_noticed: vec![],
+            locs_unreadable_noticed: None,
             workspace_folders,
             workspace: Workspace::None,
             diagnostics: diagnostics.clone(),
@@ -149,6 +177,7 @@ impl GlobalState {
             analysis_diagnostics: Default::default(),
             analysis_gc: Default::default(),
             parses: Default::default(),
+            state: Default::default(),
             analysis_dirty: false,
             fault_injection: false,
             analysis_enabled: true,
@@ -434,9 +463,9 @@ impl GlobalState {
     /// Resolves every name of the client again. Where one is another file
     /// than it was: what was published is taken back (it went under names
     /// that are other files now), an open document of such a name with
-    /// nothing unsaved has the text of the file that the name is now (a
-    /// document whose file is not there is no longer open; one with a
-    /// change that is not saved keeps the text of the client), every text read from disk is forgotten and the workspace is
+    /// nothing unsaved has the text of the file that the name is now (one
+    /// whose file is not there, and one with a change that is not saved,
+    /// keeps the text of the client), every text read from disk is forgotten and the workspace is
     /// loaded again, at once.
     pub(crate) fn paths_moved(&mut self) {
         let before: Vec<String> = (self.published_uris.iter())

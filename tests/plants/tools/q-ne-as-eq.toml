@@ -1,0 +1,9 @@
+what = "ne as eq (fpp_query)"
+source = "review of area 4, finding 5, plant q-ne-as-eq"
+status = "required"
+owner = "WP-20"
+file = "fpp_query/src/query/eval.rs"
+old = '''Ok(if op == RelOp::Eq { equal } else { !equal })'''
+new = '''Ok(equal)'''
+test = ["cargo", "test", "-p", "fpp_query", "--test", "rules", "a_name_expression_reaches_the_enclosing_definition"]
+expect = ["a_name_expression_reaches_the_enclosing_definition"]

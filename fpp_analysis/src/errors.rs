@@ -695,7 +695,7 @@ thread_local! {
 /// The number of errors that this thread has emitted outside the visit of
 /// a member (`Analysis::member`, `Analysis::or_leave_out`). In an analysis that goes on past its errors such an error
 /// leaves nothing out, so what depends on its cause is analyzed as if it
-/// were valid: `Analysis::errors_outside_the_rule` counts them, and the
+/// were valid: `fpp_analysis::errors_outside_the_rule` counts them, and the
 /// tests of the editor require that there is none.
 pub(crate) fn emitted_outside_the_rule() -> u64 {
     OUTSIDE.get()
@@ -728,6 +728,24 @@ pub(crate) fn enter_member(follows: bool) -> InMember {
     around
 }
 
+thread_local! {
+    static DEFINITIONS_MAY_BE_MISSING: std::cell::Cell<bool> =
+        const { std::cell::Cell::new(false) };
+}
+
+/// The analysis that starts on this thread has text that is not read as
+/// written (`Analysis::text_not_read`), or has none
+pub(crate) fn definitions_may_be_missing(may: bool) {
+    DEFINITIONS_MAY_BE_MISSING.set(may)
+}
+
+/// Whether a name that is not defined may be the name of a definition in
+/// text that is not read as written: the error then follows from the
+/// syntax error there
+pub(crate) fn a_definition_may_be_missing() -> bool {
+    DEFINITIONS_MAY_BE_MISSING.get()
+}
+
 /// What the member being visited reports from here on follows from a
 /// definition that is left out: it is counted and not reported
 pub(crate) fn follows_from_here() {
@@ -746,4 +764,30 @@ pub(crate) fn leave_member(around: InMember) {
 /// (`Analysis::member`)
 pub(crate) fn emitted() -> u64 {
     EMITTED.get()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The tests of the editor require that no error is counted outside a
+    /// member: the count must be one that such an error raises.
+    #[test]
+    fn an_error_outside_a_member_is_counted() {
+        let mut diagnostics = vec![];
+        let mut ctx =
+            fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(&mut diagnostics));
+        fpp_core::run(&mut ctx, || {
+            let file = fpp_core::SourceFile::new("a.fpp", "enum E { A = 1, B }\n".to_string());
+            let loc = Span::new(file, 0, 4, None);
+            let outside = emitted_outside_the_rule();
+            SemanticError::InvalidEnumConstants { loc }.emit();
+            assert_eq!(emitted_outside_the_rule(), outside + 1);
+            // In a member the error is of the member
+            let around = enter_member(false);
+            SemanticError::InvalidEnumConstants { loc }.emit();
+            leave_member(around);
+            assert_eq!(emitted_outside_the_rule(), outside + 1);
+        });
+    }
 }

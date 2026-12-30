@@ -20,6 +20,7 @@ on a server that ends, does not answer, or grows:
 """
 
 import argparse
+import lsp_answers
 import json
 import os
 import resource
@@ -71,7 +72,9 @@ class Server:
         self.process.stdin.write(b"Content-Length: %d\r\n\r\n" % len(body) + body)
         self.process.stdin.flush()
 
-    def request(self, method, params, within=60.0):
+    def request(self, method, params, within=60.0, error=False):
+        """The answer to a request; `error`: whether it must be an error
+        (True), may be one (None), or may not (False)"""
         self.next_id += 1
         self.send({"id": self.next_id, "method": method, "params": params})
         while True:
@@ -80,7 +83,7 @@ class Server:
             except queue.Empty:
                 sys.exit(f"error: {method} was not answered within {within} s")
             if response["id"] == self.next_id:
-                return response
+                return response if error is None else lsp_answers.checked(response, method, error)
 
     def start(self, root):
         self.root = root
@@ -92,13 +95,13 @@ class Server:
                    "params": {"textDocument": {"uri": uri, "languageId": "fpp", "version": 1, "text": ONE}}})
         return uri
 
-    def hover(self, uri, within=60.0):
+    def hover(self, uri, within=60.0, error=False):
         """The hover on `a`; a new worker answers with nothing until it has analysed the model"""
         until = time.monotonic() + within
         while True:
-            answer = self.request("textDocument/hover", {"textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}}, within)
+            answer = self.request("textDocument/hover", {"textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}}, within, None)
             if answer.get("result") is not None or "error" in answer or time.monotonic() > until:
-                return answer
+                return answer if error is None else lsp_answers.checked(answer, "a hover", error)
             time.sleep(0.05)
 
     def leave(self):
@@ -129,9 +132,7 @@ def restarts(binary, root, count):
     early = None
     start = time.monotonic()
     for round_ in range(count):
-        response = server.request("$/fpp/fault", {"kind": "exit"})
-        if "error" not in response:
-            sys.exit(f"error: restarts: the fault has no error: {response}")
+        response = server.request("$/fpp/fault", {"kind": "exit"}, error=True)
         if "ended unexpectedly" not in response["error"]["message"]:
             # No worker ran the fault: the supervisor had given up, which
             # an answer of a worker undoes
@@ -158,9 +159,9 @@ def missing(binary, root):
     uri = server.start(root)
     server.hover(uri)
     os.unlink(copy)
-    server.request("$/fpp/fault", {"kind": "exit"})
+    server.request("$/fpp/fault", {"kind": "exit"}, error=True)
     start = time.monotonic()
-    answers = [server.hover(uri, 30.0) for _ in range(5)]
+    answers = [server.hover(uri, 30.0, None) for _ in range(5)]
     took = time.monotonic() - start
     kinds = sorted({"result" if "result" in answer else answer["error"]["message"][:90] for answer in answers})
     if server.process.poll() is not None:
@@ -179,7 +180,7 @@ def rlimit(binary, root):
         server = Server(binary, [], preexec=limit)
         try:
             uri = server.start(root)
-            answer = server.hover(uri, 90.0)
+            answer = server.hover(uri, 90.0, None)
             said = "a hover" if "(Constant) a" in json.dumps(answer) else str(answer.get("error", answer))[:120]
             status = server.leave()
         except (BrokenPipeError, OSError) as error:
@@ -203,7 +204,7 @@ def starved(binary, root):
         # A worker that grows is still stopped: at its memory limit, or, when
         # it gets too little of a processor to reach it, at its time limit
         start = time.monotonic()
-        answer = server.request("$/fpp/fault", {"kind": "grow"}, 120.0)
+        answer = server.request("$/fpp/fault", {"kind": "grow"}, 120.0, None)
         grew = time.monotonic() - start
         if not any(limit in json.dumps(answer) for limit in ["memory limit", "time limit"]):
             sys.exit(f"error: starved: {answer}")
@@ -223,6 +224,9 @@ def main():
     parser.add_argument("--only", choices=["restarts", "missing", "rlimit", "starved"])
     args = parser.parse_args()
     binary = os.path.abspath(os.path.join(args.bin, "fpp_lsp_server"))
+    # Before anything else: a server that answers a known model wrongly
+    # is not one whose survival means anything
+    lsp_answers.known_model([binary, "--stdio"])
     attacks = {"restarts": lambda root: restarts(binary, root, args.restarts), "missing": lambda root: missing(binary, root),
                "rlimit": lambda root: rlimit(binary, root), "starved": lambda root: starved(binary, root)}
     for name, attack in attacks.items():

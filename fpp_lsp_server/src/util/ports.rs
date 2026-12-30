@@ -28,12 +28,7 @@ pub(super) fn port_interface_for_instance_symbol<'a>(
 ) -> Option<&'a PortInterface> {
     match symbol {
         Symbol::ComponentInstance(_) => {
-            let instance = state.analysis.component_instance_map.get(symbol)?;
-            let component = state
-                .analysis
-                .component_map
-                .get(&instance.component_symbol)?;
-            Some(&component.port_interface)
+            component_of_instance(state, symbol).map(|component| &component.port_interface)
         }
         Symbol::Topology(_) => Some(&state.analysis.topology_map.get(symbol)?.port_interface),
         Symbol::TemplateInterfaceArg { param_def, .. } => {
@@ -102,18 +97,68 @@ pub(super) fn ports_of_match<'a>(
     enclosing_component(state, around).map(Component::port_map)
 }
 
+/// The port instance that the port specifier `def` defines, in what is
+/// written `around` it: none where the analysis has no port of it
+pub(super) fn port_defined<'a>(
+    state: &'a GlobalState,
+    def: &Node<'_>,
+    around: &[Node<'_>],
+) -> Option<&'a PortInstance> {
+    let name = match def {
+        Node::SpecGeneralPortInstance(port) => &port.name,
+        Node::SpecSpecialPortInstance(port) => &port.name,
+        Node::SpecInternalPort(port) => &port.name,
+        Node::SpecTopPort(port) => &port.name,
+        _ => return None,
+    };
+    let analysis = &state.analysis;
+    let ports = around.iter().find_map(|node| match node {
+        Node::DefComponent(_) => Some(ports_of_match(state, around)),
+        Node::DefInterface(interface) => Some(
+            (analysis.symbol_map.get(&interface.node_id))
+                .and_then(|symbol| analysis.interface_map.get(symbol))
+                .map(|interface| &interface.port_interface.port_map),
+        ),
+        Node::DefTopology(topology) => Some(
+            (analysis.symbol_map.get(&topology.node_id))
+                .and_then(|symbol| analysis.topology_map.get(symbol))
+                .map(|topology| &topology.port_interface.port_map),
+        ),
+        _ => None,
+    })??;
+    // Of two ports of one name the analysis has the first
+    (ports.get(&name.data)).filter(|port| port.get_node_id() == def.id())
+}
+
 /// The channels after `instance.` in a telemetry packet, for the symbol that
 /// `instance` names: those of the component of the instance
 pub(super) fn channels_of_instance<'a>(
     state: &'a GlobalState,
     instance: &Symbol,
 ) -> Option<Names<'a, fpp_analysis::semantics::TlmChannel>> {
+    component_of_instance(state, instance).map(|component| &component.tlm_channel_name_map)
+}
+
+/// The component of the instance `instance`. An instance that the
+/// analysis left out for an error (in its identifiers, its sizes, its
+/// priority: `stack size Stac`) is not in its map of instances, but its
+/// name and its component are known ([`is_named`]): the component is the
+/// one that the definition names.
+fn component_of_instance<'a>(state: &'a GlobalState, instance: &Symbol) -> Option<&'a Component> {
     let analysis = &state.analysis;
-    let component = &analysis
-        .component_instance_map
-        .get(instance)?
-        .component_symbol;
-    Some(&analysis.component_map.get(component)?.tlm_channel_name_map)
+    let component = match analysis.component_instance_map.get(instance) {
+        Some(instance) => &instance.component_symbol,
+        None => {
+            let Symbol::ComponentInstance(definition) = instance else {
+                return None;
+            };
+            if !is_named(instance) {
+                return None;
+            }
+            analysis.use_def_map.get(&definition.component.id())?
+        }
+    };
+    analysis.component_map.get(component)
 }
 
 /// The port instance that the port name of `instance.port` names: the

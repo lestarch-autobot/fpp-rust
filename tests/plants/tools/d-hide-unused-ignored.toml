@@ -1,0 +1,11 @@
+what = "hide unused ignored (fpp_diagram)"
+source = "review of area 4, finding 5, plant d-hide-unused-ignored"
+status = "required"
+owner = "WP-20"
+file = "fpp_diagram/src/lib.rs"
+old = '''    if hide_unused_ports {
+        diagram.prune_unused_ports();'''
+new = '''    if false && hide_unused_ports {
+        diagram.prune_unused_ports();'''
+test = ["cargo", "test", "-p", "fpp_diagram"]
+expect = ["hide_unused_ports_leaves_out_the_ports_without_a_connection"]

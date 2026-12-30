@@ -1,0 +1,51 @@
+name: Mutants
+
+# Every week: the product of each crate below is changed in one place at a
+# time, and the tests of the crate run (cargo mutants). A mutant that every
+# test passes is listed in conformance/mutation-survivors.txt, which only
+# shrinks (scripts/mutation-survivors.py; the Conformance job compares the
+# list with the base commit on every pull request). One platform: what a
+# test compares does not depend on the machine.
+
+on:
+  schedule:
+    - cron: "17 3 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutants:
+    name: Mutants (${{ matrix.crate }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        # The crates of CRATES in scripts/mutation-survivors.py
+        crate: [ fpp_format, fpp_lsp_parser ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install cargo-mutants
+        run: cargo install cargo-mutants --locked --version 25.3.1
+      - name: Every mutant of the crate
+        # Status 2 is "mutants survived": the next step decides on them
+        run: |
+          status=0
+          cargo mutants -p ${{ matrix.crate }} -j 2 -o target/mutants --timeout-multiplier 5 || status=$?
+          [ "$status" = 0 ] || [ "$status" = 2 ]
+      - name: The survivors are the listed ones
+        run: python3 scripts/mutation-survivors.py --check target/mutants --crate ${{ matrix.crate }}
+      - name: Upload the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-${{ matrix.crate }}
+          path: |
+            target/mutants/mutants.out/*.txt
+            target/mutants/mutants.out/outcomes.json

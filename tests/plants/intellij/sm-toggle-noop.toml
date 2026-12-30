@@ -1,0 +1,9 @@
+what = "sm toggle noop"
+source = "review of area 5, test strength"
+status = "pending"
+owner = "WP-15/16 (editors)"
+file = "editors/intellij/src/main/kotlin/com/github/fprime_community/fpp_tools/diagram/FppDiagramActions.kt"
+old = '''panel(e)?.toggleActionMode() ?: Unit'''
+new = '''Unit'''
+test = ["./gradlew", "check"]
+cwd = "editors/intellij"

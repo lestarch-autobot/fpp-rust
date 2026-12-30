@@ -1,0 +1,12 @@
+what = "visit_node of the syntax visitor does nothing (fpp_lsp_parser/src/visitor.rs)"
+source = "review of area 6, E3, mutant 3"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_parser/src/visitor.rs"
+old = '''fn visit_node<State, V: Visitor<State = State>>(node: &SyntaxNode, state: &mut State, visitor: &V) {
+'''
+new = '''fn visit_node<State, V: Visitor<State = State>>(node: &SyntaxNode, state: &mut State, visitor: &V) {
+    if true { return; }
+'''
+test = ["cargo", "test", "-p", "fpp_lsp_parser", "--test", "visitor"]
+expect = ["the_visitor_sees_every_node_and_token"]

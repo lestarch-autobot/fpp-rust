@@ -31,6 +31,11 @@ for d in model.diagnostics:
     d.level                                  # fpp.DiagnosticLevel.Error
     print(d.display)                         # 'path:line:col: error: message'
     print(d)                                 # the compiler's console rendering
+# The diagnostics are those that `fpp-check` prints (`fpp.parse`: those of
+# `fpp-syntax`, and of an included file): its first error, or every invalid token of the first file
+# that has one, and `display` has its line and column. Nothing that follows
+# from that error is reported (`fpp_core::ReportedErrors`, the one rule of
+# every tool; `tests/test_reported_errors.py`).
 
 (unit,) = model.ast                          # one translation unit per input
 (module,) = unit.members                     # fpp.ast.DefModule
@@ -41,7 +46,7 @@ arr.definition.resolved_type.array_size                         # 4
 model.lookup("M.answer").definition.value.resolved_value.value  # 42
 ```
 
-All inputs to one call are analyzed together. A bare string is a path, `source=`
+All inputs to one call are analyzed together. A string or `os.PathLike` is a path, `source=`
 is text, and `imports=` — the counterpart of `fpp-to-cpp -i` — is analyzed the
 same way but is not part of what you asked about:
 
@@ -125,7 +130,7 @@ print(fpp.Diagnostic(
     span=node.span,
     children=[fpp.DiagnosticMessage("delete it")],
 ))
-#  --> mem.fpp:4:3
+#  --> <string>:4:3
 #   |
 # 4 |   constant answer = 6 * 7
 #   |   ^^^^^^^^^^^^^^^^^^^^^^^ answer is unused

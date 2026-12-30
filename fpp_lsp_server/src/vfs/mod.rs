@@ -15,6 +15,7 @@ use crate::lsp::capabilities::PositionEncoding;
 #[derive(Clone)]
 pub struct Vfs {
     files: Arc<RwLock<FxHashMap<String, File>>>,
+    paths: crate::uri::Paths,
 }
 
 impl Default for Vfs {
@@ -34,7 +35,13 @@ impl Vfs {
     pub fn new() -> Vfs {
         Vfs {
             files: Default::default(),
+            paths: Default::default(),
         }
+    }
+
+    /// What this server remembers of the paths it resolved
+    pub fn paths(&self) -> &crate::uri::Paths {
+        &self.paths
     }
 
     pub(crate) fn get_lines(&self, path: &str) -> anyhow::Result<Arc<LineIndex>> {
@@ -164,9 +171,9 @@ impl Vfs {
     /// is another file now, the one of `now` (empty: the document is open
     /// under that already). The text of `known` is forgotten; a document
     /// that was open stays open. One with nothing unsaved has the text of
-    /// the file of `now` ([`Vfs::take_disk_text`]), and is no longer open
-    /// when that cannot be read; one with a change that is not saved
-    /// keeps the text of the client.
+    /// the file of `now` ([`Vfs::take_disk_text`]); one with a change that
+    /// is not saved, and one whose file of now cannot be read, keeps the
+    /// text of the client.
     pub(crate) fn moved(&self, known: &str, now: &str) {
         let mut files = self.files.write().unwrap_or_else(PoisonError::into_inner);
         let Some(File {
@@ -183,10 +190,8 @@ impl Vfs {
         }
         // The text of an open document belongs to the client: only a
         // document with nothing unsaved has the text of the file it is
-        // now, and none where that file cannot be read
-        if open.saved && on_disk(now).is_err() {
-            return;
-        }
+        // now, and where that file cannot be read it keeps the text of
+        // the client, as at a server that is started now
         files.insert(now.to_string(), File::new(FileContent::Lsp(open)));
         drop(files);
         self.take_disk_text();
@@ -359,13 +364,14 @@ impl Vfs {
 
     /// The URI of the file that the specifier `relative` of an `include`
     /// or of a location names in `base_file`, resolved by the file system
-    /// ([`crate::uri::join_relative`]).
+    /// ([`crate::uri::Paths::join_relative`]).
     pub fn resolve_uri_relative_path(
         &self,
         base_file: &str,
         relative: &str,
     ) -> Result<String, Error> {
-        crate::uri::join_relative(base_file, relative)
+        self.paths
+            .join_relative(base_file, relative)
             .ok_or_else(|| format!("Failed to resolve `{relative}` relative to {base_file}").into())
     }
 }

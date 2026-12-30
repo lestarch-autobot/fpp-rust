@@ -26,7 +26,8 @@
 //!    one error of the row (file, line, message): no other, none twice.
 //! 2. In every other file, at the first character of an identifier, go to
 //!    definition and hover answer what they answer in the valid workspace,
-//!    or nothing where the place depends on the failed item; find
+//!    or nothing where the place depends on the failed item, or (a
+//!    hover) the name without the value where the definition does; find
 //!    references and completion answer no location and no label that the
 //!    valid workspace does not answer (but those of the planted text), and
 //!    lack only those of places that depend on the failed item;
@@ -158,6 +159,18 @@ fn without_quote(item: &Value) -> Value {
         item.remove("labelDetails");
     }
     item
+}
+
+/// Whether the hover `answer` is `expected` up to the value or the type
+/// of what it describes (`(Constant) a` of `(Constant) a = 1`)
+fn without_value(answer: &Value, expected: &Value) -> bool {
+    let text = |hover: &Value| hover["contents"]["value"].as_str().map(str::to_string);
+    let (Some(is), Some(was)) = (text(answer), text(expected)) else {
+        return false;
+    };
+    answer["range"] == expected["range"]
+        && (was.strip_prefix(&is))
+            .is_some_and(|rest| rest.starts_with(" = ") || rest.starts_with(": "))
 }
 
 /// The units of a text ([module documentation](self)): for every line, the
@@ -627,10 +640,21 @@ impl Planted<'_> {
                 && one.1 != self.expected.1
                 && (self.any_more || self.more.contains(&(one.1, one.2.clone())))
         };
+        // The lexer of the reference reports every invalid token of the
+        // file (`fpp_core::ReportedErrors`); the row has its first
+        let token = fpp_core::INVALID_TOKEN_PREFIX;
+        let further_token = |one: &(String, usize, String)| {
+            message.starts_with(token) && one.0 == self.file && one.2.starts_with(token)
+        };
         let once = found.iter().collect::<BTreeSet<_>>().len() == found.len();
         let same = once
+            && found
+                .first()
+                .is_some_and(|one| first(one) || !message.starts_with(token))
             && found.iter().filter(|one| first(one)).count() == 1
-            && found.iter().all(|one| first(one) || other(one));
+            && found
+                .iter()
+                .all(|one| first(one) || other(one) || further_token(one));
         if !same {
             failures.push(format!(
                 "{}: the diagnostics are {found:?}, the reference reports {file}:{line}: {message}",
@@ -724,14 +748,17 @@ impl Planted<'_> {
                             Some(expected) if expected == item => {}
                             // What the item quotes of the failed definition
                             // is of the planted text, which the valid
-                            // workspace does not have: the rest is the same
+                            // workspace does not have, and what it quotes
+                            // of a definition that depends on the failed
+                            // one is unknown: the rest is the same
                             Some(expected)
-                                if self.failed_names(label)
+                                if (self.failed_names(label)
+                                    || self.names_what_depends(label, &depend))
                                     && without_quote(expected) == without_quote(item) => {}
                             Some(expected) => {
                                 fail(format!("{place}: `{label}` is {item}, was {expected}"))
                             }
-                            None if self.names(label) => {}
+                            None if self.names(label) || self.expands(label) => {}
                             None => fail(format!("{place}: `{label}` is new")),
                         }
                     }
@@ -746,6 +773,23 @@ impl Planted<'_> {
                     counts.absent += 1;
                 }
                 _ if answer.is_null() && depends(file, *line) => counts.absent += 1,
+                // A definition that depends on the failed item is still
+                // named (`crate::util::is_named`): described as in the
+                // valid workspace, without the value that is unknown
+                "hover"
+                    if without_value(answer, expected) && {
+                        let mut defined = vec![];
+                        if let Some((_, definition)) =
+                            valid.answers.at.get(&(file.clone(), *at, "definition"))
+                        {
+                            locations(&valid.directory, definition, &mut defined);
+                        }
+                        (defined.iter())
+                            .any(|(file, line, _)| in_planted(file, *line) || depends(file, *line))
+                    } =>
+                {
+                    counts.absent += 1
+                }
                 _ if answer.is_null() => fail(format!(
                     "{place}: no answer, and the place does not depend: was {expected:.300}"
                 )),
@@ -823,6 +867,20 @@ impl Planted<'_> {
             .any(|word| word == last)
     }
 
+    /// Whether the planted text expands a template and its file names
+    /// `label`: what an expansion that failed defines is named (a use of
+    /// it resolves, `crate::util::is_named`), and the valid workspace,
+    /// which has no such expansion, does not have it
+    fn expands(&self, label: &str) -> bool {
+        let last = label.rsplit('.').next().unwrap_or(label);
+        let is_word = |text: &str, wanted: &str| {
+            text.split(|c: char| !c.is_alphanumeric() && c != '_')
+                .any(|word| word == wanted)
+        };
+        is_word(self.text, "expand")
+            && (self.valid.texts.get(self.file)).is_some_and(|text| is_word(text, last))
+    }
+
     /// Whether the unit with the planted lines opens with the name `label`
     fn failed_names(&self, label: &str) -> bool {
         let last = label.rsplit('.').next().unwrap_or(label);
@@ -853,6 +911,13 @@ impl Planted<'_> {
                 .filter(|(_, unit)| *unit == first)
                 .flat_map(|(line, _)| line.split(|c: char| !c.is_alphanumeric() && c != '_'))
                 .any(|word| word == last)
+        }) || (self.valid.includes.iter()).any(|(included, unit)| {
+            // (the lines of a file that such a unit includes are of it)
+            depend.contains(unit)
+                && (self.valid.texts.get(included)).is_some_and(|text| {
+                    text.split(|c: char| !c.is_alphanumeric() && c != '_')
+                        .any(|word| word == last)
+                })
         })
     }
 
@@ -894,7 +959,7 @@ struct Counts {
 
 fn report(failures: &[String], counts: &Counts) {
     // Every error of every case was reported in the visit of a member,
-    // which the rule then left out (`Analysis::errors_outside_the_rule`)
+    // which the rule then left out (`fpp_analysis::errors_outside_the_rule`)
     assert_eq!(
         crate::diagnostics::errors_outside_the_rule(),
         0,

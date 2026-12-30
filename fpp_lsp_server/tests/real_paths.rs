@@ -292,8 +292,8 @@ fn two_constants(name: &str, directory: &str, a: &str) -> Workspace {
 /// when it is not (a volume of macOS can be made case-sensitive). On
 /// Linux the same names are one file in a directory of ext4 that folds
 /// (`chattr +F`); `realpath` there gives a name back as it was written,
-/// and the server takes the file for the one it knows by the device and
-/// number of the file (`first_path_of_the_file`).
+/// and the server asks each directory for the name it stores
+/// (`uri::Paths::real_path`).
 #[test]
 #[cfg_attr(
     not(target_os = "macos"),
@@ -347,6 +347,18 @@ fn the_other_names_of_a_file() {
         ran.push(case);
     }
 
+    // A file by its device and number: `realpath` does not give its
+    // path, the system is asked ([`a_path_of_the_volume_file_system`])
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let tree = two_constants("real_paths_macos_volume", "Real", "a.fpp");
+        let is = std::fs::metadata(tree.path("Real/a.fpp")).unwrap();
+        let name = format!("file:///.vol/{}/{}", is.dev(), is.ino());
+        one_file_by_two_names(&tree.uri("Real"), &name, &tree.uri("Real/b.fpp"));
+        ran.push("volume");
+    }
+
     // `/tmp` is a link to `/private/tmp`, and `/var` one to `/private/var`
     for (case, short) in [("tmp", "/tmp"), ("var", "/var/tmp")] {
         let short = std::path::Path::new(short);
@@ -385,14 +397,8 @@ fn the_other_names_of_a_file() {
             "fprime/Project/build/locs.fpp",
             &LOCS.replace("Svc/Sched/Sched.fpp", "svc/sched/sched.fpp"),
         );
-        // macOS gives the name on disk for the real path; a folding
-        // directory of Linux gives the name as written, and the file is
-        // then the one of the path it was first reached by
-        let sched = match cfg!(target_os = "macos") {
-            true => "fprime/Svc/Sched/Sched.fpp",
-            false => "fprime/svc/sched/sched.fpp",
-        };
-        let sched = uri(&tree.path(sched));
+        // The file is named as its directories store it
+        let sched = uri(&tree.path("fprime/Svc/Sched/Sched.fpp"));
         let project = tree.path("fprime/Project");
         the_project_is_whole(&uri(&project), &uri(&project.join("Top/top.fpp")), &sched);
         the_project_is_whole(
@@ -414,7 +420,7 @@ fn the_other_names_of_a_file() {
         cfg!(target_os = "macos"),
         std::env::var_os("FPP_TEST_TREES"),
     ) {
-        (true, _) => 10,
+        (true, _) => 11,
         (false, Some(_)) => 8,
         (false, None) => 0,
     };
@@ -631,4 +637,633 @@ fn the_edit_of_an_action_names_the_file_as_the_client_did() {
         assert_eq!(keys, std::slice::from_ref(&name), "{root}, {document}");
         client.stop();
     }
+}
+
+/// The targets of the links of the document `uri`
+fn link_targets(client: &mut Client, uri: &str) -> Vec<String> {
+    let answer = client.request(
+        "textDocument/documentLink",
+        json!({"textDocument": {"uri": uri}}),
+    );
+    let links = answer["result"].as_array().cloned().unwrap_or_default();
+    (links.into_iter())
+        .map(|link| {
+            // (the server gives the target when the link is resolved)
+            let link = match link.get("target") {
+                Some(_) => link,
+                None => client.request("documentLink/resolve", link)["result"].clone(),
+            };
+            link["target"].as_str().unwrap_or_default().to_string()
+        })
+        .collect()
+}
+
+/// A file that is itself a link, with an `include` relative to it: the
+/// path is joined to the directory of the link, as `fpp-check` given the
+/// link joins it (Unit F review, area 2 F-L: the server joined it to the
+/// directory of the target, reported `cannot open file` and linked to a
+/// file that does not exist). The layout is `inputs/linked-file` of that
+/// review, on which the reference exits with 0. The other direction, a
+/// linked directory, is `a_linked_project`.
+#[test]
+fn a_linked_file_includes_as_fpp_check() {
+    const C: &str =
+        "module P {\n  passive component C {\n    include \"../inc/tlm.fppi\"\n  }\n}\n";
+    let tree = Workspace::new(
+        "real_paths_linked_file",
+        &[
+            (".fpp-lsp", ""),
+            ("ws/.fpp-lsp", "scanWorkspace: true\n"),
+            ("ws/proj/inc/tlm.fppi", "constant k = 1\n"),
+            ("ext/Comp/C.fpp", C),
+        ],
+    );
+    std::fs::create_dir_all(tree.path("ws/proj/Comp")).unwrap();
+    symlink("../../../ext/Comp/C.fpp", tree.path("ws/proj/Comp/C.fpp")).unwrap();
+    let mut client = Client::start_at(&tree.uri("ws"));
+    let c = tree.uri("ws/proj/Comp/C.fpp");
+    client.open(&c, C);
+    client.sync();
+    let reported = client.all_diagnostics();
+    assert!(reported.is_empty(), "{reported:?}");
+    assert_eq!(
+        link_targets(&mut client, &c),
+        [tree.uri("ws/proj/inc/tlm.fppi")]
+    );
+    client.stop();
+}
+
+/// The same of a link that the project does not name, which the client
+/// opens: the server learns of the link from the client alone, and joins
+/// the path to its directory. Opened by its real name the file is another
+/// model, as it is to `fpp-check`: the path is joined to the real
+/// directory, where the file is not. (The matrix of the review compared a
+/// server that had the link with one that was given the real name only.)
+#[test]
+fn a_linked_file_that_only_the_client_names() {
+    const C: &str = "include \"../inc/tlm.fppi\"\n";
+    let tree = Workspace::new(
+        "real_paths_linked_file_of_the_client",
+        &[
+            (".fpp-lsp", ""),
+            ("ws/.fpp-lsp", "locs: locs.fpp\n"),
+            ("ws/locs.fpp", ""),
+            ("ws/proj/inc/tlm.fppi", "constant k = 1\n"),
+            ("ext/Comp/C.fpp", C),
+        ],
+    );
+    std::fs::create_dir_all(tree.path("ws/proj/Comp")).unwrap();
+    symlink("../../../ext/Comp/C.fpp", tree.path("ws/proj/Comp/C.fpp")).unwrap();
+    let mut client = Client::start_at(&tree.uri("ws"));
+    let c = tree.uri("ws/proj/Comp/C.fpp");
+    client.open(&c, C);
+    client.sync();
+    let reported = client.all_diagnostics();
+    assert!(reported.is_empty(), "{reported:?}");
+    assert_eq!(
+        link_targets(&mut client, &c),
+        [tree.uri("ws/proj/inc/tlm.fppi")]
+    );
+    client.stop();
+
+    let mut client = Client::start_at(&tree.uri("ws"));
+    let real = tree.uri("ext/Comp/C.fpp");
+    client.open(&real, C);
+    client.sync();
+    let reported = client.all_diagnostics();
+    let expected = format!(
+        "cannot open file {}",
+        tree.path("ext/inc/tlm.fppi").display()
+    );
+    assert_eq!(reported.len(), 1, "{reported:?}");
+    assert_eq!(reported[0].0, real);
+    assert_eq!(reported[0].1[0].4.lines().next(), Some(expected.as_str()));
+    client.stop();
+}
+
+/// The target of a document link names the file as the client names the
+/// folder (Unit F review, area 2 F-D: it was the real path, and following
+/// the link opened a second document for the file)
+#[test]
+fn a_document_link_names_the_file_as_the_client_does() {
+    const A: &str = "include \"inc/k.fppi\"\n";
+    let tree = Workspace::new(
+        "real_paths_document_link",
+        &[
+            (".fpp-lsp", ""),
+            ("real/.fpp-lsp", "scanWorkspace: true\n"),
+            ("real/a.fpp", A),
+            ("real/inc/k.fppi", "constant k = 1\n"),
+        ],
+    );
+    symlink(tree.path("real"), tree.path("link")).unwrap();
+    let mut client = Client::start_at(&tree.uri("link"));
+    let a = tree.uri("link/a.fpp");
+    client.open(&a, A);
+    client.sync();
+    assert_eq!(link_targets(&mut client, &a), [tree.uri("link/inc/k.fppi")]);
+    client.stop();
+}
+
+/// The text of a diagnostic names a file as `fpp-check` does, by the path
+/// it is given: below the name that the client gave the folder, not below
+/// the real directory (Unit F review, area 2, the cells `include-deleted`
+/// of the matrix: with the folder opened through a link the reference
+/// prints `cannot open file <link>/inc/gone.fppi`)
+#[test]
+fn a_message_names_a_file_below_the_folder_of_the_client() {
+    const A: &str = "include \"inc/gone.fppi\"\n";
+    let tree = Workspace::new(
+        "real_paths_message",
+        &[
+            (".fpp-lsp", ""),
+            ("real/.fpp-lsp", "scanWorkspace: true\n"),
+            ("real/a.fpp", A),
+        ],
+    );
+    symlink(tree.path("real"), tree.path("link")).unwrap();
+    let mut client = Client::start_at(&tree.uri("link"));
+    let published = client.all_diagnostics();
+    assert_eq!(published.len(), 1, "{published:?}");
+    let (file, diagnostics) = &published[0];
+    assert_eq!(file, &tree.uri("link/a.fpp"));
+    let expected = format!(
+        "cannot open file {}",
+        tree.path("link/inc/gone.fppi").display()
+    );
+    assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+    assert_eq!(diagnostics[0].4.lines().next(), Some(expected.as_str()));
+    client.stop();
+}
+
+/// Every way to write the URI of a file is the file, and the server names
+/// it in answers and diagnostics as the client wrote it, byte for byte
+/// (Unit F review, area 2 F-O; macOS run, M6: the answers had the form of
+/// the server)
+#[test]
+fn a_uri_is_answered_as_the_client_wrote_it() {
+    let tree = two_constants("real_paths_spelling", "caf\u{e9} d", "a.fpp");
+    let root = tree.root_uri();
+    let directory = "caf%C3%A9%20d";
+    let forms: [(&str, String); 9] = [
+        ("upper-case escapes", format!("{root}/{directory}")),
+        ("lower-case escapes", format!("{root}/caf%c3%a9%20d")),
+        ("raw UTF-8", format!("{root}/caf\u{e9}%20d")),
+        ("an escaped letter", format!("{root}/c%61f%C3%A9%20d")),
+        (
+            "localhost",
+            format!("file://localhost{}/{directory}", &root[7..]),
+        ),
+        ("no authority", format!("file:{}/{directory}", &root[7..])),
+        ("two slashes", format!("{root}//{directory}")),
+        ("a dot", format!("{root}/./{directory}/.")),
+        ("two dots", format!("{root}/{directory}/x/..")),
+    ];
+    for (form, written) in &forms {
+        if written.parse::<lsp_types::Uri>().is_err() {
+            // (no URI: `a_uri_with_bytes_of_utf8_is_no_uri`)
+            assert_eq!(*form, "raw UTF-8", "{written}");
+            continue;
+        }
+        let (a, b) = (format!("{written}/a.fpp"), format!("{written}/b.fpp"));
+        one_file_by_two_names(&format!("{root}/{directory}"), &a, &b);
+        // (and with the folder itself written so)
+        one_file_by_two_names(written, &a, &b);
+    }
+}
+
+/// A declared limit: a URI with the bytes of UTF-8 written out (`é` for
+/// `%C3%A9`) is no URI. A request that names a document by one is refused
+/// (`-32602`), a `didOpen` with one opens nothing, and the file is named
+/// with the escapes in what the server sends (macOS run of the Unit F
+/// close-out, I: one of seven forms of a URI not answered as written).
+#[test]
+fn a_uri_with_bytes_of_utf8_is_no_uri() {
+    let tree = two_constants("real_paths_raw", "caf\u{e9}", "a.fpp");
+    let (raw, escaped) = (tree.uri("caf\u{e9}"), tree.uri("caf%C3%A9"));
+    assert!(raw.contains('\u{e9}') && !escaped.contains('\u{e9}'));
+    let mut client = Client::start_at(&escaped);
+    // (text with an error: the document is not opened, so it is not seen)
+    client.open(&format!("{raw}/a.fpp"), "constant a = nosuch\n");
+    client.open(&format!("{escaped}/b.fpp"), "constant b = a\n");
+    client.sync();
+    let reported = client.all_diagnostics();
+    assert!(reported.is_empty(), "{reported:?}");
+    let a = format!("{escaped}/a.fpp");
+    assert_eq!(
+        definition(&mut client, &format!("{escaped}/b.fpp"), 0, 13),
+        a
+    );
+    let refused = client.answer(
+        "textDocument/definition",
+        json!({"textDocument": {"uri": format!("{raw}/b.fpp")},
+               "position": {"line": 0, "character": 13}}),
+    );
+    assert_eq!(refused["error"]["code"], -32602, "{refused}");
+    client.stop();
+}
+
+/// A declared limit: a file that is not open and is renamed to another
+/// spelling of its name (letter case, form of Unicode), where the
+/// directory takes the two for one, keeps the old spelling in the answers
+/// until the client says so (an event of a watched file): nothing else
+/// tells the server, and the old name still opens the file (macOS run of
+/// the Unit F close-out, J: three of nine such renames, each without an
+/// event).
+#[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "a file system that folds names: macOS, or FPP_TEST_TREES in a folding directory of ext4"
+)]
+fn a_file_renamed_to_another_spelling_without_an_event() {
+    let renames = [
+        ("case", "Old.fpp", "oLD.fpp"),
+        ("form", "n\u{e9}.fpp", "ne\u{301}.fpp"),
+    ];
+    let mut ran = vec![];
+    for (what, old, new) in renames {
+        let tree = two_constants(&format!("real_paths_renamed_{what}"), "ws", old);
+        if !tree.path("ws").join(new).exists() {
+            println!("skipped: the {what} of a name is not folded on this file system");
+            continue;
+        }
+        let mut client = Client::start_at(&tree.uri("ws"));
+        let b = tree.uri("ws/b.fpp");
+        client.open(&b, "constant b = a\n");
+        client.sync();
+        let before = definition(&mut client, &b, 0, 13);
+        assert_eq!(before, encoded(&tree.path("ws").join(old)), "{what}");
+        // (by a third name: ext4 that folds takes the rename for none)
+        let between = tree.path("ws").join("between");
+        std::fs::rename(tree.path("ws").join(old), &between).unwrap();
+        std::fs::rename(&between, tree.path("ws").join(new)).unwrap();
+        assert_eq!(
+            definition(&mut client, &b, 0, 13),
+            before,
+            "{what}: no event"
+        );
+        client.watched(&[(&before, 3), (&encoded(&tree.path("ws").join(new)), 1)]);
+        client.sync();
+        let after = definition(&mut client, &b, 0, 13);
+        assert_eq!(
+            after,
+            encoded(&tree.path("ws").join(new)),
+            "{what}: after the event"
+        );
+        let reported = client.all_diagnostics();
+        assert!(reported.is_empty(), "{what}: {reported:?}");
+        client.stop();
+        ran.push(what);
+    }
+    println!("ran: {ran:?}");
+    if let Ok(folds) = std::env::var("FPP_TEST_FOLDS") {
+        let must: Vec<_> = folds.split(',').filter(|fold| *fold != "none").collect();
+        assert_eq!(ran, must, "FPP_TEST_FOLDS");
+    }
+}
+
+/// `..` after a link in a URI of the client is the directory above the
+/// target of the link, as the system opens the path (macOS run of the
+/// Unit F review, M5: it was removed as text, which names another file:
+/// `redefinition of symbol a`, no definition). In a specifier it is
+/// removed as text, as by `fpp-check`: `dots_after_a_link_in_a_specifier`.
+#[test]
+fn dots_after_a_link_in_a_uri() {
+    let tree = two_constants("real_paths_dots_uri", "far", "a.fpp");
+    tree.write("far/deep/.keep", "");
+    tree.write("ws/a.fpp", "constant other = 2\n");
+    symlink(tree.path("far/deep"), tree.path("ws/jump")).unwrap();
+    let jump = tree.uri("ws/jump");
+    one_file_by_two_names(
+        &tree.uri("far"),
+        &format!("{jump}/../a.fpp"),
+        &format!("{jump}/../b.fpp"),
+    );
+    one_file_by_two_names(
+        &format!("{jump}/.."),
+        &format!("{jump}/../a.fpp"),
+        &tree.uri("far/b.fpp"),
+    );
+}
+
+/// A hard link that only the client names is the file that the scan
+/// found (macOS run of the Unit F review, M5: `redefinition of symbol a`,
+/// definition and references lost). Two hard links that are both in the
+/// project are two files, as to `fpp-check`.
+#[test]
+fn a_hard_link_from_outside_the_workspace() {
+    let tree = two_constants("real_paths_hard_link", "in", "a.fpp");
+    std::fs::create_dir_all(tree.path("out")).unwrap();
+    for file in ["a.fpp", "b.fpp"] {
+        std::fs::hard_link(tree.path("in").join(file), tree.path("out").join(file)).unwrap();
+    }
+    one_file_by_two_names(
+        &tree.uri("in"),
+        &tree.uri("out/a.fpp"),
+        &tree.uri("out/b.fpp"),
+    );
+    // Both links in the scanned folder: two files, each defines `a`
+    let tree = Workspace::new("real_paths_hard_links", &[("in/a.fpp", "constant a = 1\n")]);
+    std::fs::create_dir_all(tree.path("out")).unwrap();
+    std::fs::hard_link(tree.path("in/a.fpp"), tree.path("out/a.fpp")).unwrap();
+    let mut client = Client::start(&tree);
+    let a = tree.uri("in/a.fpp");
+    client.open(&a, "constant a = 1\n");
+    client.sync();
+    let twice = client.all_diagnostics();
+    let messages: Vec<_> = (twice.iter())
+        .flat_map(|(_, list)| list.iter().filter_map(|d| d.4.lines().next()))
+        .collect();
+    assert_eq!(messages, ["redefinition of symbol a"], "{twice:?}");
+    client.stop();
+}
+
+/// A document closed and opened again by another name of the file: every
+/// list of diagnostics is for a URI that the client opened (macOS run of
+/// the Unit F review, M2: 18 of 150 cases published for the name that the
+/// folder gives the file)
+#[test]
+fn a_document_opened_again_by_another_name() {
+    const WRONG: &str = "constant b = nothing\n";
+    let tree = two_constants("real_paths_reopen", "real", "a.fpp");
+    symlink(tree.path("real"), tree.path("link")).unwrap();
+    symlink(tree.path("real"), tree.path("other")).unwrap();
+    for (root, first, second) in [
+        // The folder is a third name: what is closed is not named by it
+        ("link", "other", "real"),
+        ("real", "link", "other"),
+        ("other", "real", "link"),
+        ("real", "link", "real"),
+        ("real", "real", "link"),
+        ("link", "real", "link"),
+        ("link", "link", "real"),
+    ] {
+        let mut client = Client::start_at(&tree.uri(root));
+        let (first, second) = (
+            tree.uri(&format!("{first}/b.fpp")),
+            tree.uri(&format!("{second}/b.fpp")),
+        );
+        client.open(&first, WRONG);
+        let wrong = client.diagnostics_when(&first, |d| !d.is_empty());
+        assert_eq!(wrong.len(), 1, "{root}: {wrong:?}");
+        client.notify(
+            "textDocument/didClose",
+            json!({"textDocument": {"uri": first}}),
+        );
+        // The file on disk has the error now, and no document is open
+        tree.write("real/b.fpp", WRONG);
+        client.watched(&[(&first, 2)]);
+        client.sync();
+        client.open(&second, WRONG);
+        let wrong = client.diagnostics_when(&second, |d| !d.is_empty());
+        assert_eq!(wrong.len(), 1, "{root}: {wrong:?}");
+        let names: Vec<String> = client.all_diagnostics().into_iter().map(|d| d.0).collect();
+        assert_eq!(
+            names,
+            std::slice::from_ref(&second),
+            "{root}: the files with a diagnostic"
+        );
+        let told = client.published_uris();
+        assert!(
+            told.iter().all(|uri| *uri == first || *uri == second),
+            "{root}: lists were published for {told:?}, the client opened {first} and {second}"
+        );
+        client.stop();
+        tree.write("real/b.fpp", "constant b = a\n");
+    }
+}
+
+/// On a file system that folds names, another spelling of the name of a
+/// file is the file also after the file was replaced by a new one (how
+/// editors and git save) and after it is gone (Unit F review, area 2
+/// F-N: the file was known by its device and number, so the events of
+/// the client in its own spelling were of a second file and the
+/// diagnostics were lost), and a file that is renamed to another spelling
+/// is named by the new one (macOS run, M4)
+#[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "a file system that folds names: macOS, or FPP_TEST_TREES in a folding directory of ext4"
+)]
+fn another_spelling_of_a_file_that_is_new_or_gone() {
+    let nfc = "caf\u{e9}";
+    let nfd = "cafe\u{301}";
+    let mut ran = 0;
+    for (case, directory, file, client_directory, client_file) in [
+        ("case", "Real", "A.fpp", "REAL", "a.fpp"),
+        ("nfd", nfc, "a.fpp", nfd, "a.fpp"),
+        ("nfc", nfd, "a.fpp", nfc, "a.fpp"),
+    ] {
+        let tree = two_constants(&format!("real_paths_gone_{case}"), directory, file);
+        let on_disk = tree.path(directory).join(file);
+        let other = tree.path(client_directory).join(client_file);
+        if !other.exists() {
+            println!("{case}: not a name of the file on this file system");
+            continue;
+        }
+        ran += 1;
+        let (a, b) = (
+            encoded(&other),
+            encoded(&tree.path(directory).join("b.fpp")),
+        );
+        let undefined = |client: &mut Client, expected: bool, step: &str| {
+            let list = client.diagnostics_when(&b, |d| d.is_empty() != expected);
+            let messages: Vec<_> = list.iter().filter_map(|d| d.4.lines().next()).collect();
+            let expected: &[&str] = match expected {
+                true => &["symbol a is not defined"],
+                false => &[],
+            };
+            assert_eq!(messages, expected, "{case}, {step}");
+            let all = client.all_diagnostics();
+            assert!(
+                all.iter().all(|(uri, _)| *uri == b),
+                "{case}, {step}: {all:?}"
+            );
+        };
+        let save = |text: &str| {
+            let new = on_disk.with_extension("tmp");
+            std::fs::write(&new, text).unwrap();
+            std::fs::rename(&new, &on_disk).unwrap();
+        };
+        let mut client = Client::start_at(&encoded(&tree.path(directory)));
+        client.open(&b, "constant b = a\n");
+        undefined(&mut client, false, "at the start");
+        save("constant z = 1\n");
+        client.watched(&[(&a, 2)]);
+        undefined(&mut client, true, "a new file without the definition");
+        save("constant a = 1\n");
+        client.watched(&[(&a, 2)]);
+        undefined(&mut client, false, "a new file with the definition");
+        std::fs::remove_file(&on_disk).unwrap();
+        client.watched(&[(&a, 3)]);
+        undefined(&mut client, true, "the file is gone");
+        // Back under the spelling of the client: that is its name now
+        std::fs::write(&other, "constant a = 1\n").unwrap();
+        client.watched(&[(&a, 1)]);
+        undefined(&mut client, false, "the file is back");
+        let stored = std::fs::read_dir(other.parent().unwrap())
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .find(|path| {
+                path.extension().is_some_and(|fpp| fpp == "fpp") && !path.ends_with("b.fpp")
+            })
+            .unwrap();
+        let stored = encoded(&tree.path(directory).join(stored.file_name().unwrap()));
+        assert_eq!(definition(&mut client, &b, 0, 13), stored, "{case}");
+        client.stop();
+    }
+    let all = match (
+        cfg!(target_os = "macos"),
+        std::env::var_os("FPP_TEST_TREES"),
+    ) {
+        (false, None) => 0,
+        _ => 3,
+    };
+    assert!(ran >= all, "{ran} of {all} cases ran");
+}
+
+/// On a file system that folds names, a document whose file is not on
+/// disk, opened by a name of another letter case, is the file that a
+/// location specifier and an `include` name, also to a server that never
+/// saw the file (Unit F close-out, fuzz of area 2, seeds 105, 484, 1248,
+/// 1549: only a server that had seen the file knew its other spelling,
+/// and a new one reported `cannot read the located file`)
+#[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "a file system that folds names: macOS, or FPP_TEST_TREES in a folding directory of ext4"
+)]
+fn a_file_that_was_never_on_disk_by_another_case() {
+    const USE: &str = "constant b = a\ninclude \"inc/gone.fppi\"\n";
+    let tree = Workspace::new(
+        "real_paths_never_on_disk",
+        &[
+            (".fpp-lsp", ""),
+            ("ws/.fpp-lsp", "locs: locs.fpp\n"),
+            (
+                "ws/locs.fpp",
+                "locate constant a at \"Fw/types.fpp\"\nlocate constant b at \"use.fpp\"\n",
+            ),
+            ("ws/Fw/other.fpp", ""),
+            ("ws/use.fpp", USE),
+        ],
+    );
+    if !tree.path("WS").exists() {
+        // What the run declares decides (`FPP_TEST_FOLDS`); without it, a
+        // directory that was made to fold (`FPP_TEST_TREES`) must. A
+        // case-sensitive volume of macOS has nothing to ask here.
+        let must = match std::env::var("FPP_TEST_FOLDS") {
+            Ok(folds) => folds.split(',').any(|fold| fold == "case"),
+            Err(_) => std::env::var_os("FPP_TEST_TREES").is_some(),
+        };
+        assert!(!must, "the directory of the test does not fold the case");
+        println!("skipped: the case of a name is not folded on this file system");
+        return;
+    }
+    let mut client = Client::start_at(&tree.uri("ws"));
+    client.open(&tree.uri("ws/use.fpp"), USE);
+    client.open(&tree.uri("ws/FW/TYPES.fpp"), "constant a = 1\n");
+    client.open(&tree.uri("ws/INC/GONE.fppi"), "constant c = 2\n");
+    client.sync();
+    let reported = client.all_diagnostics();
+    assert!(reported.is_empty(), "{reported:?}");
+    client.stop();
+}
+
+/// What the directory of `tree` takes for one name, asked of the file
+/// system with a file that is made and removed: names that differ in
+/// letter case, names that differ in the form of Unicode
+fn folds(tree: &Workspace) -> (bool, bool) {
+    tree.write("Probe-\u{e9}", "");
+    let folds = (
+        tree.path("pROBE-\u{e9}").exists(),
+        tree.path("Probe-e\u{301}").exists(),
+    );
+    tree.remove("Probe-\u{e9}");
+    folds
+}
+
+/// A file that was never on disk, opened by two names that differ in
+/// letter case, or in the form of Unicode, is one file where the directory
+/// takes such names for one, and two files where it does not; each is
+/// asked apart (macOS run of the Unit F close-out, C: a case-sensitive
+/// volume of APFS folds the form and not the case, the server asked for
+/// the case alone, and `é.fpp` composed and decomposed were two files:
+/// `redefinition of symbol a`). Runs on every file system and says what
+/// it found there; `FPP_TEST_FOLDS` (`case,form`, `form`, `case` or
+/// `none`) is what the directory of the trees must fold, where the run is
+/// for one kind (`scripts/in-folding-directory.sh`; on macOS
+/// `FPP_TEST_TREES` on a case-sensitive volume with `FPP_TEST_FOLDS=form`).
+#[test]
+fn a_file_that_was_never_on_disk_by_another_case_or_form() {
+    // (what differs, the two names, an entry that is on disk)
+    let cases = [
+        ("case", "New.fpp", "nEW.FPP", "b.fpp"),
+        ("case", "New.fpp", "nEW.FPP", "1.2"),
+        ("form", "n\u{e9}.fpp", "ne\u{301}.fpp", "b.fpp"),
+        ("form", "n\u{e9}.fpp", "ne\u{301}.fpp", "\u{e9}.txt"),
+        ("form", "ne\u{301}.fpp", "n\u{e9}.fpp", "1.2"),
+    ];
+    let mut found = None;
+    for (number, (what, first, second, entry)) in cases.into_iter().enumerate() {
+        let tree = Workspace::new(
+            &format!("real_paths_never_{what}_{number}"),
+            &[
+                (".fpp-lsp", ""),
+                ("ws/.fpp-lsp", "scanWorkspace: true\n"),
+                (&format!("ws/sub/{entry}"), "constant b = a\n"),
+            ],
+        );
+        let (case, form) = folds(&tree);
+        found = Some((case, form));
+        let one = if what == "case" { case } else { form };
+        // Below a directory that exists, and below one that does not
+        for directory in ["ws/sub", "ws/sub/gone/deeper"] {
+            let mut client = Client::start_at(&tree.uri("ws"));
+            let name = |file: &str| encoded(&tree.path(directory).join(file));
+            client.open(&name(first), "constant a = 1\n");
+            client.open(&name(second), "constant a = 1\n");
+            client.sync();
+            let reported: Vec<String> = (client.all_diagnostics().into_iter())
+                .flat_map(|(_, list)| list.into_iter().map(|d| d.4))
+                .collect();
+            let twice = reported.iter().any(|m| m.contains("redefinition"));
+            assert_eq!(
+                !twice, one,
+                "{what} ({first:?}, {second:?} in {directory} beside {entry:?}): the directory \
+                 takes them for one name: {one}; reported {reported:?}"
+            );
+            client.stop();
+        }
+    }
+    let (case, form) = found.unwrap();
+    let found = match (case, form) {
+        (true, true) => "case,form",
+        (true, false) => "case",
+        (false, true) => "form",
+        (false, false) => "none",
+    };
+    println!("the directory of the trees folds: {found}");
+    if let Ok(must) = std::env::var("FPP_TEST_FOLDS") {
+        assert_eq!(found, must, "FPP_TEST_FOLDS");
+    }
+}
+
+/// A file named by its device and number (`/.vol/<device>/<number>`) is
+/// the file of the workspace (macOS run of the Unit F review, M5:
+/// `realpath` leaves such a path as written, and the file was a second
+/// one, `redefinition of symbol a`; the server asks `F_GETPATH`)
+#[cfg(target_os = "macos")]
+#[test]
+fn a_path_of_the_volume_file_system() {
+    use std::os::unix::fs::MetadataExt;
+    let tree = two_constants("real_paths_vol", "real", "a.fpp");
+    let name = |file: &str| {
+        let is = std::fs::metadata(tree.path("real").join(file)).unwrap();
+        format!("file:///.vol/{}/{}", is.dev(), is.ino())
+    };
+    assert!(std::path::Path::new(&name("a.fpp")[7..]).exists());
+    one_file_by_two_names(&tree.uri("real"), &name("a.fpp"), &name("b.fpp"));
+    one_file_by_two_names(&tree.uri("real"), &name("a.fpp"), &tree.uri("real/b.fpp"));
 }

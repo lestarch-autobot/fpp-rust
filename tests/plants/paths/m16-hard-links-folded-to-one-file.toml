@@ -1,0 +1,13 @@
+what = "hard links folded to one file"
+source = "review of area 2, section 5, M16"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''        if !links.disk.contains(&real) {
+            links.disk.push(real.clone());
+        }
+        real'''
+new = '''        links.disk.push(real.clone());
+        links.disk[0].clone()'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "watched"]
+expect = ["two_links_of_a_file_are_two_files"]

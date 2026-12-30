@@ -12,6 +12,7 @@ import { serverIdentity } from "./serverVersion";
 import { LocsQuickPickFile, LocsQuickPickItem, LocsQuickPickType } from "./locs";
 import { dumpSyntaxTree, reloadWorkspace } from "./lsp_ext";
 import * as Config from "./fppLspConfig";
+import { ui } from "./ui";
 import { registerDiagramSupport } from "./diagram";
 
 let extension: FppExtension;
@@ -211,46 +212,6 @@ class FppExtension implements vscode.Disposable {
         }
     }
 
-    /**
-     * Searches through the locs search paths in order to find an `fpp.locs` file
-     * @returns Promise to locs file or `undefined` if not found
-     */
-    async searchForLocs() {
-        try {
-            return await vscode.window.withProgress({
-                location: vscode.ProgressLocation.Window,
-                title: "Searching for fpp.locs",
-                cancellable: true
-            }, async (progress, token) => {
-                const searchPaths = Settings.locsSearch();
-                const excludeGlob = Settings.excludeLocs();
-
-                for (const searchPath of searchPaths) {
-                    progress.report({
-                        message: `Searching ${searchPath}`,
-                        increment: (100 / searchPath.length)
-                    });
-
-                    const found = await vscode.workspace.findFiles(
-                        searchPath,
-                        excludeGlob,
-                        1,
-                        token
-                    );
-
-                    if (found.length > 0) {
-                        return found[0];
-                    }
-                }
-
-                return undefined;
-            });
-        }
-        catch (e) {
-            vscode.window.showWarningMessage(`Failed to find locs.fpp: ${e}`);
-        }
-    }
-
     async deactivate() {
         await this.client?.stop();
         await this.client?.dispose();
@@ -293,7 +254,7 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand('fpp.select', async () => {
             const currentLocs = (await Config.readConfig())?.locs;
 
-            const picked = await vscode.window.showQuickPick(
+            const picked = await ui.showQuickPick(
                 (async () => {
                     const searchPaths = Settings.locsSearch();
                     const excludeGlob = Settings.excludeLocs();
@@ -361,7 +322,7 @@ export async function activate(context: vscode.ExtensionContext) {
             await extension.clearProject();
         }),
         vscode.commands.registerCommand('fpp.open', () => {
-            vscode.window.showOpenDialog({
+            ui.showOpenDialog({
                 openLabel: "Open locs",
                 canSelectFiles: true,
                 canSelectFolders: false,
@@ -384,7 +345,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
     // For the end-to-end test (test/e2e/suite.js): the client that talks to
     // the server now, which a restart replaces
-    return { client: () => extension.client };
+    return { client: () => extension.client, ui };
 }
 
 export function deactivate(): Thenable<void> | undefined {

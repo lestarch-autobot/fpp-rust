@@ -1,0 +1,9 @@
+what = "names_a_uri only uri (targetUri/rootUri/newUri not mapped)"
+source = "review of area 2, section 5, M02"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''name.ends_with("Uri") || ["uri",'''
+new = '''["uri",'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "uri::"]
+expect = []

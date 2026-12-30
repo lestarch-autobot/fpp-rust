@@ -1,0 +1,10 @@
+what = "no link for an include in a component"
+source = "review of area 3, test strength, plant links_not_in_components"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/links.rs"
+old = '''            SyntaxKind::DEF_COMPONENT => VisitorResult::Recurse,
+'''
+new = ''''''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "answers"]
+expect = ["the_link_of_an_include_in_a_component_is_its_path"]

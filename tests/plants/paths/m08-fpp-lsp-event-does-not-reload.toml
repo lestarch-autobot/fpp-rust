@@ -1,0 +1,10 @@
+what = "fpp lsp event does not reload"
+source = "review of area 2, section 5, M08"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/documents.rs"
+old = '''".fpp-lsp changed; reloading workspace");
+            reload = true;'''
+new = '''".fpp-lsp changed; reloading workspace");'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "watched"]
+expect = ["a_changed_configuration_is_read_again"]

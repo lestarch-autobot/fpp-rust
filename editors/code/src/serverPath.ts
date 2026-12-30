@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 
 import * as Settings from './settings';
+import { ui } from './ui';
 import { serverIdentity } from './serverVersion';
 
 /**
@@ -297,7 +298,7 @@ export async function selectServer(): Promise<boolean> {
         },
     ];
 
-    const picked = await vscode.window.showQuickPick(items, {
+    const picked = await ui.showQuickPick(items, {
         title: 'Select FPP language server',
         canPickMany: false,
     });
@@ -319,7 +320,7 @@ export async function selectServer(): Promise<boolean> {
     }
 
     // Browse for an executable.
-    const choice = await vscode.window.showOpenDialog({
+    const choice = await ui.showOpenDialog({
         openLabel: 'Select server',
         canSelectFiles: true,
         canSelectFolders: false,

@@ -544,8 +544,7 @@ const MODEL_STATES: [(&str, &str); 9] = [
 /// project a bounded number of times and then rests; when the state is of
 /// the model or of its included file, the answer is the one of the valid
 /// project. Back in the valid state it answers that again.
-#[test]
-fn every_state_of_a_file_of_the_project() {
+fn every_state_of_a_file(project: &str, configuration: &str) {
     let defs = "module Demo {\n  port Tick(count: U32)\n}\n";
     let includes = "module I {\n  include \"inc.fppi\"\n}\n";
     let locs = "locate port Demo.Tick at \"defs.fpp\"\nlocate constant M.m at \"model.fpp\"\nlocate constant I.M.m at \"includes.fpp\"\n";
@@ -563,124 +562,129 @@ fn every_state_of_a_file_of_the_project() {
         ("not a text", "\u{0}\u{1}\u{fffd}".to_string()),
     ];
     let mut asked = 0;
-    for (project, configuration) in [
-        ("locs", "locs: locs.fpp\n"),
-        ("scan", "scanWorkspace: true\n"),
-    ] {
-        let configuration_states = [
-            ("valid", configuration.to_string()),
-            ("syntax error", "locs: [\n".to_string()),
-            ("a key that is not one", "nosuch: 1\n".to_string()),
-            (
-                "a locations file that is not there",
-                "locs: nosuch.fpp\n".to_string(),
-            ),
-            ("empty", String::new()),
-        ];
-        let model_states: Vec<(&str, String)> = (MODEL_STATES.iter())
-            .map(|(name, text)| (*name, text.to_string()))
-            .collect();
-        let roles: [(&str, &str, &States); 4] = [
-            ("model", "model.fpp", &model_states),
-            ("included", "inc.fppi", &model_states),
-            ("locations", "locs.fpp", &locs_states),
-            ("configuration", ".fpp-lsp", &configuration_states),
-        ];
-        let workspace = Workspace::new(
-            &format!("every_state_{project}"),
-            &[
-                (".fpp-lsp", configuration),
-                ("defs.fpp", defs),
-                ("model.fpp", MODEL_STATES[0].1),
-                ("includes.fpp", includes),
-                ("inc.fppi", MODEL_STATES[0].1),
-                ("locs.fpp", locs),
-            ],
+    let configuration_states = [
+        ("valid", configuration.to_string()),
+        ("syntax error", "locs: [\n".to_string()),
+        ("a key that is not one", "nosuch: 1\n".to_string()),
+        (
+            "a locations file that is not there",
+            "locs: nosuch.fpp\n".to_string(),
+        ),
+        ("empty", String::new()),
+    ];
+    let model_states: Vec<(&str, String)> = (MODEL_STATES.iter())
+        .map(|(name, text)| (*name, text.to_string()))
+        .collect();
+    let roles: [(&str, &str, &States); 4] = [
+        ("model", "model.fpp", &model_states),
+        ("included", "inc.fppi", &model_states),
+        ("locations", "locs.fpp", &locs_states),
+        ("configuration", ".fpp-lsp", &configuration_states),
+    ];
+    let workspace = Workspace::new(
+        &format!("every_state_{project}"),
+        &[
+            (".fpp-lsp", configuration),
+            ("defs.fpp", defs),
+            ("model.fpp", MODEL_STATES[0].1),
+            ("includes.fpp", includes),
+            ("inc.fppi", MODEL_STATES[0].1),
+            ("locs.fpp", locs),
+        ],
+    );
+    let unaffected = workspace.uri("defs.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&unaffected, defs);
+    client.sync();
+    let hover = |client: &mut Client| {
+        let answer = client.request(
+            "textDocument/hover",
+            json!({"textDocument": {"uri": unaffected}, "position": {"line": 1, "character": 8}}),
         );
-        let unaffected = workspace.uri("defs.fpp");
-        let mut client = Client::start(&workspace);
-        client.open(&unaffected, defs);
+        assert!(answer.get("error").is_none(), "{project}: {answer}");
+        answer["result"].clone()
+    };
+    let clean = hover(&mut client);
+    assert!(clean.to_string().contains("Tick"), "{project}: {clean}");
+    // The project is read a bounded number of times, and then no more
+    let rests = |client: &mut Client, before: usize, state: &str| {
+        let read = client.progress_begun - before;
+        assert!(
+            read <= 2,
+            "{project}, {state}: the project was read {read} times"
+        );
+        let before = client.progress_begun;
+        std::thread::sleep(std::time::Duration::from_millis(250));
         client.sync();
-        let hover = |client: &mut Client| {
-            let answer = client.request(
-                "textDocument/hover",
-                json!({"textDocument": {"uri": unaffected}, "position": {"line": 1, "character": 8}}),
-            );
-            assert!(answer.get("error").is_none(), "{project}: {answer}");
-            answer["result"].clone()
-        };
-        let clean = hover(&mut client);
-        assert!(clean.to_string().contains("Tick"), "{project}: {clean}");
-        // The project is read a bounded number of times, and then no more
-        let rests = |client: &mut Client, before: usize, state: &str| {
-            let read = client.progress_begun - before;
-            assert!(
-                read <= 2,
-                "{project}, {state}: the project was read {read} times"
-            );
-            let before = client.progress_begun;
-            std::thread::sleep(std::time::Duration::from_millis(250));
-            client.sync();
-            assert_eq!(
-                client.progress_begun, before,
-                "{project}, {state}: the project is read again at rest"
-            );
-        };
-        for (role, file, states) in roles {
-            let uri = workspace.uri(file);
-            let valid = states[0].1.clone();
-            let is_model = matches!(role, "model" | "included");
-            // (state, text or deleted, open)
-            let mut steps: Vec<(String, Option<&str>, bool)> = vec![];
-            for (name, text) in states {
-                steps.push((format!("{role} {name}, open"), Some(text), true));
-                steps.push((format!("{role} {name}, on the disk"), Some(text), false));
-            }
-            steps.push((format!("{role} deleted"), None, false));
-            steps.push((format!("{role} deleted, open as it was"), None, true));
-            for (state, text, open) in steps {
-                let before = client.progress_begun;
-                match (text, open) {
-                    (Some(text), true) => client.open(&uri, text),
-                    (Some(text), false) => {
-                        workspace.write(file, text);
-                        client.watched(&[(&uri, 2)]);
-                    }
-                    (None, open) => {
-                        if open {
-                            client.open(&uri, &valid);
-                        }
-                        workspace.remove(file);
-                        client.watched(&[(&uri, 3)]);
-                    }
-                }
-                client.sync();
-                let answer = hover(&mut client);
-                asked += 1;
-                if is_model {
-                    assert_eq!(answer, clean, "{project}, {state}");
-                }
-                rests(&mut client, before, &state);
-                // Back to the valid project
-                let before = client.progress_begun;
-                if open {
-                    close(&mut client, &uri);
-                }
-                workspace.write(file, &valid);
-                client.watched(&[(&uri, if text.is_some() { 2 } else { 1 })]);
-                client.sync();
-                assert_eq!(hover(&mut client), clean, "{project}, after {state}");
-                assert_eq!(
-                    client.diagnostics(&unaffected),
-                    [],
-                    "{project}, after {state}"
-                );
-                rests(&mut client, before, &format!("after {state}"));
-            }
+        assert_eq!(
+            client.progress_begun, before,
+            "{project}, {state}: the project is read again at rest"
+        );
+    };
+    for (role, file, states) in roles {
+        let uri = workspace.uri(file);
+        let valid = states[0].1.clone();
+        let is_model = matches!(role, "model" | "included");
+        // (state, text or deleted, open)
+        let mut steps: Vec<(String, Option<&str>, bool)> = vec![];
+        for (name, text) in states {
+            steps.push((format!("{role} {name}, open"), Some(text), true));
+            steps.push((format!("{role} {name}, on the disk"), Some(text), false));
         }
-        client.stop();
+        steps.push((format!("{role} deleted"), None, false));
+        steps.push((format!("{role} deleted, open as it was"), None, true));
+        for (state, text, open) in steps {
+            let before = client.progress_begun;
+            match (text, open) {
+                (Some(text), true) => client.open(&uri, text),
+                (Some(text), false) => {
+                    workspace.write(file, text);
+                    client.watched(&[(&uri, 2)]);
+                }
+                (None, open) => {
+                    if open {
+                        client.open(&uri, &valid);
+                    }
+                    workspace.remove(file);
+                    client.watched(&[(&uri, 3)]);
+                }
+            }
+            client.sync();
+            let answer = hover(&mut client);
+            asked += 1;
+            if is_model {
+                assert_eq!(answer, clean, "{project}, {state}");
+            }
+            rests(&mut client, before, &state);
+            // Back to the valid project
+            let before = client.progress_begun;
+            if open {
+                close(&mut client, &uri);
+            }
+            workspace.write(file, &valid);
+            client.watched(&[(&uri, if text.is_some() { 2 } else { 1 })]);
+            client.sync();
+            assert_eq!(hover(&mut client), clean, "{project}, after {state}");
+            assert_eq!(
+                client.diagnostics(&unaffected),
+                [],
+                "{project}, after {state}"
+            );
+            rests(&mut client, before, &format!("after {state}"));
+        }
     }
-    assert_eq!(asked, 2 * (2 * (2 * 9 + 2) + (2 * 5 + 2) * 2));
+    client.stop();
+    assert_eq!(asked, 2 * (2 * 9 + 2) + (2 * 5 + 2) * 2);
+}
+
+#[test]
+fn every_state_of_a_file_of_a_project_with_locations() {
+    every_state_of_a_file("locs", "locs: locs.fpp\n");
+}
+
+#[test]
+fn every_state_of_a_file_of_a_scanned_project() {
+    every_state_of_a_file("scan", "scanWorkspace: true\n");
 }
 
 /// A topology imports one whose instances are refused: the analysis of the
@@ -804,4 +808,28 @@ fn reload_reads_the_changed_files_from_the_disk() {
         }
         client.stop();
     }
+}
+
+/// Two runs of one test at the same time, each in its process, do not share
+/// a workspace: the one that ends first removed the `.fpp-lsp` of the other,
+/// which then reported a workspace without a project (review of area 6, H1;
+/// found by repeating `no_request_on_any_model_panics` under load).
+#[test]
+fn the_workspace_is_of_this_process() {
+    let name = "the_workspace_is_of_this_process";
+    let mine = Workspace::new(name, &[("a.fpp", "constant a = 1\n")]);
+    let root = mine.path("");
+    let own = format!("{name}.{}", std::process::id());
+    assert_eq!(
+        root.components().next_back().unwrap().as_os_str().to_str(),
+        Some(own.as_str())
+    );
+    // The workspace of a process with another number, made and dropped as
+    // that process does
+    let other = root.parent().unwrap().join(format!("{name}.0"));
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join(".fpp-lsp"), "").unwrap();
+    drop(Workspace::new(name, &[]));
+    assert!(other.join(".fpp-lsp").exists(), "{other:?} was emptied");
+    let _ = std::fs::remove_dir_all(&other);
 }

@@ -213,6 +213,48 @@ const CASES: &[(&str, &str, &str, &str, &str)] = &[
     ),
 ];
 
+/// The names offered after `Demo.` and what is typed: those that start with
+/// it, in any case. (5.F11: all of them were, whatever was typed.)
+#[test]
+fn only_what_starts_with_the_typed_word_is_offered() {
+    let model = |typed: &str| {
+        format!(
+            "module Demo {{\n  constant plain = 1\n  constant place = 2\n  constant Pi = 3\n  \
+             constant x = 4\n}}\nconstant q = Demo.{typed}\n"
+        )
+    };
+    let workspace = Workspace::new("completion_prefix", &[("a.fpp", &model("x"))]);
+    let uri = workspace.uri("a.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&uri, &model("x"));
+    for (version, (typed, expected)) in [
+        ("", &["Pi", "place", "plain", "x"][..]),
+        ("p", &["Pi", "place", "plain"]),
+        ("pl", &["place", "plain"]),
+        ("PLA", &["place", "plain"]),
+        ("plai", &["plain"]),
+        ("plain", &["plain"]),
+        ("lain", &[]),
+        ("$pl", &["place", "plain"]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        client.change(&uri, version as u64 + 2, &model(typed));
+        let answer = client.request(
+            "textDocument/completion",
+            json!({"textDocument": {"uri": uri},
+                   "position": {"line": 6, "character": "constant q = Demo.".len() + typed.len()}}),
+        );
+        let mut labels: Vec<&str> = (answer["result"].as_array().into_iter().flatten())
+            .map(|item| item["label"].as_str().unwrap())
+            .collect();
+        labels.sort_unstable();
+        assert_eq!(labels, expected, "`{typed}`: {answer}");
+    }
+    client.stop();
+}
+
 /// The offset of a position in `text`
 fn offset(text: &str, position: &Value) -> usize {
     let line = position["line"].as_u64().unwrap() as usize;
@@ -271,13 +313,20 @@ fn an_accepted_completion_writes_the_name() {
         let accepted = format!("{}{new}{}", &text[..start], &text[end..]);
         let wanted = format!("{}{expected}{}", &whole[..at], &whole[at + written.len()..]);
         assert_eq!(accepted, wanted, "{case}: {item}");
-        // What a client compares with what is written in the range
-        let filter = item["filterText"].as_str().unwrap_or(label);
-        assert!(
-            filter.starts_with(&text[start..cursor]),
-            "{case}: `{}` is written in the range, the filter text is `{filter}`",
-            &text[start..cursor]
-        );
+        // What a client compares with what is written in the range. Only
+        // what starts with that is offered: a client that does not filter
+        // (Neovim 0.11) accepted the first of all the names. In any case,
+        // as the server filters (`completion_at`): `A` after `$a`
+        for item in &items {
+            let filter = (item["filterText"].as_str()).unwrap_or(item["label"].as_str().unwrap());
+            let written = &text[start..cursor];
+            assert!(
+                (filter.get(..written.len()))
+                    .is_some_and(|start| start.eq_ignore_ascii_case(written)),
+                "{case}: `{}` is written in the range, the filter text is `{filter}`: {item}",
+                &text[start..cursor]
+            );
+        }
         // A client that knows no `textEdit` writes this in the place of
         // what it takes for the word
         let insert = item["insertText"].as_str().unwrap_or(label);

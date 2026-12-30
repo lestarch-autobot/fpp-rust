@@ -495,3 +495,53 @@ fn locations_in_files_with_odd_names() {
     assert_eq!(client.workers(), workers, "a worker ended");
     client.stop();
 }
+
+/// Every element of a file to draw comes with the range of its whole
+/// definition, so that an editor finds the innermost one at the cursor.
+#[test]
+fn the_elements_to_draw_have_the_range_of_their_definition() {
+    let text = "\
+module M {
+  passive component Whole {
+    state machine Inner {
+      initial enter Off
+      state Off
+    }
+  }
+  instance a: Whole base id 0x100
+  topology Top {
+    instance a
+    connections Group {
+    }
+  }
+}
+";
+    let workspace = Workspace::new(
+        "the_elements_to_draw_have_the_range_of_their_definition",
+        &[("a.fpp", text)],
+    );
+    let uri = workspace.uri("a.fpp");
+    let mut client = Client::start(&workspace);
+    client.open(&uri, text);
+    assert_eq!(client.diagnostics(&uri), []);
+    let elements = client.request("fpp/diagramElements", json!({"uri": uri}));
+    let found: Vec<_> = (elements["result"].as_array().unwrap().iter())
+        .map(|element| {
+            let at = |end: &str| {
+                let position = &element["definitionRange"][end];
+                (position["line"].as_u64(), position["character"].as_u64())
+            };
+            (element["name"].as_str().unwrap(), at("start"), at("end"))
+        })
+        .collect();
+    let at = |line, character| (Some(line), Some(character));
+    assert_eq!(
+        found,
+        [
+            ("M.Top", at(8, 2), at(12, 3)),
+            ("M.Top.Group", at(10, 4), at(11, 5)),
+            ("M.Whole", at(1, 2), at(6, 3)),
+            ("M.Whole.Inner", at(2, 4), at(5, 5)),
+        ]
+    );
+}

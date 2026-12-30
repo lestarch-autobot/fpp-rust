@@ -1,0 +1,9 @@
+what = "endswith as contains (fpp_query)"
+source = "review of area 4, finding 5, plant q-endswith-as-contains"
+status = "required"
+owner = "WP-20"
+file = "fpp_query/src/query/eval.rs"
+old = '''RelOp::EndsWith => a.ends_with(b)'''
+new = '''RelOp::EndsWith => a.contains(b)'''
+test = ["cargo", "test", "-p", "fpp_query", "--test", "query"]
+expect = ["each_operator_differs_from_its_neighbour"]

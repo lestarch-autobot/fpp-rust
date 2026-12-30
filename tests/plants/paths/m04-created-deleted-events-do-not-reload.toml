@@ -1,0 +1,9 @@
+what = "created deleted events do not reload"
+source = "review of area 2, section 5, M04"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/analysis.rs"
+old = '''                _ => FileEvent::Reload,'''
+new = '''                _ => FileEvent::Nothing,'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "workspace", "created_and_deleted_files"]
+expect = ["created_and_deleted_files"]

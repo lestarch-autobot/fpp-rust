@@ -1,0 +1,9 @@
+what = "not prog mode"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-20"
+file = "editors/emacs/fpp-mode.el"
+old = '''(define-derived-mode fpp-mode prog-mode "FPP"'''
+new = '''(define-derived-mode fpp-mode text-mode "FPP"'''
+test = ["emacs", "--batch", "-L", ".", "-l", "test/fpp-mode-test.el", "-f", "ert-run-tests-batch-and-exit"]
+cwd = "editors/emacs"

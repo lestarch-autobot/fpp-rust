@@ -24,13 +24,16 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 import fpp_text_model
+import lsp_answers
+import limits
 from fprime_model import REPO, Failure, check, copy_model
 
 # Seconds to wait for any single answer of the server.
-TIMEOUT = 120
+TIMEOUT = limits.seconds(120)
 
 SIGNAL_GEN = "TestDeploymentsProject/Ref/SignalGen/SignalGen.fpp"
 INSTANCES = "TestDeploymentsProject/Ref/Top/instances.fpp"
@@ -81,15 +84,16 @@ MUTATIONS = [
 class Client:
     """A minimal LSP client speaking JSON-RPC over the stdio of the server."""
 
-    def __init__(self, server):
+    def __init__(self, server, command=None):
         self.process = subprocess.Popen(
-            [str(server), "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+            command or [str(server), "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
         )
         self.next_id = 0
         # The diagnostics last published for each document
         self.diagnostics = {}
         self.responses = queue.Queue()
         self.notifications = queue.Queue()
+        self.ended = threading.Event()
         threading.Thread(target=self._read, daemon=True).start()
 
     def _send(self, message):
@@ -104,6 +108,8 @@ class Client:
             while True:
                 line = out.readline()
                 if not line:
+                    # The server is gone, and nothing more will come
+                    self.ended.set()
                     return
                 if not line.strip():
                     break
@@ -125,21 +131,37 @@ class Client:
     def request(self, method, params):
         self.next_id += 1
         self._send({"id": self.next_id, "method": method, "params": params})
-        try:
-            response = self.responses.get(timeout=TIMEOUT)
-        except queue.Empty:
-            raise Failure(f"no response to {method}") from None
+        response = self.answer(method)
         if response.get("id") != self.next_id or "error" in response:
             raise Failure(f"{method} failed: {response}")
         return response["result"]
 
+    def next_of(self, messages, awaited):
+        """The next message of the queue `messages`. What is wrong when none
+        comes is told by the state of the server, not by how long the wait
+        was: a server whose output has ended is gone, one that is there and
+        silent does not answer."""
+        deadline = time.monotonic() + TIMEOUT
+        while True:
+            # Read before the look at the queue: what the server wrote
+            # before it ended is in the queue by then
+            ended = self.ended.is_set()
+            try:
+                return messages.get(timeout=0.05)
+            except queue.Empty:
+                if ended:
+                    raise Failure(f"the server is gone; it owes a {awaited}") from None
+                if time.monotonic() > deadline:
+                    raise Failure(f"no {awaited}") from None
+
+    def answer(self, method):
+        """The next answer of the server."""
+        return self.next_of(self.responses, f"response to {method}")
+
     def wait_for(self, method, accept):
         """The next notification `method` whose parameters satisfy `accept`."""
         while True:
-            try:
-                message = self.notifications.get(timeout=TIMEOUT)
-            except queue.Empty:
-                raise Failure(f"no matching {method} notification") from None
+            message = self.next_of(self.notifications, f"matching {method} notification")
             self._note(message)
             if message["method"] == method and accept(message["params"]):
                 return message["params"]
@@ -280,6 +302,9 @@ def run(args, workspace):
 
 def checks(args, workspace, clients):
     bin_dir = args.bin.resolve()
+    # Before anything else: a server that answers a known model wrongly
+    # is not one whose survival means anything
+    lsp_answers.known_model([str(bin_dir / "fpp_lsp_server"), "--stdio"])
     files = copy_model(args.fprime.resolve(), workspace, bin_dir)
     (workspace / ".fpp-lsp").write_text("locs: locs.fpp\n")
     check(fpp_check(bin_dir, workspace, files) is None, f"fpp-check accepts the {len(files)} model files")

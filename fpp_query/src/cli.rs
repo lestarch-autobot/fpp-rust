@@ -38,7 +38,7 @@ QUERY LANGUAGE
   $^  $^Kind           parent / nearest ancestor     $^DefTopology.is_deployment
 
   == != < <= > >=      contains starts_with ends_with matches (glob)  in  +
-  && || !              len() lower() upper() join() replace()
+  && || !              len() lower() upper() join() replace() str()
   literals             \"str\"  'str'  42  true  false  null
 
   A list on the left of contains/starts_with/ends_with/matches holds when any

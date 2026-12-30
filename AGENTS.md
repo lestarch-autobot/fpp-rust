@@ -57,6 +57,7 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
 | `renamed-tests.txt` | `old-id new-id` of every renamed test | the new id must pass where the base branch required the old one, and the new test must be the old one, file for file |
 | `jvm-stack-traces.txt` | supplemental tests on which the reference dies with a JVM stack trace and we reproduce all but the frames (status, standard output, written files, exception message) | neither passes nor known failures; a listed test that differs in more is a regression, and one that is not listed fails the run (`--update-known-failures` rewrites the list); a PR may not delete a test that is listed on the base branch nor make it a known failure: it must still exist, listed or passing |
 | `platform-differentials.txt` | `test-id platform script` of every supplemental test whose `expected/` is not for a platform (its file `platforms`) | Linux is never left out; a test that leaves out another platform without a line fails the run, and so does a line whose script is not one that runs the listed tests against the reference in a job of CI on that platform (`scripts/differential-locales.py`). That job is `Locales (macos)` (`locales-macos`): it must have the step `run: python3 scripts/differential-locales.py --system` with no condition and no `continue-on-error`, the job itself may have one condition only, `if: vars.MACOS_CI == 'true'` (macOS CI is off without that repository variable, `docs/macos-ci.md`), and the required check `Differential` must need it and test its result (a pass with the variable, `skipped` without), so it gates merges without a branch-protection context of its own (`scripts/ratchet.py`, `runs_on`; `scripts/test-ratchet.py` has the workflows that must be refused) |
+| `mutation-survivors.txt` | the mutants of `fpp_format` and `fpp_lsp_parser` that no test of their crate sees (`cargo mutants`, the weekly workflow `Mutants`) | the list only shrinks: a line that the base commit does not have fails the Conformance job; in the weekly run a survivor that is not listed fails, and so does a listed mutant that is caught (remove its line: `scripts/mutation-survivors.py --update`) |
 
 - A test that passes or is a deviation on the base branch **keeps its
   inputs and arguments**: with others it is another test under the same id,
@@ -70,6 +71,14 @@ The files in `conformance/` make the numbers a ratchet (CI enforces each):
   no `CODEOWNERS` file: the branch requires no review, and every pull
   request is opened and merged by the same account, so it would have no
   effect.
+- **The status `Merge head` is not a required status.** After every run of
+  a workflow on a head, `.github/workflows/merge-head.yml` posts the verdict
+  of `scripts/check-merge-head.py` on all its checks as the commit status
+  `Merge head`. The branch protection of `main` does not name it, so a red
+  job of the developer tools, the editors or the bindings does not block a
+  merge. Read the status before you merge, and run
+  `python3 scripts/check-merge-head.py` on the head by hand before a
+  release: it is the gate.
 - **A PR that adds passing tests edits no file in `conformance/`**, so such
   PRs do not conflict with each other. (The earlier list of passing tests
   conflicted on every merge: GitHub does not apply `merge=union`.)
@@ -160,9 +169,8 @@ tests/supplemental/<tool>/<test>/
               is the directory the tool runs in, `$F` the F Prime models of
               the reference tests of fpp-to-cpp
   stdin       standard input (optional)
-  env         environment variables to set, `NAME=value` per line (optional);
-              not `FPP_REF_*`, `JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS`,
-              `JDK_JAVA_OPTIONS` or `JAVA_HOME`, which the ratchet refuses;
+  env         environment variables to set, `NAME=value` per line (optional):
+              `LC_ALL` and `LOCPATH` only, the ratchet refuses any other name;
               the tools run in a locale of UTF-8 unless it sets another
               (`LC_ALL=C`: the Java runtime then writes `?` for non-ASCII)
               `LOCPATH=$LOCALES` with `LC_ALL=tr_TR.UTF-8` makes that
@@ -239,7 +247,9 @@ This prints line, function and region coverage per crate
 (`target/coverage/html/index.html`) and `lcov.info`. Branch coverage needs a
 nightly toolchain (`RUSTUP_TOOLCHAIN=nightly FPP_COVERAGE_BRANCH=1`). CI runs
 the script on every PR and attaches the reports; it fails if the line coverage
-of a crate is below its floor in `conformance/coverage-floor.txt`. Use the report to find code
+of a crate is below its floor in `conformance/coverage-floor.txt`. A floor is
+the measured coverage minus 2: the run also fails when a crate has no floor
+or one more than 5 points below the measurement, and says what to write. Use the report to find code
 that no test reaches, then add a supplemental test (for tool behavior) or a
 unit test (for internals).
 
@@ -290,7 +300,8 @@ asset of this repository, checksum-verified). To rebuild it from source instead
 (JDK >= 23 and sbt), run `scripts/build-reference.sh`; if Maven Central
 rate-limits the machine, point `~/.sbt/repositories` at a mirror and set
 `FPP_SBT_FLAGS=-Dsbt.override.build.repos=true`. The wrappers pick the JVM from
-`FPP_REF_JAVA`, then `JAVA_HOME`, then `PATH`.
+`FPP_REF_JAVA`, then `JAVA_HOME`; the launcher of the reference tools
+never takes the `java` of `PATH`.
 
 The reference toolchain is pinned exactly, the JDK included: messages of the
 Java runtime are part of the output of the reference tools and change

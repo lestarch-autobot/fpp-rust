@@ -1,0 +1,11 @@
+what = "formats a file with syntax errors"
+source = "review of area 3, test strength, plant format_with_errors"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/formatting.rs"
+old = '''if !parse.errors().is_empty() {
+        tracing::warn!("Cannot format'''
+new = '''if false {
+        tracing::warn!("Cannot format'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "answers"]
+expect = ["a_file_with_a_syntax_error_has_no_edit"]

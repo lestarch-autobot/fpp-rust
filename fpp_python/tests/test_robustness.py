@@ -9,10 +9,12 @@ import subprocess
 import sys
 import threading
 import time
+import weakref
 
 import pytest
 
 import fpp
+import fpp.isolated
 
 # Long enough to analyze (seconds) that a call can be given up meanwhile, and
 # linear in time and memory, so that the abandoned compiler thread ends
@@ -52,10 +54,11 @@ def test_oversized_input_is_refused(tmp_path):
 
 
 def test_many_diagnostics_share_the_source():
-    # 100,000 diagnostics on one line of 200 KB: a copy of the line in each
-    # would be 20 GB
+    # 200,000 diagnostics on one line of 200 KB: a copy of the line in each
+    # would be 40 GB. Invalid tokens: the reference reports every one of a
+    # file, and of the other errors the first only
     resource = pytest.importorskip("resource")
-    tree = fpp.parse(source=";;" * 100_000)
+    tree = fpp.parse(source="$$" * 100_000)
     assert len(tree.diagnostics) > 100_000
     peak_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     if os.uname().sysname == "Darwin":
@@ -661,3 +664,108 @@ def test_an_import_chain_beyond_its_bound_is_refused_in_either_order_of_the_defi
         path.write_text("".join(order))
         with pytest.raises(RecursionError, match="imports longer than 6000 links"):
             fpp.analyze(str(path))
+
+
+READ_A_MODEL = {
+    "ast": lambda model: list(model.ast),
+    "members": lambda model: [unit.members[0].children for unit in model.ast],
+    "visitor": lambda model: fpp.AstVisitor().visit(model),
+    "analysis": lambda model: (model.analysis.component_map, model.lookup("M.C"), model.diagnostics),
+}
+SMALL = "module M {\n  constant a = 1\n  passive component C {}\n  instance c: C base id 0x100\n}\n"
+
+
+@pytest.mark.parametrize("read", READ_A_MODEL)
+def test_a_model_is_freed_with_its_last_reference(read):
+    """A model and the wrappers of its nodes kept each other alive for good
+    (flush-out review of the editor unit, finding 4.F2)"""
+    model = fpp.analyze(source=SMALL)
+    # Held, so that the wrappers are alive when the model loses its name
+    held = READ_A_MODEL[read](model)
+    alive = weakref.ref(model)
+    del model
+    del held
+    assert alive() is None
+
+
+@pytest.mark.parametrize("read", ["units", "members", "visitor"])
+def test_a_syntax_tree_is_freed_with_its_last_reference(read):
+    tree = fpp.parse(source=SMALL)
+    unit = tree.units[0]
+    held = {
+        "units": lambda tree, unit: None,
+        "members": lambda tree, unit: unit.members[0].children,
+        "visitor": lambda tree, unit: fpp.AstVisitor().visit(tree),
+    }[read](tree, unit)
+    alive = [weakref.ref(tree), weakref.ref(unit), weakref.ref(unit.members[0])]
+    del tree, unit, held
+    assert [reference() for reference in alive] == [None] * 3
+
+
+def test_a_node_keeps_its_model_alive():
+    node = fpp.analyze(source=SMALL).ast[0].members[0]
+    assert node.name == "M" and node.definition is None
+    assert [type(member).__name__ for member in node.members][:2] == ["DefConstant", "DefComponent"]
+    # The one wrapper of each node while it is alive
+    first = node.members[0]
+    assert node.members[0] is first and node.children[0] is first
+
+
+MODELS_IN_A_LOOP = """
+import fpp, sys
+source = "module M {\\n" + "".join(f"  constant c{i} = {i}\\n" for i in range(300)) + "}\\n"
+resident = lambda: int(open("/proc/self/statm").read().split()[1]) * 4096
+def read(times):
+    for _ in range(times):
+        fpp.AstVisitor().visit(fpp.analyze(source=source))
+read(50)
+before = resident()
+read(200)
+print(resident() - before)
+"""
+
+
+@pytest.mark.skipif(not os.path.exists("/proc/self/statm"), reason="no /proc")
+def test_models_read_in_a_loop_do_not_add_up():
+    """Each of the 200 models that stayed was 846 kB: 165 MB together"""
+    ran = subprocess.run([sys.executable, "-c", MODELS_IN_A_LOOP], capture_output=True, text=True)
+    assert ran.returncode == 0, ran.stderr
+    assert int(ran.stdout) < 32 << 20
+
+
+class _PathOf:
+    def __init__(self, path):
+        self.path = path
+
+    def __fspath__(self):
+        return self.path
+
+
+def test_a_path_is_a_str_or_a_path_like(tmp_path):
+    """Finding 4.F8"""
+    model, used = tmp_path / "m.fpp", tmp_path / "used.fpp"
+    model.write_text("constant a = b\n")
+    used.write_text("constant b = 1\n")
+    for paths in [str(model), model, [model], (str(model),), [_PathOf(str(model))]]:
+        for imports in [str(used), used, [used]]:
+            result = fpp.analyze(paths, imports=imports)
+            assert not result.has_errors
+            assert [unit.uri for unit in result.ast] == [str(model), str(used)]
+    assert fpp.parse(model).units[0].uri == str(model)
+    assert fpp.parse(iter([model])).units[0].uri == str(model)
+    assert fpp.analyze(model, imports=[used], timeout=60).ast[0].uri == str(model)
+    assert fpp.isolated.diagnostics(model, imports=[used]) == []
+
+
+@pytest.mark.parametrize("call", [fpp.parse, fpp.analyze, fpp.isolated.diagnostics])
+@pytest.mark.parametrize("path", [b"m.fpp", [b"m.fpp"], _PathOf(b"m.fpp"), [_PathOf(b"m.fpp")]])
+def test_a_path_of_bytes_is_refused_by_name(call, path):
+    with pytest.raises(TypeError, match="must be a str.* not bytes"):
+        call(path)
+
+
+def test_a_path_of_another_type_is_refused_by_name():
+    with pytest.raises(TypeError, match="not int"):
+        fpp.parse([7])
+    with pytest.raises(ValueError, match="os.PathLike"):
+        fpp.parse(7)

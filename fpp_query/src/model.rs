@@ -1,4 +1,5 @@
 use fpp_ast::{DefModuleTemplate, ModuleMember, MutVisitor, QualIdent, Replicator, TransUnit};
+use fpp_core::output::cannot_read;
 use fpp_core::{SourceFile, Spanned};
 use std::path::{Path, PathBuf};
 
@@ -9,8 +10,7 @@ pub struct Input {
 
 /// Must be called outside the `fpp_core::run` scope.
 pub fn read_one(path: &Path) -> Result<Input, String> {
-    let content =
-        fpp_fs::read_text(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let content = fpp_fs::read_text(path).map_err(|e| cannot_read(path.display(), &e))?;
     Ok(Input {
         uri: path.to_string_lossy().into_owned(),
         content,
@@ -28,8 +28,7 @@ pub fn read(paths: &[PathBuf]) -> Result<Vec<Input>, String> {
             continue;
         }
         seen.push(path);
-        let content =
-            fpp_fs::read_text(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+        let content = fpp_fs::read_text(path).map_err(|e| cannot_read(path.display(), &e))?;
         inputs.push(Input {
             uri: path.to_string_lossy().into_owned(),
             content,
@@ -49,16 +48,18 @@ pub fn read(paths: &[PathBuf]) -> Result<Vec<Input>, String> {
 /// and unreadable includes are emitted through the context.
 pub fn parse(inputs: Vec<Input>) -> Vec<TransUnit> {
     let resolver = fpp_parser::ResolveIncludes::new(fpp_fs::BoundedReader {});
-    inputs
-        .into_iter()
-        .map(|input| {
-            let source = SourceFile::new(&input.uri, input.content);
-            let mut unit = fpp_parser::parse(source, |p| p.trans_unit(), None);
-            let mut include_context = Default::default();
-            let _ = resolver.visit_trans_unit(&mut include_context, &mut unit);
-            unit
-        })
-        .collect()
+    crate::diag::of_the_model(|| {
+        inputs
+            .into_iter()
+            .map(|input| {
+                let source = SourceFile::new(&input.uri, input.content);
+                let mut unit = fpp_parser::parse(source, |p| p.trans_unit(), None);
+                let mut include_context = Default::default();
+                let _ = resolver.visit_trans_unit(&mut include_context, &mut unit);
+                unit
+            })
+            .collect()
+    })
 }
 
 /// Synthesize the implicit `enum State` of each state machine that has a body, so

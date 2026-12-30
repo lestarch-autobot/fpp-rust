@@ -27,54 +27,32 @@ pub(crate) fn is_absolute(parts: &[SyntaxToken]) -> bool {
         .is_some_and(|before| before.kind() == SyntaxKind::DOT)
 }
 
-/// The completion item of `symbol`: none for a symbol that the analysis
-/// does not have, because it is inside a member that failed
-/// (`Analysis::is_inside_what_is_left_out`), or has without the value or
-/// the type that the item says ([`is_without_what_is_said`])
+/// The completion item of `symbol`: none for a definition without its
+/// name ([`is_named`])
 pub fn symbol_to_completion_item(state: &GlobalState, symbol: &Symbol) -> Option<CompletionItem> {
-    (!state.analysis.is_inside_what_is_left_out(symbol) && !is_without_what_is_said(state, symbol))
-        .then(|| completion_item_of(state, symbol))
+    is_named(symbol).then(|| completion_item_of(state, symbol))
 }
 
-/// Whether the analysis left `symbol` (or the definition that it is in)
-/// out before it had the value (of a constant) or the type (of a type, of
-/// a parameter of a port) that its hover and its completion item say:
-/// there is neither then, rather than one that says less than that of
-/// the valid definition. Not so in a file with a syntax error, a text
-/// that is being written: its names are described and offered with what
-/// is known of them.
-pub fn is_without_what_is_said(state: &GlobalState, symbol: &Symbol) -> bool {
-    let analysis = &state.analysis;
-    let lacks = match symbol {
-        Symbol::EnumConstant(_) | Symbol::Constant(_) | Symbol::TemplateConstantArg { .. } => {
-            !analysis.value_map.contains_key(&symbol.node())
-        }
-        Symbol::StructType(_)
-        | Symbol::AbsType(_)
-        | Symbol::AliasType(_)
-        | Symbol::ArrayType(_)
-        | Symbol::EnumType(_)
-        | Symbol::TemplateTypeArg { .. } => !analysis.type_map.contains_key(&symbol.node()),
-        Symbol::Port(port) => (port.params.iter())
-            .any(|param| !analysis.type_map.contains_key(&param.type_name.node_id)),
-        _ => false,
-    };
-    if !lacks || !analysis.is_by_what_is_left_out(symbol) {
-        return false;
-    }
-    // The analysis may be older than the texts (it is debounced): the
-    // definition of the symbol may be of a text read again since
-    let Some(span) = state.context.node_try_get_span(&symbol.node()) else {
-        return true;
-    };
-    !(span.file.upgrade()).is_some_and(|file| state.diagnostics.has_a_syntax_error_in(&file.uri))
+/// Whether the name, the kind and the members of the definition `symbol`
+/// are known: they are as soon as its name is written, whatever error the
+/// analysis reports in the definition and whether it left it out for
+/// that. Completion, hover and the ports of an instance ask this and not
+/// whether the definition has an error: a name that is being typed in a
+/// definition (`default B` of an enumeration, `stack size Stac` of an
+/// instance) is an error of the analysis, not of the syntax, and the
+/// definition is named, offered and described while it is typed. What
+/// the error makes unknown is all that is withheld: the value of a
+/// constant, the type of a type (neither is in the maps of the analysis
+/// then), the identifiers of an instance.
+pub fn is_named(symbol: &Symbol) -> bool {
+    symbol.name().data != fpp_parser::MISSING_NAME
 }
 
 fn completion_item_of(state: &GlobalState, symbol: &Symbol) -> CompletionItem {
     let symbol_kind = symbol_kind_name(symbol);
     let description = {
         // The symbol may come from a stale analysis snapshot whose backing node
-        // was garbage collected by an intervening `Task::Reprocess` (analysis is
+        // was garbage collected by an intervening `Task::Update` (analysis is
         // debounced, so a completion request can race ahead of a fresh
         // snapshot). Degrade to no documentation rather than panicking on a
         // freed node handle.
@@ -152,6 +130,7 @@ fn completion_item_of(state: &GlobalState, symbol: &Symbol) -> CompletionItem {
 
     CompletionItem {
         label: symbol.name().data.clone(),
+        data: place_of_name(state, symbol.name()),
         kind: Some(kind),
         label_details: Some(CompletionItemLabelDetails {
             detail,
@@ -321,6 +300,34 @@ pub(super) fn scopes_at<'a>(
     scopes
 }
 
+/// The items of the names of group `ng` in `scope`. A state machine without a
+/// body is in the groups of the types and of the values and starts no name of
+/// them: one with a body has the enumeration `State` of its states.
+fn completion_items_of_scope(
+    state: &GlobalState,
+    scope: &Scope,
+    ng: NameGroup,
+) -> Vec<CompletionItem> {
+    let starts_no_name = |symbol: &Symbol| {
+        !matches!(ng, NameGroup::StateMachine)
+            && matches!(symbol, Symbol::StateMachine(machine) if machine.members.is_none())
+    };
+    (scope.get_group(ng).iter())
+        .filter(|(_, symbol)| !starts_no_name(symbol))
+        .filter_map(|(_, symbol)| symbol_to_completion_item(state, symbol))
+        .collect()
+}
+
+/// Where the name of a definition is written, as the `data` of its completion
+/// item: `completion_at` takes it out before it answers
+pub(crate) fn place_of_name(
+    state: &GlobalState,
+    name: &fpp_ast::Name,
+) -> Option<serde_json::Value> {
+    let span = state.context.node_try_get_span(&name.id())?;
+    Some(serde_json::json!([span.file.upgrade()?.uri, span.start]))
+}
+
 /// The names visible at `cursor_pos` in name group `ng`, innermost scope first.
 ///
 /// `in_template_param_list` reports whether the cursor is inside a template's
@@ -340,11 +347,7 @@ pub fn completion_items_in_name_group(
 
     let items: Vec<Vec<CompletionItem>> = scopes_at(state, uri, cursor_pos)
         .into_iter()
-        .map(|scope| {
-            (scope.get_group(ng).iter())
-                .filter_map(|(_, s)| symbol_to_completion_item(state, s))
-                .collect()
-        })
+        .map(|scope| completion_items_of_scope(state, scope, ng))
         .collect();
 
     // The closest symbols should appear first
@@ -394,13 +397,7 @@ pub fn completion_items_for_postfix_expr(
     if let Some(items) = written_symbol(state, &tokens, NameGroup::Value, cursor_pos, uri)
         .or_else(|| symbol_at_position(state, uri, last_token_pos))
         .and_then(|symbol| state.analysis.symbol_scope_map.get(&symbol))
-        .map(|scope| {
-            scope
-                .get_group(NameGroup::Value)
-                .iter()
-                .filter_map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
-                .collect::<Vec<_>>()
-        })
+        .map(|scope| completion_items_of_scope(state, scope, NameGroup::Value))
     {
         return Some(items);
     }
@@ -512,12 +509,8 @@ pub fn completion_items_for_qual_ident(
                 token.kind() == SyntaxKind::DOT && token.text_range().end() <= cursor_pos
             });
         if absolute {
-            let global = state.analysis.global_scope.get_group(ng);
-            return Some(
-                (global.iter())
-                    .filter_map(|(_, symbol)| symbol_to_completion_item(state, symbol))
-                    .collect(),
-            );
+            let global = &state.analysis.global_scope;
+            return Some(completion_items_of_scope(state, global, ng));
         }
         let in_param_list = in_template_param_list(&qual_ident);
         return completion_items_in_name_group(state, cursor_pos, ng, uri, in_param_list);
@@ -530,13 +523,5 @@ pub fn completion_items_for_qual_ident(
     written_symbol(state, &tokens, ng, cursor_pos, uri)
         .or_else(|| symbol_at_position(state, uri, last_token_pos))
         .and_then(|symbol| state.analysis.symbol_scope_map.get(&symbol))
-        .map(|scope| {
-            // Get all symbols under this symbol's scope in the proper
-            // name group
-            scope
-                .get_group(ng)
-                .iter()
-                .filter_map(|(_, child_symbol)| symbol_to_completion_item(state, child_symbol))
-                .collect()
-        })
+        .map(|scope| completion_items_of_scope(state, scope, ng))
 }

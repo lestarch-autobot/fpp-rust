@@ -1,0 +1,9 @@
+what = "range tokens are the whole file"
+source = "review of area 3, test strength, plant range_tokens_unfiltered"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/tokens.rs"
+old = '''tokens.finish(Some(range)),'''
+new = '''{ let _ = range; tokens.finish(None) },'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "the_tokens_of_a_range_are_the_full_tokens_with_a_character_in_it"]
+expect = ["the_tokens_of_a_range_are_the_full_tokens_with_a_character_in_it"]

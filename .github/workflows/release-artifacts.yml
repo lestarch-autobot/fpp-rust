@@ -30,6 +30,8 @@ on:
       - ".github/actions/fprime-wheel/**"
       - "scripts/release/**"
       - "scripts/package-vsix.sh"
+      - "scripts/fprime/wheel-version.sh"
+      - "editors/code/**"
   workflow_dispatch:
 
 permissions:

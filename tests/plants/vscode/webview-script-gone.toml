@@ -1,0 +1,9 @@
+what = "webview script gone"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-15/16 (editors)"
+file = "editors/code/src/diagram/mermaid-panel.ts"
+old = '''this.pending = text;'''
+new = ''''''
+test = ["sh", "-c", "yarn -s compile && yarn -s build && yarn -s test:smoke && yarn -s test:grammar && xvfb-run -a yarn -s test:e2e"]
+cwd = "editors/code"

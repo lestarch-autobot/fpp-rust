@@ -1,5 +1,8 @@
 """Smoke tests for the native binding entry point and the `Analysis` root."""
 
+import pathlib
+import re
+
 import pytest
 
 import fpp as f
@@ -57,3 +60,17 @@ def test_analysis_root_is_exposed():
     # `lookup` + `get_qualified_name` agree.
     sym = m.lookup("M.a")
     assert sym is not None and a.get_qualified_name(sym) == "M.a"
+
+
+def test_readme_diagnostic(capsys):
+    """The diagnostic that the README shows is the one that its example prints."""
+    readme = (pathlib.Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"```python\n(.*?)```", readme, re.DOTALL)
+    names = {}
+    exec(blocks[0], names)
+    capsys.readouterr()
+    (example,) = [block for block in blocks if "answer is unused" in block]
+    exec(example, names)
+    shown = [line[2:] for line in example.splitlines() if line.startswith("# ")]
+    printed = capsys.readouterr().out.splitlines()
+    assert [line.rstrip() for line in shown] == [line.rstrip() for line in printed]

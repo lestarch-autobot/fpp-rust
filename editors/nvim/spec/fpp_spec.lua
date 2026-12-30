@@ -163,6 +163,24 @@ describe("fpp.nvim", function()
       end, 20))
     end)
 
+    -- 5.F2: Neovim 0.11 took the nearest directory with any of the markers, so
+    -- a submodule was a root of its own, with a server of its own
+    it("takes .fpp-lsp above a nested git repository as the root of every file", function()
+      vim.fn.delete(dir .. "/locs.fpp")
+      vim.fn.writefile({ "scanWorkspace: true" }, dir .. "/.fpp-lsp")
+      vim.fn.mkdir(dir .. "/lib/fprime/.git", "p")
+      vim.fn.mkdir(dir .. "/lib/fprime/Svc", "p")
+      vim.fn.mkdir(dir .. "/Top", "p")
+      for _, file in ipairs({ "/lib/fprime/Svc/a.fpp", "/Top/b.fpp" }) do
+        vim.fn.writefile({ "" }, dir .. file)
+        vim.cmd.edit(dir .. file)
+        assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+        assert.equals(vim.uv.fs_realpath(dir), vim.uv.fs_realpath(attached().config.root_dir))
+      end
+      assert.equals(1, #vim.lsp.get_clients({ name = "fpp" }))
+      vim.cmd("silent! %bwipeout!")
+    end)
+
     -- Fourteenth review, finding 8: the root was the repository, where the
     -- server finds no `.fpp-lsp`, and nothing was analyzed
     it("takes the directory of .fpp-lsp below a git repository as the root", function()
@@ -176,6 +194,30 @@ describe("fpp.nvim", function()
       assert.are.equal(vim.uv.fs_realpath(dir .. "/project"), vim.uv.fs_realpath(attached().root_dir))
       assert.is_true(vim.wait(30000, function() return #vim.diagnostic.get(0) > 0 end, 20))
       assert.are.equal("symbol nosuch is not defined", vim.diagnostic.get(0)[1].message)
+    end)
+
+    -- Flush-out review, area 5, finding 1: the server published the
+    -- diagnostics of a file only when they changed, so a file that was
+    -- closed and opened again showed none (Neovim forgets them at the close)
+    it("shows the diagnostics of a file that is closed and opened again", function()
+      vim.fn.writefile({ "scanWorkspace: true" }, dir .. "/.fpp-lsp")
+      vim.fn.writefile({ "constant b = 1" }, dir .. "/b.fpp")
+      local function shown()
+        local diagnostics = vim.diagnostic.get(0)
+        return #diagnostics == 1 and diagnostics[1].message == "symbol nosuch is not defined"
+      end
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      assert.is_true(vim.wait(30000, shown, 20))
+      local client = attached()
+      -- Another file keeps the server; the first is closed and forgotten
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/b.fpp"))
+      vim.cmd("bwipeout " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      assert.are.equal(client.id, attached().id)
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, shown, 20))
+      vim.cmd("silent! bwipeout! " .. vim.fn.fnameescape(dir .. "/b.fpp"))
     end)
 
     -- Seventeenth review, finding 3: `$` is no character of a word to
@@ -241,10 +283,15 @@ describe("fpp.nvim", function()
           return #offered > 0
         end, 20)
         local at
+        local word = typed:match("[%w_]*$")
         for index, item in ipairs(offered) do
-          if vim.tbl_get(item, "user_data", "nvim", "lsp", "completion_item", "label") == label then
+          local name = vim.tbl_get(item, "user_data", "nvim", "lsp", "completion_item", "label")
+          if name == label then
             at = index - 1
           end
+          -- 5.F11: Neovim 0.11 does not filter what the server answers, so the
+          -- first of all the names was selected and accepted
+          assert.is_true(vim.startswith(name:lower(), word:lower()), said .. ": offered: " .. name)
         end
         if at == nil then
           keys("<C-e><Esc>")
@@ -264,6 +311,80 @@ describe("fpp.nvim", function()
         assert.are.same(whole, there("return vim.api.nvim_buf_get_lines(0, 0, -1, false)"), said)
       end
       vim.fn.jobstop(editor)
+    end)
+
+    -- 5.F8: `pip install fprime-fpp-lsp` gives the server of fpp-tools
+    it("warns once about a server that is not the fpp-rust build", function()
+      local function start(name, version)
+        local path = dir .. "/" .. name
+        vim.fn.writefile({ "#!/bin/sh", "echo '" .. version .. "'" }, path)
+        vim.fn.setfperm(path, "rwxr-xr-x")
+        fpp.setup({ server_path = path })
+        vim.cmd.edit(dir .. "/a.fpp")
+        vim.cmd("set filetype=fpp")
+        return path
+      end
+      local function warnings()
+        return vim.tbl_filter(function(notice)
+          return notice[1]:find("not the fpp-rust build", 1, true) ~= nil
+        end, notices)
+      end
+      start("ours", "fpp_lsp_server 0.0.0 (fpp-rust)")
+      local other = start("other", "fpp_lsp_server 4.0.2")
+      assert.is_true(vim.wait(30000, function() return #warnings() > 0 end, 20))
+      start("other", "fpp_lsp_server 4.0.2")
+      local last = start("last", "fpp_lsp_server 4.0.3")
+      assert.is_true(vim.wait(30000, function() return #warnings() > 1 end, 20))
+      local message = "FPP: %s is not the fpp-rust build (its version: fpp_lsp_server %s)"
+      assert.are.same({
+        { message:format(other, "4.0.2"), vim.log.levels.WARN },
+        { message:format(last, "4.0.3"), vim.log.levels.WARN },
+      }, warnings())
+    end)
+
+    -- Review of area 6, E2, and of area 5: what no case told from its defect
+    -- (`tests/plants/nvim`)
+    it("starts in the working directory where no marker is, with a backtrace", function()
+      vim.fn.delete(dir .. "/locs.fpp")
+      assert.is_nil(vim.fs.root(dir, fpp.config.root_markers))
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      assert.are.equal(vim.uv.fs_realpath(vim.fn.getcwd()), vim.uv.fs_realpath(attached().root_dir))
+      assert.are.same({ RUST_BACKTRACE = "1" }, attached().config.cmd_env)
+    end)
+
+    it("setup() a second time leaves one start for a file", function()
+      fpp.setup({ server_path = server() })
+      assert.are.equal(1, #vim.api.nvim_get_autocmds({ group = "FppLsp", event = "FileType" }))
+    end)
+
+    it("FppReloadWorkspace says the error of the server", function()
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      local client = attached()
+      local request = client.request
+      client.request = function(_, method, _, handler)
+        assert.are.equal("fpp/reloadWorkspace", method)
+        handler({ code = -32603, message = "no such workspace" })
+        return true, 1
+      end
+      vim.cmd("FppReloadWorkspace")
+      client.request = request
+      assert.are.same({ "FPP: reload failed: no such workspace", vim.log.levels.ERROR }, notices[#notices])
+    end)
+
+    it("FppReloadWorkspace asks the server of this buffer, not one of another", function()
+      vim.cmd("edit " .. vim.fn.fnameescape(dir .. "/a.fpp"))
+      assert.is_true(vim.wait(30000, function() return attached() ~= nil end, 20))
+      vim.cmd("new")
+      assert.are.equal(1, #vim.lsp.get_clients({ name = "fpp" }))
+      vim.cmd("FppReloadWorkspace")
+      -- (the server may have said something of the workspace before)
+      assert.are.same(
+        { "FPP: no language server is attached to this buffer", vim.log.levels.WARN },
+        notices[#notices]
+      )
+      vim.cmd("silent! bwipeout!")
     end)
 
     it("FppReloadWorkspace without a server says so and does not raise", function()

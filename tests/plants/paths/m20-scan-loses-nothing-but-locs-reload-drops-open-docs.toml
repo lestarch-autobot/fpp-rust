@@ -1,0 +1,9 @@
+what = "scan loses nothing but locs reload drops open docs (fpp.load)"
+source = "review of area 2, section 5, M20"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/analysis.rs"
+old = '''if !self.workspace.is_project() || !self.vfs.is_open(uri) {'''
+new = '''if self.workspace.is_project() || !self.vfs.is_open(uri) {'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "workspace", "reload_keeps_open_file_outside_of_locs"]
+expect = ["reload_keeps_open_file_outside_of_locs"]

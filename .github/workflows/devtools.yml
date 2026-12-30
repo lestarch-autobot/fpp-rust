@@ -8,6 +8,10 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  # Weekly, and by hand: also the legs of Linux aarch64 of the sweeps that
+  # are too long for every pull request (`requests`, `supplemental`)
+  schedule:
+    - cron: "43 4 * * 2"
   workflow_dispatch:
 
 concurrency:
@@ -70,19 +74,22 @@ jobs:
         run: cargo build --release -p fpp -p fpp_lsp_server -p fpp_format -p fpp_diagram
 
       - name: The lossless syntax tree of the one parser, on the reference and F Prime models and edits of them
-        run: cargo test --release -p fpp_lsp_parser --test corpus -- --ignored --nocapture
+        run: scripts/cargo-test-named.py --min-passed 1 -- cargo test --release -p fpp_lsp_parser --test corpus -- --ignored --nocapture
         env:
           FPP_SYNTAX_CORPUS: ${{ github.workspace }}/fprime-model
 
       - name: Definition, hover and references at every identifier of the F Prime models, against the maps of the analysis
         # The omit action has a step of its own, with the reference: its
         # name ends alike and is left out here
-        run: cargo test --release -p fpp_lsp_server --bins the_ref_deployment_of_f_prime -- --ignored --nocapture --skip the_omit_action
+        run: scripts/cargo-test-named.py --expect navigation_sweep_tests::the_ref_deployment_of_f_prime --expect unrelated_error_tests::the_ref_deployment_of_f_prime -- cargo test --release -p fpp_lsp_server --bins the_ref_deployment_of_f_prime -- --ignored --nocapture --skip the_omit_action
         env:
           FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
 
       - name: Language server on the Ref deployment (LSP over stdio, diagnostics against fpp-check)
         run: python3 scripts/lsp-smoke.py --fprime fprime-model
+
+      - name: The scripts that drive the language server fail on a server that answers wrongly
+        run: python3 scripts/lsp-wrong-answers.py --fprime fprime-model
 
       - name: Half-typed input does not kill the language server, fpp-diagram or fpp-format
         run: python3 scripts/lsp-fuzz.py --count 3000 --seed "$GITHUB_RUN_NUMBER"
@@ -93,7 +100,7 @@ jobs:
       # The Test step of CI runs it in a debug build. The optimizer removed
       # the planted leak once (eighth review): the build users run is tested too
       - name: The state tests fail on a planted fault, in an optimized build as well
-        run: cargo test --release -p fpp_lsp_server --test supervisor_states planted_faults_are_found
+        run: scripts/cargo-test-named.py --expect planted_faults_are_found -- cargo test --release -p fpp_lsp_server --test supervisor_states planted_faults_are_found
 
       # Names that differ by letter case or Unicode normalization are one
       # file on macOS, and on Linux in a directory of ext4 that folds:
@@ -112,9 +119,10 @@ jobs:
           mkdir target/folding/trees
           chattr +F target/folding/trees
           touch target/folding/trees/A && test -e target/folding/trees/a
-          FPP_TEST_TREES=$PWD/target/folding/trees cargo test --release -p fpp_lsp_server --test real_paths -- --include-ignored --skip the_layout_of_f_prime --nocapture > target/folding.log 2>&1 ||
+          FPP_TEST_TREES=$PWD/target/folding/trees FPP_TEST_FOLDS=case,form scripts/cargo-test-named.py --min-passed 1 -- cargo test --release -p fpp_lsp_server --test real_paths -- --include-ignored --skip the_layout_of_f_prime --nocapture > target/folding.log 2>&1 ||
             { tail -n 60 target/folding.log >&2; exit 1; }
           grep -F 'ran: ["file-case", "directory-case", "both-cases", "file-nfd", "file-nfc", "directory-nfd", "directory-nfc", "locs"]' target/folding.log
+          grep -F 'the directory of the trees folds: case,form' target/folding.log
           sudo umount target/folding
 
       - name: The lifecycle fuzz fails on a planted leak, hang, orphan, crash, duplicate and dropped answer
@@ -159,6 +167,17 @@ jobs:
 
       - name: VS Code extension against the language server
         working-directory: editors/code
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a yarn test:e2e
+          else
+            yarn test:e2e
+          fi
+
+      - name: VS Code extension on the oldest VS Code that it declares
+        working-directory: editors/code
+        env:
+          FPP_VSCODE: minimum
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             xvfb-run -a yarn test:e2e
@@ -225,16 +244,30 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build the tools
-        run: cargo build --release -p fpp -p fpp_lsp_server
+        run: cargo build --release -p fpp -p fpp_lsp_server -p fpp_query
       - name: Every model of tests/supplemental/fpp-check and of the fpp-check tests of the reference
         run: python3 scripts/lsp-diagnostics-vs-check.py --known conformance/lsp-diagnostics-known.txt
+      # The bindings run the same models in the Python workflow
+      # (fpp_python/tests/test_reported_errors.py)
+      - name: fpp-query reports the error that the reference reports, and no other, on every model of tests/reported-errors
+        run: python3 scripts/reported-errors.py
 
   # Every request that the server advertises, on every model, against what
   # the reference resolves (docs/lsp-oracles.md)
   requests:
-    name: Editor requests against the reference (linux-x86_64)
-    runs-on: ubuntu-latest
+    name: Editor requests against the reference (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux aarch64 weekly and by hand only (close-out of unit F, 1.F5
+        # and 6.G1): the sweep takes as long there as on x86_64
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"name":"linux-x86_64","runner":"ubuntu-latest"}',
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && ',{"name":"linux-aarch64","runner":"ubuntu-24.04-arm"}' || '')) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -250,7 +283,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
-          key: devtools-linux-x86_64
+          key: devtools-${{ matrix.name }}
           save-if: false
           cache-bin: false
       # The tests edit named definitions of the Ref deployment, so the model
@@ -291,7 +324,7 @@ jobs:
           python3 scripts/planted-errors.py --fprime fprime-model --check
       - name: Every error class of the reference planted in F Prime, answers against the valid workspace
         timeout-minutes: 45
-        run: cargo test --release -p fpp_lsp_server --bins planted_error_tests::the_f_prime_cases -- --ignored --exact --nocapture
+        run: scripts/cargo-test-named.py --expect planted_error_tests::the_f_prime_cases -- cargo test --release -p fpp_lsp_server --bins planted_error_tests::the_f_prime_cases -- --ignored --exact --nocapture
         env:
           FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
       # The fixtures of the edit tests and of the independent errors hold
@@ -299,6 +332,9 @@ jobs:
       - name: The fixtures of the server tests are what the reference reports
         timeout-minutes: 10
         run: python3 scripts/server-fixtures.py
+      - name: The errors expected of fpp-query and the bindings are what the reference reports
+        timeout-minutes: 20
+        run: cargo build --release -p fpp_query && python3 scripts/reported-errors.py --scala
 
   # The edit of the omit action, applied and given to the reference, on
   # both architectures of Linux (seventeenth review, finding 6: as a step
@@ -351,7 +387,7 @@ jobs:
           scripts/check-reference-native.sh
       - name: The omit action on the Ref deployment of F Prime, the edit applied and analyzed
         timeout-minutes: 20
-        run: cargo test --release -p fpp_lsp_server --bins edit_tests::the_omit_action_on_the_ref_deployment_of_f_prime -- --ignored --exact --nocapture 2>&1 | tee omit.log
+        run: scripts/cargo-test-named.py --expect edit_tests::the_omit_action_on_the_ref_deployment_of_f_prime -- cargo test --release -p fpp_lsp_server --bins edit_tests::the_omit_action_on_the_ref_deployment_of_f_prime -- --ignored --exact --nocapture 2>&1 | tee omit.log
         env:
           FPP_NAVIGATION_FPRIME: ${{ github.workspace }}/fprime-model
           # Every entry of every omit list is removed in turn and the
@@ -398,7 +434,7 @@ jobs:
       - name: The 38 shapes at the bound and one over it, through every entry
         run: python scripts/depth-bound.py --sizes at,over --jobs ${{ matrix.name == 'macos' && 1 || 2 }} --deadline 60 --strict-time --peak 2048
       - name: fpp-format on 200,000 nested arrays (the writer, without the bound)
-        run: cargo test --release -p fpp_format --test nesting
+        run: scripts/cargo-test-named.py --min-passed 2 -- cargo test --release -p fpp_format --test nesting
       # A file of 16 MiB of one construct takes up to 4.3 GB (docs/depth-bound.md):
       # one run at a time, on the runner that has the memory
       - name: The 38 shapes at the file limit, through every entry
@@ -411,12 +447,19 @@ jobs:
   # the analysis alone 2; each
   # is bound to 45 minutes by the timeout of its step.
   supplemental:
-    name: Editor sweeps of the supplemental models (${{ matrix.sweep }})
-    runs-on: ubuntu-latest
+    name: Editor sweeps of the supplemental models (${{ matrix.sweep }}, ${{ matrix.platform.name }})
+    runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
+        # Linux aarch64 weekly and by hand only (close-out of unit F, 1.F5
+        # and 6.G1): the sweep takes as long there as on x86_64
+        platform: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"name":"linux-x86_64","runner":"ubuntu-latest"}',
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && ',{"name":"linux-aarch64","runner":"ubuntu-24.04-arm"}' || '')) }}
         sweep:
           - navigation_sweep_tests::the_supplemental_models
           - navigation_sweep_tests::no_supplemental_model_makes_the_analysis_panic
@@ -428,11 +471,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
-          key: devtools-linux-x86_64
+          key: devtools-${{ matrix.platform.name }}
           save-if: false
           cache-bin: false
       - name: Build the tests
         run: cargo test --release -p fpp_lsp_server --bins --no-run
       - name: Every request at every identifier of every supplemental model
         timeout-minutes: 45
-        run: cargo test --release -p fpp_lsp_server --bins ${{ matrix.sweep }} -- --ignored --exact --nocapture
+        run: scripts/cargo-test-named.py --expect ${{ matrix.sweep }} -- cargo test --release -p fpp_lsp_server --bins ${{ matrix.sweep }} -- --ignored --exact --nocapture

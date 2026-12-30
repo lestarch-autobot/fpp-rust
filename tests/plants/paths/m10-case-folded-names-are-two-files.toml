@@ -1,0 +1,10 @@
+what = "case folded names are two files"
+source = "review of area 2, section 5, M10"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''                let real = self.stored(real);
+'''
+new = ''''''
+test = ["scripts/in-folding-directory.sh", "cargo", "test", "-p", "fpp_lsp_server", "--test", "real_paths", "--", "--include-ignored", "the_other_names_of_a_file"]
+expect = ["the_other_names_of_a_file"]

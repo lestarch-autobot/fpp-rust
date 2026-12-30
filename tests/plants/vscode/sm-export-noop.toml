@@ -1,0 +1,9 @@
+what = "sm export noop"
+source = "review of area 5, test strength"
+status = "required"
+owner = "WP-15/16 (editors)"
+file = "editors/code/src/diagram/index.ts"
+old = '''() => mermaidPanel.export()'''
+new = '''() => undefined'''
+test = ["sh", "-c", "yarn -s compile && yarn -s build && yarn -s test:smoke && yarn -s test:grammar && xvfb-run -a yarn -s test:e2e"]
+cwd = "editors/code"

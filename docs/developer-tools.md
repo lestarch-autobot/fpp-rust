@@ -80,7 +80,8 @@ Topologies, components and connection groups are written as a sprotty model
 
 ### Action labels of a flattened state machine
 
-In `--mode flattened` the entry and exit actions are on the edges, in the
+In `--mode flattened` the entry and exit actions are on the edges alone (not in
+the Mermaid state nor in the `detail` of the sprotty node), in the
 order in which the generated C++ runs them. An edge ends where its target is
 entered; the initial transition of a composite target is the edge
 `[*] --> ...` inside it, with its own actions. So the actions of one signal
@@ -112,6 +113,21 @@ state machine SM {
 One thing the diagram does not show: `on s enter S` is drawn once, from `S`,
 for every state below it, so the exit actions of the state the machine is in
 below `S` (`a2` of `U` above) are not on that edge.
+
+## Exit status and messages
+
+`fpp-format`, `fpp-diagram`, `fpp-query` and `fpp_lsp_parser` end as the compiler
+tools do:
+
+| Status | When |
+| --- | --- |
+| 0 | the work is done, or the reader of the output is gone |
+| 1 | an input cannot be read or is refused, an output cannot be written, `fpp-format --check` finds a file that is not formatted |
+| 2 | the arguments are wrong: an unknown option or value, an option that does not apply to the rest, no rules or no file where one is needed |
+
+A message that is not about a place in a model is one line on the standard error,
+`<tool>: <message>`; that of a file is `<tool>: cannot read <file>: <reason>` or
+`cannot write`.
 
 ## Names with `$`
 

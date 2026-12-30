@@ -67,7 +67,7 @@ struct Args {
     #[arg(long)]
     log_level: Option<tracing_subscriber::filter::LevelFilter>,
     /// Generate a default `.fpp-lsp` project config in the current directory
-    /// (reading `settings.ini` if present) and exit without starting the server.
+    /// (reading `settings.ini` of it or of the nearest directory above) and exit without starting the server.
     #[arg(long)]
     generate_config: bool,
     /// Run the language server proper on standard input and output, without
@@ -271,6 +271,10 @@ mod edit_tests;
 mod navigation_sweep_tests;
 #[cfg(test)]
 mod planted_error_tests;
+#[cfg(test)]
+mod protocol_detail_tests;
+#[cfg(test)]
+mod typing_tests;
 #[cfg(test)]
 mod unrelated_error_tests;
 mod workspace_tests;

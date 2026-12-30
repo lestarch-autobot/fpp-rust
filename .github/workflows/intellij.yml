@@ -5,7 +5,10 @@ on:
     branches: [ main ]
     paths:
       - "editors/intellij/**"
-      - "editors/code/syntax/**"
+      # The plugin packages the grammar, the language configuration and the
+      # webview bundle of the VS Code extension (build.gradle.kts)
+      - "editors/code/**"
+      - "scripts/remove-tree.sh"
       # The server is built from every crate it depends on (fourteenth review,
       # finding 7: a change of `fpp_analysis` alone ran no editor)
       - "fpp*/**"
@@ -15,7 +18,10 @@ on:
   pull_request:
     paths:
       - "editors/intellij/**"
-      - "editors/code/syntax/**"
+      # The plugin packages the grammar, the language configuration and the
+      # webview bundle of the VS Code extension (build.gradle.kts)
+      - "editors/code/**"
+      - "scripts/remove-tree.sh"
       # The server is built from every crate it depends on (fourteenth review,
       # finding 7: a change of `fpp_analysis` alone ran no editor)
       - "fpp*/**"
@@ -104,6 +110,9 @@ jobs:
 
       - name: Run tests
         run: ./gradlew check
+
+      - name: Verify the plugin against the oldest IDE that it declares
+        run: ./gradlew verifyPlugin
 
       # The other tests run without CLion's own C/C++ engine; this one
       # loads it, as the IDE of a user does (plugin loaded, server started,

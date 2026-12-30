@@ -1,0 +1,9 @@
+what = "the number of input tokens of an event is taken with | for & (fpp_lsp_parser/src/output.rs)"
+source = "review of area 6, E3, mutant 4"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_parser/src/output.rs"
+old = '''((event & Self::N_INPUT_TOKEN_MASK) >> Self::N_INPUT_TOKEN_SHIFT) as u8;'''
+new = '''((event | Self::N_INPUT_TOKEN_MASK) >> Self::N_INPUT_TOKEN_SHIFT) as u8;'''
+test = ["cargo", "test", "-p", "fpp_lsp_parser", "--lib"]
+expect = ["a_token_is_read_as_it_was_written"]

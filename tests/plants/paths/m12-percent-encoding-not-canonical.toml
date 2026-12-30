@@ -1,0 +1,9 @@
+what = "percent encoding not canonical"
+source = "review of area 2, section 5, M12"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''let bytes: Vec<u8> = percent_encoding::percent_decode_str(path).collect();'''
+new = '''let bytes: Vec<u8> = path.bytes().collect();'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "uri_forms"]
+expect = []

@@ -1,0 +1,9 @@
+what = "a message names a file below the real directory, not below the folder as the client names it"
+source = "review of area 2, matrix: the cells include-deleted against fpp-check"
+status = "required"
+owner = "WP-9"
+file = "fpp_lsp_server/src/uri.rs"
+old = '''to_file_path(&below_a_folder(&known.folders, written))'''
+new = '''to_file_path(written)'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "real_paths", "a_message_names_a_file_below_the_folder_of_the_client"]
+expect = ["a_message_names_a_file_below_the_folder_of_the_client"]

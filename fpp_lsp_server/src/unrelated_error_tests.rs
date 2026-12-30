@@ -743,7 +743,7 @@ fn an_instance_in_the_range_of_another_is_left_out() {
                 .to_string()
         )]
     );
-    assert_eq!(state.analysis.errors_outside_the_rule(), 0);
+    assert_eq!(fpp_analysis::errors_outside_the_rule(&state.analysis), 0);
 }
 
 /// The analysis is older than the texts between an edit and the next
@@ -786,7 +786,8 @@ fn a_definition_left_out_is_asked_about_after_an_edit() {
     state.run_pending_tasks_except_analysis();
     let left_out = fpp_core::run_ref(&state.context, || {
         (state.analysis.symbol_map.values())
-            .filter(|symbol| crate::util::is_without_what_is_said(&state, symbol))
+            .filter(|symbol| state.analysis.is_by_what_is_left_out(symbol))
+            .filter(|symbol| crate::util::symbol_to_completion_item(&state, symbol).is_some())
             .count()
     });
     // Both structs: the second is of the type of the first

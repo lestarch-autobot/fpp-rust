@@ -1,5 +1,5 @@
 use crate::lsp::capabilities::PositionEncoding;
-use fpp_core::{DiagnosticData, DiagnosticEmitter};
+use fpp_core::{Admitted, DiagnosticData, DiagnosticEmitter, ReportedErrors};
 use lsp_types::{Diagnostic, DiagnosticRelatedInformation, DiagnosticSeverity, Location, Uri};
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::{
@@ -21,9 +21,24 @@ struct LspDiagnosticsEmitterInner {
     /// For each translation unit, the places where a name that is missing
     /// was read (`fpp_parser::parse_with_missing_name`): file and offset
     missing_names: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
+    /// For each translation unit, the qualifiers that a name that is
+    /// missing ends (`A.B.`): file, where it starts and where the name is
+    missing_qualifiers: FxHashMap<String, Vec<(String, fpp_core::BytePos, fpp_core::BytePos)>>,
     /// Those of them where the name of a definition is read, and not a
     /// use of a name
     missing_definitions: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
+    /// For each translation unit, where its text and that of the files it
+    /// includes is not read as written, to the end of the file
+    /// (`fpp_parser::parse_with_missing_name`): file and offset
+    unread: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
+    /// The translation units with an error that is left
+    /// (`fpp_parser::TextNotRead::error_left`) and no name that the parser
+    /// read where one is missing
+    error_left: FxHashSet<String>,
+    /// The translation units with an error that is left (the parser
+    /// skipped the element of it) or whose text goes on after its end
+    /// (`fpp_parser::TextNotRead::goes_on`)
+    skipped: FxHashSet<String>,
     /// The translation unit that is being parsed, if one is
     parsing: Option<String>,
     /// By translation unit, the file of its syntax error (the unit or a
@@ -31,19 +46,27 @@ struct LspDiagnosticsEmitterInner {
     /// of a text and nothing else of it: what the parser reports after it
     /// are places where it read on, and what the analysis reports there
     /// is of a text that was not written.
-    syntax_errors: FxHashMap<String, String>,
+    syntax_errors: FxHashMap<String, (String, ReportedErrors)>,
 }
 
 /// The diagnostics of the analysis, as the client is told them: grouped by
 /// document, with ranges in the position encoding negotiated with the client.
 #[derive(Clone)]
-pub struct LspDiagnosticsEmitter(Arc<Mutex<LspDiagnosticsEmitterInner>>, PositionEncoding);
+pub struct LspDiagnosticsEmitter(
+    Arc<Mutex<LspDiagnosticsEmitterInner>>,
+    PositionEncoding,
+    crate::uri::Paths,
+);
 
 impl LspDiagnosticsEmitterInner {
     pub fn clear(&mut self) {
         self.diagnostics.clear();
         self.missing_names.clear();
         self.missing_definitions.clear();
+        self.missing_qualifiers.clear();
+        self.unread.clear();
+        self.error_left.clear();
+        self.skipped.clear();
         self.syntax_errors.clear();
     }
 
@@ -62,15 +85,8 @@ impl LspDiagnosticsEmitterInner {
 impl LspDiagnosticsEmitter {
     /// An emitter without diagnostics, for a client that counts columns in
     /// `encoding`.
-    pub fn new(encoding: PositionEncoding) -> LspDiagnosticsEmitter {
-        LspDiagnosticsEmitter(Default::default(), encoding)
-    }
-
-    /// Whether the text of `uri` has a syntax error
-    pub fn has_a_syntax_error_in(&self, uri: &str) -> bool {
-        let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        inner.syntax_errors.values().any(|file| file == uri)
-            || (inner.missing_names.values().flatten()).any(|(file, _)| file == uri)
+    pub fn new(encoding: PositionEncoding, paths: crate::uri::Paths) -> LspDiagnosticsEmitter {
+        LspDiagnosticsEmitter(Default::default(), encoding, paths)
     }
 
     /// The places where a definition is read with a name that is not
@@ -88,6 +104,48 @@ impl LspDiagnosticsEmitter {
             .collect()
     }
 
+    /// Where the text of the model is not read as written: file and the
+    /// offset from which, to the end of the file. What is read there is
+    /// not of the model (`fpp_analysis::Analysis::text_not_read`), and a
+    /// diagnostic of the analysis there is left out.
+    pub fn unread(&self) -> Vec<(String, fpp_core::BytePos)> {
+        let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        inner.unread.values().flatten().cloned().collect()
+    }
+
+    /// Whether the parser skipped an element of the model: a definition
+    /// may be missing (`fpp_analysis::Analysis::text_not_read`)
+    pub fn element_skipped(&self) -> bool {
+        let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        !inner.skipped.is_empty()
+    }
+
+    /// See [`LspDiagnosticsEmitter::unread`]. `skipped`: an error is left
+    /// in the unit, or its text goes on. With `error_left`, the
+    /// unit has an error and no name is read where one is missing: no
+    /// diagnostic of the analysis is published while it is so.
+    pub fn set_unread(
+        &self,
+        unit: &str,
+        places: Vec<(String, fpp_core::BytePos)>,
+        skipped: bool,
+        error_left: bool,
+    ) {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match skipped {
+            true => state.skipped.insert(unit.to_string()),
+            false => state.skipped.remove(unit),
+        };
+        match error_left {
+            true => state.error_left.insert(unit.to_string()),
+            false => state.error_left.remove(unit),
+        };
+        match places.is_empty() {
+            true => state.unread.remove(unit),
+            false => state.unread.insert(unit.to_string(), places),
+        };
+    }
+
     /// See [`LspDiagnosticsEmitter::missing_definitions`]
     pub fn set_missing_definitions(&self, unit: &str, names: Vec<(String, fpp_core::BytePos)>) {
         let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -102,6 +160,24 @@ impl LspDiagnosticsEmitter {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
+    }
+
+    /// The qualifiers that a name that is not written ends in the
+    /// translation unit `unit` (`A.B.`): file, start and the place of the
+    /// name. The qualifier is read as the whole use, which it is not: a
+    /// diagnostic that starts in one is left out as one at the name is.
+    pub fn set_missing_qualifiers(
+        &self,
+        unit: &str,
+        qualifiers: Vec<(String, fpp_core::BytePos, fpp_core::BytePos)>,
+    ) {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match qualifiers.is_empty() {
+            true => state.missing_qualifiers.remove(unit),
+            false => state
+                .missing_qualifiers
+                .insert(unit.to_string(), qualifiers),
+        };
     }
 
     /// The places where the translation unit `unit` is read with a name
@@ -139,6 +215,19 @@ impl LspDiagnosticsEmitter {
                 )
             })
             .collect()
+    }
+
+    /// The translation unit `unit` is no longer of the analysis: nothing
+    /// that was kept of its parse is left
+    pub fn forget_unit(&self, unit: &str) {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        state.missing_names.remove(unit);
+        state.missing_qualifiers.remove(unit);
+        state.missing_definitions.remove(unit);
+        state.unread.remove(unit);
+        state.error_left.remove(unit);
+        state.skipped.remove(unit);
+        state.syntax_errors.remove(unit);
     }
 
     /// Start tracking all diagnostics
@@ -263,6 +352,8 @@ thread_local! {
     /// Whether what the analysis on this thread reports from now on is
     /// left out: see [`analysis_goes_on`]
     static AFTER_AN_ERROR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Which errors of the analysis running on this thread are published
+    static OF_THE_ANALYSIS: std::cell::RefCell<ReportedErrors> = std::cell::RefCell::default();
 }
 
 /// The analysis of the server goes on where `fpp-check` ends
@@ -303,6 +394,7 @@ pub fn analysis_starts() {
     ERROR_REPORTED.set(false);
     WORK_AT_FIRST_ERROR.set(None);
     AFTER_AN_ERROR.set(false);
+    OF_THE_ANALYSIS.take();
 }
 
 /// Whether the analysis on this thread, which has done `work`, has done
@@ -340,7 +432,9 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
             let is_of_missing_name = state.missing_names.values().flatten().any(|(uri, at)| {
                 *uri == file.uri && (span.start..=span.start + span.length).contains(at)
             });
-            if is_of_missing_name {
+            let is_of_its_qualifier = (state.missing_qualifiers.values().flatten())
+                .any(|(uri, from, at)| *uri == file.uri && (*from..*at).contains(&span.start));
+            if is_of_missing_name || is_of_its_qualifier {
                 return;
             }
         }
@@ -349,24 +443,35 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
             && let Some(file) = diagnostic.span.file.upgrade()
         {
             let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            // Which errors are published is the rule of every tool
+            // (`fpp_core::ReportedErrors`), asked once for the text of
+            // each unit and once for the analysis
             match state.parsing.clone() {
-                // The first syntax error of the unit is the one reported
+                // The syntax errors of the unit that `fpp-syntax` reports
                 Some(unit) => {
-                    if state.syntax_errors.contains_key(&unit) {
+                    let (_, reported) = state
+                        .syntax_errors
+                        .entry(unit)
+                        .or_insert_with(|| (file.uri.clone(), ReportedErrors::default()));
+                    if reported.admit(&diagnostic) == Admitted::No {
                         return;
                     }
-                    state.syntax_errors.insert(unit, file.uri.clone());
                 }
                 // `fpp-check` ends at a syntax error and reports nothing
                 // of the analysis, in any file: what the analysis finds
                 // may follow from what the text with the syntax error no
-                // longer defines. A text that is read to its end with a
-                // name that is not written defines all it says: what the
-                // analysis reports is of the text as written
+                // longer defines. So nothing is said while a unit has an
+                // error and no missing name is read. Where the parser
+                // repaired the text, the analysis leaves out what is not
+                // read as written (`Analysis::text_not_read`, and the
+                // member around an error that is left), and nothing is
+                // said there: what it reports is of the text as written
                 None => {
                     let state = &*state;
-                    if (state.syntax_errors.keys())
-                        .any(|unit| !state.missing_names.contains_key(unit))
+                    let start = diagnostic.span.start;
+                    if !state.error_left.is_empty()
+                        || (state.unread.values().flatten())
+                            .any(|(uri, at)| *uri == file.uri && start >= *at)
                     {
                         return;
                     }
@@ -374,7 +479,10 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                     // is the one of `fpp-check`: of what it reports after
                     // it, some passes would tell what follows from the
                     // first and some would not
-                    AFTER_AN_ERROR.set(true);
+                    let admitted = OF_THE_ANALYSIS.with_borrow_mut(|of| of.admit(&diagnostic));
+                    if admitted == Admitted::No {
+                        return;
+                    }
                 }
             }
         }
@@ -475,7 +583,7 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                     range,
                     severity: Some(diagnostic_level_to_severity(diagnostic.level)),
                     source: Some("fpp".to_owned()),
-                    message: uris_to_paths(diagnostic.message),
+                    message: uris_to_paths(&self.2, diagnostic.message),
                     related_information,
                     ..Diagnostic::default()
                 }
@@ -505,13 +613,13 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
 /// Replace each `file://` URI in `message` by its path. The server names files
 /// by URI, so a message about a file (one that cannot be opened, say) carries
 /// the URI where `fpp-check` prints the path.
-fn uris_to_paths(message: String) -> String {
+fn uris_to_paths(paths: &crate::uri::Paths, message: String) -> String {
     if !message.contains("file://") {
         return message;
     }
     message
         .split(' ')
-        .map(|word| match crate::uri::path_in_a_message(word) {
+        .map(|word| match paths.path_in_a_message(word) {
             Some(path) if word.starts_with("file://") => path.display().to_string(),
             _ => word.to_string(),
         })
@@ -520,7 +628,7 @@ fn uris_to_paths(message: String) -> String {
 }
 
 /// The errors that the analyses of this process reported outside the one
-/// rule (`Analysis::errors_outside_the_rule`): what depends on the cause of
+/// rule (`fpp_analysis::errors_outside_the_rule`): what depends on the cause of
 /// such an error is not left out, and reports errors that follow from it
 static ERRORS_OUTSIDE_THE_RULE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 

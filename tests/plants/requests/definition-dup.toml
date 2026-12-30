@@ -1,0 +1,9 @@
+what = "definition lists a location twice"
+source = "review of area 3, test strength, plant definition_dup"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/navigation.rs"
+old = '''if !locations.contains(&location) {'''
+new = '''if true {'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "answers"]
+expect = ["a_definition_of_two_expansions_is_one_location"]

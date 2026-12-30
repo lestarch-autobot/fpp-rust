@@ -6,7 +6,7 @@
 
 mod common;
 
-use common::{MODEL, TempDir, group, names, stderr};
+use common::{MODEL, TempDir, group, names, query, stderr};
 
 #[test]
 fn stem_prefixes_component_and_state_machine_but_not_module() {
@@ -98,7 +98,7 @@ fn the_annotations_of_a_connection_are_queryable() {
         names(&out, dir.path())
     };
     // By the line of the connection, which is not that of its first annotation
-    let line = r#""c" + $@line"#;
+    let line = r#""c" + str($@line)"#;
     assert_eq!(
         select("true", line, &with),
         ["c11.x", "c12.x", "c14.x", "c6.x", "c9.x"]
@@ -377,4 +377,129 @@ fn a_bare_question_mark_is_not_an_operator() {
         MODEL,
     );
     assert_eq!(names(&glob, dir.path()), ["T1Ac.cpp", "T2Ac.cpp"]);
+}
+
+/// The place of `fpp-check` is said where it is another than the one shown,
+/// and nowhere else. (`fpp-check` says 2.0 of the first model, 3.1 of the
+/// second.)
+#[test]
+fn the_place_of_fpp_check_is_said_only_where_it_is_another() {
+    let dir = TempDir::new("place_of_fpp_check");
+    let body = "node = \"DefComponent\"\ngenerate = [\".x\"]";
+    for (model, place) in [
+        ("constant\nconstant b = 1\n", Some(":2:0")),
+        ("module M {\n  constant a =\n}\n", None),
+    ] {
+        let out = group(&dir, body, model);
+        assert_eq!(out.status.code(), Some(1), "{model}");
+        let error = stderr(&out);
+        let said: Vec<&str> = error
+            .lines()
+            .filter(|line| line.contains("`fpp-check` reports this at"))
+            .collect();
+        assert_eq!(said.len(), usize::from(place.is_some()), "{error}");
+        assert!(
+            place.is_none_or(|place| said[0].ends_with(place)),
+            "{error}"
+        );
+    }
+
+    // `fpp-check` reads no rules file, so it reports no place in one
+    let out = query(&dir, "[[group]]\nwhere =\n", MODEL);
+    assert_eq!(out.status.code(), Some(1));
+    let error = stderr(&out);
+    assert!(error.contains("rules.toml:2:8"), "{error}");
+    assert!(!error.contains("fpp-check"), "{error}");
+}
+
+/// Every error of the rule language, as the whole standard error: the cases of
+/// `query_errors.txt`, each the key and its query after `>>> `, then what is
+/// written. (nasa/fpp has no such language to compare with.)
+///
+/// `FPP_UPDATE_REF=1` rewrites the file; read the difference.
+#[test]
+fn every_error_of_the_language_is_reported() {
+    let dir = TempDir::new("language_errors");
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/query_errors.txt");
+    let expected = std::fs::read_to_string(&file).unwrap();
+    let mut actual = String::new();
+    for case in expected.lines().filter_map(|l| l.strip_prefix(">>> ")) {
+        let (key, query) = case.split_once(' ').unwrap();
+        let query = query.replace("{deep}", &"(".repeat(300));
+        let body = format!("node = \"DefComponent\"\n{key} = '''{query}'''\ngenerate = [\".x\"]");
+        let out = group(&dir, &body, MODEL);
+        let error = stderr(&out).replace(&format!("{}/", dir.path().display()), "");
+        let error = error.replace(&"(".repeat(300), "{deep}");
+        assert_eq!(out.status.code(), Some(1), "{case}: {error}");
+        assert!(out.stdout.is_empty(), "{case}");
+        let error: String = error
+            .lines()
+            .map(|l| format!("{}\n", l.trim_end()))
+            .collect();
+        actual.push_str(&format!(">>> {case}\n{error}"));
+    }
+    if std::env::var_os("FPP_UPDATE_REF").is_some() {
+        std::fs::write(&file, actual).unwrap();
+    } else {
+        assert_eq!(actual, expected);
+    }
+}
+
+/// `+` is between two strings or two numbers; `str()` makes a string of a number.
+#[test]
+fn plus_takes_two_strings_or_two_numbers() {
+    let dir = TempDir::new("plus");
+    let stem = |name: &str| {
+        let out = group(
+            &dir,
+            &format!(
+                "node = \"DefComponent\"\nwhere = '$.name == \"C\"'\nname = '{name}'\ngenerate = [\".x\"]"
+            ),
+            MODEL,
+        );
+        names(&out, dir.path())
+    };
+    assert_eq!(stem(r#"$.name + "1""#), ["C1.x"]);
+    assert_eq!(stem("$.name + str(1 + 2)"), ["C3.x"]);
+    assert_eq!(stem("$.name + str(true) + str($.name)"), ["CtrueC.x"]);
+}
+
+/// Each operator and function on a model where its neighbour answers
+/// otherwise: `<` beside `<=`, `ends_with` beside `contains`, `lower` beside
+/// `upper`, a separator of `join` beside none.
+#[test]
+fn each_operator_differs_from_its_neighbour() {
+    let dir = TempDir::new("neighbour");
+    let model = "@ one\n@ two\npassive component C { }\nactive component Act { }\n";
+    let select = |where_: &str, name: &str| {
+        let out = group(
+            &dir,
+            &format!(
+                "node = \"DefComponent\"\nwhere = '{where_}'\nname = '{name}'\ngenerate = [\".x\"]"
+            ),
+            model,
+        );
+        assert!(out.status.success(), "{where_}: {}", stderr(&out));
+        names(&out, dir.path())
+    };
+    let none: [&str; 0] = [];
+
+    // `C` has two lines of annotation and `Act` none
+    assert_eq!(select("len($@) < 2", "$.name"), ["Act.x"]);
+    assert_eq!(select("len($@) <= 0", "$.name"), ["Act.x"]);
+    assert_eq!(select("len($@) <= 2", "$.name"), ["Act.x", "C.x"]);
+    assert_eq!(select("len($@) > 0", "$.name"), ["C.x"]);
+    assert_eq!(select("len($@) >= 2", "$.name"), ["C.x"]);
+    assert_eq!(select("len($@) >= 3", "$.name"), none);
+
+    // `Act` starts with `A`, has a `c` inside and ends with `t`
+    assert_eq!(select(r#"$.name starts_with "A""#, "$.name"), ["Act.x"]);
+    assert_eq!(select(r#"$.name starts_with "t""#, "$.name"), none);
+    assert_eq!(select(r#"$.name ends_with "ct""#, "$.name"), ["Act.x"]);
+    assert_eq!(select(r#"$.name ends_with "c""#, "$.name"), none);
+    assert_eq!(select(r#"$.name contains "c""#, "$.name"), ["Act.x"]);
+
+    assert_eq!(select("true", "lower($.name)"), ["act.x", "c.x"]);
+    assert_eq!(select("true", "upper($.name)"), ["ACT.x", "C.x"]);
+    assert_eq!(select("len($@) > 0", r#"join($@, "_")"#), ["one_two.x"]);
 }

@@ -73,10 +73,14 @@ private class FppLspServerDescriptor(project: Project) : ProjectWideLspServerDes
         if (lspConfiguration !is LspConfiguration.Enabled) {
             throw IllegalStateException("Tried to created a FPP LSP with disabled configuration")
         }
-        return LspCli(project, lspConfiguration).createLspCli()
+        val cli = LspCli(project, lspConfiguration)
+        FppCliService.getInstance(project).warnIfOtherServer(cli)
+        return cli.createLspCli()
     }
 
     override val lsp4jServerClass = FppLsp4jServer::class.java
+
+    override val lspServerListener: LspServerListener = FppLspCrashes.getInstance(project)
 
     override val lspCustomization: LspCustomization
         get() = object : LspCustomization() {

@@ -82,10 +82,10 @@ fn scan_mode_resolves_uses_through_symlinked_root() {
     let top_uri = crate::uri::from_file_path(link.join("Top.fpp")).unwrap();
     assert!(
         // (by its real path, as a message of the client is read:
-        // `crate::uri::real_message`; what the client is answered is in
+        // `crate::uri::Names::real_message`; what the client is answered is in
         // `tests/real_paths.rs`)
         state
-            .source_file_for_uri(&crate::uri::real(&top_uri))
+            .source_file_for_uri(&crate::uri::Paths::default().real(&top_uri))
             .is_some(),
         "Top.fpp not reachable under the URI the editor opened ({top_uri})"
     );
@@ -185,7 +185,7 @@ fn completion_suppressed_inside_comment() {
     // `type T = M.` leaves a dangling member access; the trailing `# comment`
     // is where the cursor sits. Line/column are zero-based: the `#` is at
     // column 14 of line 1, so column 16 is inside the comment text.
-    let text = "module M {\n  type T = M. # comment\n}\n";
+    let text = "module M {\n  type T = M. # comment\n  type U\n}\n";
     std::fs::write(dir.join("Top.fpp"), text).unwrap();
     std::fs::write(dir.join(".fpp-lsp"), "scanWorkspace: true\n").unwrap();
 
@@ -209,8 +209,8 @@ fn completion_suppressed_inside_comment() {
             .expect("completion at dot should not error"),
     );
     assert!(
-        at_dot.iter().any(|i| i.label == "T"),
-        "fixture precondition: dangling `M.` should offer member `T`, got {at_dot:?}"
+        at_dot.iter().any(|i| i.label == "U"),
+        "fixture precondition: dangling `M.` should offer member `U`, got {at_dot:?}"
     );
 
     // Cursor inside the trailing comment must yield no completions.
@@ -751,10 +751,10 @@ fn locs_mode_resolves_uses_through_symlinked_root() {
     let top_uri = crate::uri::from_file_path(link.join("Top.fpp")).unwrap();
     assert!(
         // (by its real path, as a message of the client is read:
-        // `crate::uri::real_message`; what the client is answered is in
+        // `crate::uri::Names::real_message`; what the client is answered is in
         // `tests/real_paths.rs`)
         state
-            .source_file_for_uri(&crate::uri::real(&top_uri))
+            .source_file_for_uri(&crate::uri::Paths::default().real(&top_uri))
             .is_some(),
         "Top.fpp not reachable under the URI the editor opened ({top_uri})"
     );
@@ -1329,11 +1329,11 @@ const COMPLETION_PLACES: &[(&str, &str, &str)] = &[
     ),
 ];
 
-/// Eleventh review, finding 5: the candidates at a place do not depend on
-/// how much of a name is written there. For every place and every length
+/// Eleventh review, finding 5: the part of a name that is written only
+/// filters the candidates of its place. For every place and every length
 /// of the written part of the name, from none to all of it, the candidates
-/// are those of the place with nothing written, and the name is one of
-/// them. (With one letter written, a type, a constant, a part of a
+/// are those of the place with nothing written that start with that part,
+/// in any case (5.F11), and the name is one of them. (With one letter written, a type, a constant, a part of a
 /// qualified name and the component of an instance had no candidates.)
 #[test]
 fn completion_at_a_prefix_is_completion_at_its_start() {
@@ -1376,10 +1376,15 @@ fn completion_at_a_prefix_is_completion_at_its_start() {
         for length in 1..=name.len() {
             let written = &name[..length];
             let found = labels(&text(written), offset + length);
+            let expected: Vec<String> = (empty.iter())
+                .filter(|label| label.to_lowercase().starts_with(&written.to_lowercase()))
+                .cloned()
+                .collect();
             assert_eq!(
-                found, empty,
+                found, expected,
                 "{with_cursor:?} with {written:?} written, against nothing written"
             );
+            assert!(found.iter().any(|label| label == name), "{found:?}");
             positions += 1;
         }
     }

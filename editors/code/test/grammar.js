@@ -92,7 +92,44 @@ async function main() {
             assert(keyword && keyword.scopes.length > 1, "unmatched is a keyword");
         }
     });
-    console.log(`grammar: ${lines.length} lines of annotated connections`);
+    // Outside a connection graph: the text, and the scope that it has
+    // (review of area 3, T2: the plants of `tests/plants/grammar`)
+    const TOKENS = [
+        ["constant a = true", "true", "support.type.builtin.ts"],
+        ["constant a = false", "false", "support.type.builtin.ts"],
+        ["constant a = 1 # the rest", "# the rest", COMMENT],
+        ["# a line", "# a line", COMMENT],
+        ['constant a = "x\\"y"', '\\"', "constant.character.escape.fpp"],
+        ['constant a = """x\\ny"""', "\\n", "constant.character.escape.fpp"],
+        ...["U8", "I8", "U16", "I16", "U32", "I32", "U64", "I64", "F32", "F64"].map(
+            (type) => [`type T = ${type}`, type, "support.type.primitive.fpp"],
+        ),
+    ];
+    // Every keyword of the language, written out: a list cut short is seen
+    const KEYWORDS = [
+        "action", "always", "array", "assert", "at", "base", "block", "bool", "change",
+        "choice", "command", "component", "connections", "constant", "container", "cpu",
+        "default", "do", "drop", "else", "enter", "entry", "enum", "event", "exit", "expand",
+        "format", "get", "group", "guard", "health", "hook", "id", "if", "import", "include",
+        "initial", "input", "instance", "interface", "internal", "locate", "machine", "match",
+        "module", "omit", "on", "opcode", "orange", "output", "packet", "packets", "param",
+        "phase", "port", "priority", "private", "product", "queue", "record", "recv", "red",
+        "ref", "reg", "request", "resp", "save", "send", "serial", "set", "severity", "signal",
+        "size", "sizeof", "stack", "state", "string", "struct", "telemetry", "template", "text",
+        "throttle", "time", "topology", "type", "unmatched", "update", "with", "yellow",
+    ];
+    for (const keyword of KEYWORDS) {
+        TOKENS.push([`${keyword} x`, keyword, "storage.type.class.fpp"]);
+    }
+    for (const [line, text, scope] of TOKENS) {
+        const found = grammar
+            .tokenizeLine(line, textmate.INITIAL)
+            .tokens.filter((token) => token.scopes.includes(scope))
+            .map((token) => line.slice(token.startIndex, token.endIndex))
+            .join("");
+        assert.strictEqual(found, text, `${scope} in: ${line}`);
+    }
+    console.log(`grammar: ${lines.length} lines of annotated connections, ${TOKENS.length} tokens`);
 }
 
 main().catch((error) => {

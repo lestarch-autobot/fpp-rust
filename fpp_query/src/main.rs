@@ -2,6 +2,7 @@
 
 // The standard output is written by `fpp_core::output` alone
 
+use fpp_core::output::{FAILED, USAGE, cannot_write, fail};
 use fpp_query::{Failed, Output, cli, diag, emit, model};
 use std::process::exit;
 
@@ -12,10 +13,7 @@ fn main() {
     match fpp_core::stack::with_large_stack(bounded) {
         Ok(Ok(())) => (),
         // Refused before the recursion that would be too deep
-        Ok(Err(too_deep)) => {
-            fpp_core::error_line!("fpp-query: {too_deep}");
-            std::process::exit(1);
-        }
+        Ok(Err(too_deep)) => fail("fpp-query", FAILED, too_deep),
         Err(panic) => std::panic::resume_unwind(panic),
     }
 }
@@ -35,7 +33,7 @@ fn run() {
     let rules = match &args.rules {
         Some(path) => match model::read_one(path) {
             Ok(input) => Some(input),
-            Err(message) => fail_usage(&message),
+            Err(message) => fail("fpp-query", FAILED, message),
         },
         None => None,
     };
@@ -43,10 +41,13 @@ fn run() {
     // `--fields` is the one mode that is useful with no input at all: it answers
     // from the kind registry, and says so when it needed a node and had none.
     let needs_input = !(args.fields.is_some() && args.files.is_empty());
+    if needs_input && args.files.is_empty() {
+        fail_usage("no input files given");
+    }
     let inputs = if needs_input {
         match model::read(&args.files) {
             Ok(inputs) => inputs,
-            Err(message) => fail_usage(&message),
+            Err(message) => fail("fpp-query", FAILED, message),
         }
     } else {
         Vec::new()
@@ -70,8 +71,7 @@ fn run() {
             let written =
                 fpp_core::output::to_stdout(|out| fpp_query::fields::write_json(&model, out));
             if let Err(e) = written {
-                fpp_core::error_line!("fpp-query: cannot write the model: {e}");
-                exit(2);
+                fail("fpp-query", FAILED, cannot_write("the standard output", &e));
             }
         }
         Ok(Output::Paths(text)) => {
@@ -82,8 +82,7 @@ fn run() {
             if let Some(path) = &args.filenames
                 && let Err(message) = emit::write(path, &text)
             {
-                fpp_core::error_line!("fpp-query: {message}");
-                exit(2);
+                fail("fpp-query", FAILED, message);
             }
             if emitter.has_errors() {
                 exit(1);
@@ -100,24 +99,20 @@ fn run() {
             }
             exit(1);
         }
-        Err(Failed::Io(message)) => {
-            fpp_core::error_line!("fpp-query: {message}");
-            exit(2);
-        }
+        Err(Failed::Usage(message)) => fail("fpp-query", USAGE, message),
     }
 }
 
 fn fail_usage(message: &str) -> ! {
     fpp_core::error_line!("fpp-query: {message}");
     fpp_core::error_line!("try `fpp-query --help`");
-    exit(2)
+    exit(USAGE)
 }
 
 /// Writes `text` to the standard output: a reader that closed the pipe ends
 /// the output quietly, any other failure is an error of the tool
 fn write_text(text: &str) {
     if let Err(e) = fpp_core::output::text_to_stdout(text) {
-        fpp_core::error_line!("fpp-query: cannot write the output: {e}");
-        exit(2);
+        fail("fpp-query", FAILED, cannot_write("the standard output", &e));
     }
 }

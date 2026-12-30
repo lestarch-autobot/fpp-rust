@@ -1,0 +1,9 @@
+what = "utf-8 negotiated, utf-16 columns answered"
+source = "review of area 3, test strength, plant encoding_always_utf16"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/lsp/capabilities.rs"
+old = '''return PositionEncoding::Utf8;'''
+new = '''return PositionEncoding::Wide(WideEncoding::Utf16);'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "encoding"]
+expect = ["columns_in_the_encoding_of_the_client"]

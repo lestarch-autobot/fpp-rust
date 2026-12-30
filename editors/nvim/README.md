@@ -9,15 +9,18 @@ Built on Neovim's built-in LSP client — no external plugins required.
 ## Requirements
 
 - Neovim >= 0.11
-- The FPP language server executable, `fpp_lsp_server`, from the
-  [`fprime-fpp-lsp`](https://pypi.org/project/fprime-fpp-lsp/) pip package:
+- The FPP language server of this repository, `fpp_lsp_server`. In a checkout,
+  with Rust stable:
 
   ```sh
-  pip install fprime-fpp-lsp
+  cargo install --locked --path fpp_lsp_server   # ~/.cargo/bin/fpp_lsp_server
   ```
 
-  This installs the `fpp_lsp_server` console script into your virtual
-  environment's `bin/` directory.
+  A release of this repository also has it as a wheel
+  (`fprime_fpp_lsp-*.whl`), to install into a virtual environment by its file
+  name. `pip install fprime-fpp-lsp` is **not** this server: PyPI has the one of
+  fpp-tools, which has the same name. `fpp_lsp_server --version` ends with
+  `(fpp-rust)`, and the plugin warns about a server that does not.
 
 ## Installation
 
@@ -28,8 +31,8 @@ Built on Neovim's built-in LSP client — no external plugins required.
   dir = "/path/to/fpp-tools/editors/nvim",
   config = function()
     require("fpp").setup({
-      -- Absolute path to the executable inside your venv.
-      server_path = "/path/to/venv/bin/fpp_lsp_server",
+      -- Absolute path to the executable.
+      server_path = "/home/me/.cargo/bin/fpp_lsp_server",
     })
   end,
 }
@@ -53,7 +56,7 @@ Copy or symlink `editors/nvim` onto your `runtimepath`, then in your `init.lua`:
 
 ```lua
 require("fpp").setup({
-  server_path = "/path/to/venv/bin/fpp_lsp_server",
+  server_path = "/home/me/.cargo/bin/fpp_lsp_server",
 })
 ```
 
@@ -71,10 +74,11 @@ require("fpp").setup({
 
 Every FPP editor plugin follows the same convention: the language server is
 launched as `fpp_lsp_server --stdio`, resolved from a single user-configured
-absolute path pointing at the `fprime-fpp-lsp` pip package's console script
-inside your virtual environment. Automatic discovery (walking up for a venv,
+absolute path (see "Requirements"). Automatic discovery (walking up for a venv,
 `$VIRTUAL_ENV`, `$PATH`) is a possible future enhancement; for now set
 `server_path` explicitly.
+
+Neovim does not start a server again that died: `:edit` does.
 
 ## Project configuration (`.fpp-lsp`)
 
@@ -103,6 +107,11 @@ workspace follows linked directories; a link that changes while the
 server runs is seen at the next message for a workspace folder or an open
 document, and at the next reload or change notification otherwise. See
 `docs/fpp-lsp-config.md`, "Links and names of files".
+
+**Limit.** Neovim names a project that is opened through a symbolic link
+by its real path, so the server sees no link: when the link is given
+another target, the server stays on the old one until the client is
+started again (`:LspRestart`) from a buffer of the new target.
 
 ## Commands
 

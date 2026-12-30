@@ -59,4 +59,15 @@ try {
 assert.strictEqual(typeof ext.activate, "function", "missing `activate` export");
 assert.strictEqual(typeof ext.deactivate, "function", "missing `deactivate` export");
 
+// Every declared setting is read: `fpp.enableCodeLens` was not (5.F4)
+const settings = require("fs").readFileSync(path.resolve(__dirname, "../src/settings.ts"), "utf8");
+const manifest = require("../package.json");
+for (const name of Object.keys(manifest.contributes.configuration.properties)) {
+    const key = settings.match(new RegExp(`(\\w+): "${name.replace(".", "\\.")}"`))?.[1];
+    assert.ok(
+        key && new RegExp(`\\.get<[^(]*\\(names\\.${key}\\)`).test(settings),
+        `the setting ${name} is declared and never read`
+    );
+}
+
 console.log("smoke test passed: extension bundle loads and exports activate/deactivate");

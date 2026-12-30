@@ -192,26 +192,13 @@ struct Counts {
     /// ... the text as it is written has a syntax error before the place,
     /// in the definition of the file that the place is in
     after_a_syntax_error: usize,
-    /// ... the name is of a definition that the analysis left out, for an
-    /// error of the model, before it had the value or the type that a
-    /// hover and a completion item say ([`left_without`]): no hover at a
-    /// use of it and no item then, rather than those of less
-    /// (`planted_error_tests` asserts that, against the valid model)
-    left_without: usize,
-}
-
-/// Whether `name` is the name of a symbol that is left without what is
-/// said of it (`crate::util::is_without_what_is_said`)
-fn left_without(state: &GlobalState, name: &str) -> bool {
-    use fpp_analysis::semantics::SymbolInterface;
-    let analysis = &state.analysis;
-    (analysis.use_def_map.values())
-        .chain(analysis.symbol_map.values())
-        .any(|symbol| {
-            symbol.name().data == name
-                && (crate::util::is_without_what_is_said(state, symbol)
-                    || analysis.is_inside_what_is_left_out(symbol))
-        })
+    /// The uses of a definition inside itself in a model that is refused
+    /// for them: completion does not offer the name there
+    inside_itself: usize,
+    /// The uses at which the model is refused (`struct S { x: SM }` of a
+    /// state machine `SM`, "not a type symbol"): the name is of a
+    /// definition and completion offers what may be written there
+    refused_there: usize,
 }
 
 /// The errors of the texts as they are, before a name is taken out
@@ -223,11 +210,40 @@ struct OtherErrors {
     lexer: HashSet<(String, u32)>,
     /// The lines where a syntax error starts
     syntax_lines: HashMap<String, Vec<u32>>,
+    /// Whether there is an error of any kind
+    refused: bool,
+    /// Where the errors of the analysis are: the line, and the characters
+    /// from and to
+    refused_at: HashMap<String, Vec<(u32, u32, u32)>>,
 }
 
 impl OtherErrors {
+    /// Whether the name at `start` is that of a definition around it whose
+    /// use inside itself is an error, in a model that has an error
+    fn inside_itself(&self, text: &str, start: usize) -> bool {
+        let parse = fpp_lsp_parser::parse(text, fpp_lsp_parser::TopEntryPoint::Module);
+        let token = parse
+            .syntax_node()
+            .token_at_offset((start as u32).into())
+            .right_biased();
+        self.refused
+            && token.is_some_and(|token| {
+                let name = plain(token.text());
+                (crate::handlers::completion::definitions_around(&token).into_iter()).any(|at| {
+                    let written = &text[usize::from(at)..];
+                    let end = written[1..]
+                        .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                        .map_or(written.len(), |end| end + 1);
+                    plain(&written[..end]) == name
+                })
+            })
+    }
+
     fn of(state: &GlobalState) -> OtherErrors {
-        let mut errors = OtherErrors::default();
+        let mut errors = OtherErrors {
+            refused: !state.diagnostics.all().is_empty(),
+            ..Default::default()
+        };
         for (uri, diagnostics) in state.diagnostics.all() {
             for diagnostic in diagnostics {
                 let message = &diagnostic.message;
@@ -239,6 +255,17 @@ impl OtherErrors {
                     *errors.syntax.entry(uri.clone()).or_default() += 1;
                     (errors.syntax_lines.entry(uri.clone()).or_default())
                         .push(diagnostic.range.start.line);
+                } else {
+                    let (from, to) = (diagnostic.range.start, diagnostic.range.end);
+                    let to = match to.line == from.line {
+                        true => to.character,
+                        false => u32::MAX,
+                    };
+                    (errors.refused_at.entry(uri.clone()).or_default()).push((
+                        from.line,
+                        from.character,
+                        to,
+                    ));
                 }
             }
         }
@@ -275,6 +302,17 @@ impl OtherErrors {
             }
         }
         errors.iter().any(|error| (first..=line).contains(error))
+    }
+
+    /// Whether the model is refused at the name from `start` to `end` of
+    /// `text`: an error of the analysis is at it or at the qualified name
+    /// that it ends
+    fn there(&self, uri: &str, text: &str, start: usize, end: usize) -> bool {
+        let line = text[..start].matches('\n').count() as u32;
+        let of_line = text[..start].rfind('\n').map_or(0, |at| at + 1);
+        let (start, end) = ((start - of_line) as u32, (end - of_line) as u32);
+        (self.refused_at.get(uri).into_iter().flatten())
+            .any(|(at, from, to)| *at == line && *from < end && start < *to)
     }
 
     /// Whether the line of the byte `at` of `text` has a lexer error
@@ -963,9 +1001,9 @@ impl<'a> Sweep<'a> {
                                     ),
                                 );
                             }
-                            if hover.is_none() && left_without(self.state, plain(&text)) {
-                                self.counts.left_without += 1;
-                            } else if hover.is_none() {
+                            // (also of a definition that the analysis left
+                            // out for an error: `crate::util::is_named`)
+                            if hover.is_none() {
                                 fail(self, byte, "no hover on a symbol".into());
                             }
                             // Every use that the references list names the
@@ -1104,8 +1142,12 @@ impl<'a> Sweep<'a> {
                             self.counts.asked_in_a_line_with_a_lexer_error += 1;
                         }
                         if !offered.iter().any(|name| name == plain(&text)) {
-                            if left_without(self.state, plain(&text)) {
-                                self.counts.left_without += 1;
+                            if (self.other_errors).inside_itself(&self.files[&uri].text, start) {
+                                self.counts.inside_itself += 1;
+                                break;
+                            }
+                            if (self.other_errors).there(&uri, &self.files[&uri].text, start, end) {
+                                self.counts.refused_there += 1;
                                 break;
                             }
                             if self
@@ -1253,8 +1295,12 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
             counts.asked_in_a_line_with_a_lexer_error += 1;
         }
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
-            if left_without(&state, plain(&text[start..end])) {
-                counts.left_without += 1;
+            if other_errors.inside_itself(&text, start) {
+                counts.inside_itself += 1;
+                continue;
+            }
+            if other_errors.there(uri, &text, start, end) {
+                counts.refused_there += 1;
                 continue;
             }
             if other_errors.in_line(uri, &text, start) {
@@ -1324,11 +1370,6 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
         state.on_task(Task::Analysis);
         let (arm, offered) =
             fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
-        // Asked of the state that the completion was asked of (after the
-        // text is closed, the analysis is older than the texts)
-        let is_left_without = fpp_core::run_ref(&state.context, || {
-            left_without(&state, plain(&text[start..end]))
-        });
         // And no request is answered with the name that is read there
         // (`crate::missing`), nor is a diagnostic published with it
         let offsets = offsets_around(&changed, start, whole);
@@ -1391,8 +1432,12 @@ fn sweep(directory: &Path, failures: &mut Vec<String>) -> Counts {
             counts.asked_in_a_line_with_a_lexer_error += 1;
         }
         if !offered.iter().any(|name| name == plain(&text[start..end])) {
-            if is_left_without {
-                counts.left_without += 1;
+            if other_errors.inside_itself(&text, start) {
+                counts.inside_itself += 1;
+                continue;
+            }
+            if other_errors.there(&uri, &text, start, end) {
+                counts.refused_there += 1;
                 continue;
             }
             if other_errors.in_line(&uri, &text, start) {
@@ -1719,13 +1764,37 @@ fn every_request(
     answers
 }
 
+/// An empty directory for the test `name` of this process. Two runs of one
+/// test in one checkout (two `cargo test`, a test under a tool that runs it
+/// again) each have their own: the name ends with the number of the process.
 pub(crate) fn scratch(name: &str) -> PathBuf {
     let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../target/navigation-sweep")
-        .join(name);
+        .join(format!("{name}.{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&directory);
     std::fs::create_dir_all(&directory).unwrap();
     directory.canonicalize().unwrap()
+}
+
+/// What another process of the same test has written stays (review of area
+/// 6, finding H1: the directory was one per test, emptied at each start)
+#[test]
+fn the_scratch_directory_is_of_this_process() {
+    let name = "the_scratch_directory_is_of_this_process";
+    let mine = scratch(name);
+    let own = format!("{name}.{}", std::process::id());
+    assert_eq!(mine.file_name().unwrap().to_str(), Some(own.as_str()));
+    // The directory of a process with another number, as that process made it
+    let other = mine.with_file_name(format!("{name}.0"));
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join("model.fpp"), "").unwrap();
+    std::fs::write(mine.join("model.fpp"), "").unwrap();
+    let again = scratch(name);
+    assert_eq!(again, mine);
+    assert!(!mine.join("model.fpp").exists(), "{mine:?} is not emptied");
+    assert!(other.join("model.fpp").exists(), "{other:?} was emptied");
+    let _ = std::fs::remove_dir_all(&other);
+    let _ = std::fs::remove_dir_all(&mine);
 }
 
 pub(crate) fn copy(from: &Path, to: &Path, skip: &dyn Fn(&Path) -> bool) {
@@ -1783,7 +1852,8 @@ fn add(total: &mut Counts, counts: Counts) {
     total.asked_in_a_line_with_a_lexer_error += counts.asked_in_a_line_with_a_lexer_error;
     total.beside_a_lexer_error += counts.beside_a_lexer_error;
     total.after_a_syntax_error += counts.after_a_syntax_error;
-    total.left_without += counts.left_without;
+    total.inside_itself += counts.inside_itself;
+    total.refused_there += counts.refused_there;
     for (kind, count) in counts.completed {
         *total.completed.entry(kind).or_default() += count;
     }
@@ -1986,6 +2056,11 @@ fn the_reference_models() {
     }
     let erased: usize = total.erased.values().sum();
     assert!(erased > 3_000, "{total:?}");
+    // The cycles and the hidden names of the reference tests, which `fpp-check`
+    // refuses: each use is asked where it is written and without it. (4 of
+    // them where a definition outside has the same name: the one inside is
+    // named, `crate::util::is_named`, and hides it.)
+    assert_eq!(total.inside_itself, 23, "{total:?}");
 }
 
 /// The models of the twelfth external review (`tests/models/reviewed`),
@@ -2074,13 +2149,16 @@ fn the_supplemental_models() {
         );
     }
     let left = match &only {
-        None => (0, 5),
+        None => (0, 0),
         Some(_) => (total.after_a_lexer_error, total.after_a_syntax_error),
     };
     report(&failures, &total, left);
     assert!(only.is_none(), "a part of the corpus: {total:?}");
     assert!(total.files > 10_000, "{total:?}");
     assert!(total.in_templates > 0, "{total:?}");
+    // A state machine where a type is expected, in three models
+    // (`fpp-check/advb_sm_external_not_a_type`): "not a type symbol"
+    assert_eq!(total.refused_there, 9, "{total:?}");
 }
 
 /// Models on which a pass that the compiler tools never reach after the
@@ -2820,6 +2898,8 @@ fn every_case_of_completion_has_a_model() {
 /// before: `|` is the cursor, in `m.fpp` or in the file it includes.
 #[test]
 fn a_definition_with_a_missing_name_is_read() {
+    // `!`: the name is that of the definition around the place, so it is read
+    // and not offered
     let models = [
         (
             "module M { enum E { X, Y } default |\n constant z = 1 }",
@@ -2903,19 +2983,19 @@ fn a_definition_with_a_missing_name_is_read() {
             "A2",
         ),
         // The only definition of the text, without a line end
-        ("constant a = |", "", "a"),
+        ("constant a = |", "", "!a"),
         // The next line starts with a keyword
         ("type A = |\ndictionary type B = U32", "", "B"),
-        ("module M { constant a = |\n constant z = 1 }", "", "a"),
+        ("module M { constant a = |\n constant z = 1 }", "", "!a"),
         ("module M { constant a = |\n constant z = 1 }", "", "z"),
-        ("constant b = 1\nconstant a = b + |", "", "a"),
+        ("constant b = 1\nconstant a = b + |", "", "!a"),
         ("constant b = 1\nconstant a = b + |", "", "b"),
         ("constant a = |\nconstant b = 1", "", "b"),
-        ("constant a = |\n", "", "a"),
+        ("constant a = |\n", "", "!a"),
         (
             "constant e3 = 1 / 0\nconstant e2 = 1 + \"a\"\nconstant e1 = |\n",
             "",
-            "e1",
+            "!e1",
         ),
         // A lexer error elsewhere
         (
@@ -2946,9 +3026,20 @@ fn a_definition_with_a_missing_name_is_read() {
         let document = Uri::from_str(&uri).unwrap();
         let (arm, offered) =
             fpp_core::run_ref(&state.context, || labels_at(&state, &document, position));
-        if !offered.iter().any(|label| label == name) {
+        let (name, own) = match name.strip_prefix('!') {
+            Some(name) => (name, true),
+            None => (name, false),
+        };
+        let read = |name: &str| {
+            use fpp_analysis::semantics::SymbolInterface;
+            (state.analysis.symbol_map.values()).any(|symbol| symbol.name().data == name)
+        };
+        if own && !read(name) {
+            failures.push(format!("{written:?}: `{name}` is not read"));
+        }
+        if offered.iter().any(|label| label == name) == own {
             failures.push(format!(
-                "{written:?}: `{name}` is not in {offered:?} ({arm:?})"
+                "{written:?}: `{name}` is wrong in {offered:?} ({arm:?})"
             ));
         }
         if offered
@@ -2961,9 +3052,12 @@ fn a_definition_with_a_missing_name_is_read() {
             .map(|diagnostic| diagnostic.message)
             .collect();
         // As `fpp-check`, the first syntax error of the file and nothing
-        // after it; what the analysis reports before it is shown
-        let first_is_before = model.contains('\u{c9}') || model.contains("constant q =");
-        let expected = 1 + usize::from(!first_is_before && model.contains("constant e2 ="));
+        // after it (every invalid token, when those are its errors); what
+        // the analysis reports before it is shown
+        let tokens = model.matches(['\u{c9}', '\u{e9}']).count();
+        let first_is_before = tokens > 0 || model.contains("constant q =");
+        let expected =
+            tokens.max(1) + usize::from(!first_is_before && model.contains("constant e2 ="));
         let is_of_syntax =
             |error: &String| error.contains("expected") || error.contains("invalid token");
         if errors.len() != expected || !errors.iter().any(is_of_syntax) {

@@ -192,6 +192,7 @@ pub(super) fn sm_symbol_to_completion_item(
 
     CompletionItem {
         label: symbol.get_unqualified_name().to_string(),
+        data: place_of_name(state, symbol.name()),
         kind: Some(kind),
         detail: Some(detail.to_string()),
         documentation,

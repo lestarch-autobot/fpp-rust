@@ -1,0 +1,66 @@
+name: Merge head
+
+# The status `Merge head` of a commit, which `main` requires: every check
+# of every workflow that started on the commit ran and passed
+# (scripts/check-merge-head.py). It is written again each time a workflow
+# ends on the commit. `workflow_run` starts this workflow as `main` has it,
+# so the script that gives the verdict is the one of `main`; the workflows
+# whose jobs must be there are read from the commit. The list below is
+# every workflow that a pull request or a push starts: the self-test of the
+# script fails when one is missing.
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+      - Dependencies
+      - Developer tools
+      - Editor Plugins (Neovim & Emacs)
+      - F Prime
+      - IntelliJ Plugin
+      - Load
+      - Pip Packages
+      - Plants
+      - Python bindings
+      - Release artifacts
+      - Release
+      - Typing prefix sweep
+      - VS Code extension (static checks, no language server)
+    types: [ completed ]
+
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  # The last workflow to end gives the verdict: a run is never cancelled
+  group: merge-head-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  status:
+    name: Status of the head
+    # A pull request from a branch of this repository, or a push to `main`
+    if: github.event.workflow_run.head_repository.full_name == github.repository && (github.event.workflow_run.event == 'pull_request' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: main
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: head
+      - name: Every check of the commit ran and passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          MACOS: ${{ vars.MACOS_CI == 'true' }}
+        run: |
+          # The script of `main`, on the workflows of the commit
+          cp main/scripts/check-merge-head.py head/scripts/check-merge-head.py
+          python3 head/scripts/check-merge-head.py --repo "$GITHUB_REPOSITORY" --event "$EVENT" --macos "$MACOS" --post "$SHA"

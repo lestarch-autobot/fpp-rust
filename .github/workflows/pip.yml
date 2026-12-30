@@ -19,6 +19,7 @@ on:
       - "Cargo.lock"
       - "scripts/wheel-smoke.py"
       - "scripts/lsp-restart.py"
+      - "scripts/lsp_answers.py"
       - ".github/workflows/pip.yml"
   pull_request:
     paths:
@@ -27,6 +28,7 @@ on:
       - "Cargo.lock"
       - "scripts/wheel-smoke.py"
       - "scripts/lsp-restart.py"
+      - "scripts/lsp_answers.py"
       - ".github/workflows/pip.yml"
   schedule:
     - cron: "17 5 * * 1"

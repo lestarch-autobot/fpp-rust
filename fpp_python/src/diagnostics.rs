@@ -23,29 +23,29 @@ pub fn is_error(diagnostic: &OwnedDiagnostic) -> bool {
     diagnostic.level == Level::Error
 }
 
-/// A cloneable `fpp_core::DiagnosticEmitter` that collects diagnostics as owned,
-/// context-free data. It is owned by the `CompilerContext` (which we keep alive
-/// in `ModelData` for lazy reflection); `run_pipeline` retains a clone to drain
-/// the collected diagnostics after analysis. `Arc<Mutex<_>>` keeps it
-/// `Send + Sync` so the context can live in the `Sync` `Model` pyclass.
+/// A cloneable `fpp_core::DiagnosticEmitter` that collects, as owned,
+/// context-free data, the diagnostics that are reported: the errors that
+/// `fpp-check` reports and no error that follows from them
+/// (`fpp_errors::ReportedDiagnostics`). It is owned by the `CompilerContext`
+/// (which we keep alive in `ModelData` for lazy reflection); `run_pipeline`
+/// retains a clone to drain the collected diagnostics after analysis.
+/// `Arc<Mutex<_>>` keeps it `Send + Sync` so the context can live in the
+/// `Sync` `Model` pyclass.
 #[derive(Clone, Default)]
 pub struct SharedEmitter {
-    diags: std::sync::Arc<std::sync::Mutex<Vec<OwnedDiagnostic>>>,
+    diags: std::sync::Arc<std::sync::Mutex<fpp_errors::ReportedDiagnostics>>,
 }
 
 impl SharedEmitter {
     /// Drain the collected diagnostics.
     pub fn take(&self) -> Vec<OwnedDiagnostic> {
-        std::mem::take(&mut self.diags.lock().unwrap())
+        self.diags.lock().unwrap().take()
     }
 }
 
 impl fpp_core::DiagnosticEmitter for SharedEmitter {
     fn emit(&mut self, diagnostic: fpp_core::DiagnosticData) {
-        self.diags
-            .lock()
-            .unwrap()
-            .push(OwnedDiagnostic::from(&diagnostic));
+        self.diags.lock().unwrap().add(&diagnostic);
     }
 }
 
@@ -382,6 +382,7 @@ impl Diagnostic {
                 level: level.into(),
                 message,
                 snippet: snippet_of_span(py, span),
+                reference_place: None,
                 children: children.into_iter().map(|child| child.data).collect(),
             },
         }
@@ -502,13 +503,22 @@ impl Diagnostic {
     /// `"path/to/file.fpp:12:5: error: symbol Nope is not defined"`, or
     /// `"error: <message>"` when there is no location.
     ///
+    /// The line and column are the ones `fpp-check` prints. They are those
+    /// of `location`, 1-indexed, but for an error at the end of a line,
+    /// which `fpp-check` counts as column 0 of the next line, and at the
+    /// end of the file (`"path/to/file.fpp: end of input: error: ..."`).
+    ///
     /// The children are not part of it — see `render` for the full rendering.
     #[getter]
     fn display(&self) -> String {
-        match self.location() {
-            Some(location) => format!(
+        let place = match &self.data.reference_place {
+            Some(place) => Some(place.clone()),
+            None => self.location().map(|location| location.display_string()),
+        };
+        match place {
+            Some(place) => format!(
                 "{}: {}: {}",
-                location.display_string(),
+                place,
                 self.level().spelling(),
                 self.data.message
             ),

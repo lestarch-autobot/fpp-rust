@@ -194,7 +194,7 @@ jobs:
           (cd "$FPRIME/TestDeploymentsProject" && fprime-util generate) > out/layout-generate.log 2>&1 ||
             { sed -n '$p' out/layout-generate.log >&2; exit 1; }
           test -s "$FPRIME/TestDeploymentsProject/build-fprime-automatic-native/locs.fpp"
-          FPP_REAL_PATHS_FPRIME=$FPRIME cargo test -p fpp_lsp_server --test real_paths the_layout_of_f_prime -- --ignored --exact --nocapture 2>&1 | tee out/layout.log
+          FPP_REAL_PATHS_FPRIME=$FPRIME scripts/cargo-test-named.py --expect the_layout_of_f_prime -- cargo test -p fpp_lsp_server --test real_paths the_layout_of_f_prime -- --ignored --exact --nocapture 2>&1 | tee out/layout.log
           grep -F "test the_layout_of_f_prime ... ok" out/layout.log
       - name: Upload the build logs on failure
         if: failure()

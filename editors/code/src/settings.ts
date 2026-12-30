@@ -3,6 +3,7 @@ import * as vscode from 'vscode';
 const names = {
     locsSearch: "fpp.locsSearch",
     locsExclude: "fpp.locsExclude",
+    enableCodeLens: "fpp.enableCodeLens",
     serverPath: "fpp.serverPath",
     pythonVenv: "fpp.pythonVenv",
     lspServerRunLogLevel: "fpp.lspServerRunLogLevel",
@@ -20,11 +21,14 @@ export function excludeLocs(): string | null {
     return vscode.workspace.getConfiguration().get<string | null>(names.locsExclude) ?? null;
 }
 
-export function onLocsSearchChanged(callback: () => void): vscode.Disposable {
+/** Whether "Open in Diagram" is shown above the definitions. */
+export function enableCodeLens(): boolean {
+    return vscode.workspace.getConfiguration().get<boolean>(names.enableCodeLens) ?? true;
+}
+
+export function onEnableCodeLensChanged(callback: () => void): vscode.Disposable {
     return vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration(names.locsSearch)
-            || e.affectsConfiguration(names.locsExclude)
-        ) {
+        if (e.affectsConfiguration(names.enableCodeLens)) {
             callback();
         }
     });

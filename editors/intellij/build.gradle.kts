@@ -1,6 +1,7 @@
 import org.jetbrains.changelog.Changelog
 import org.jetbrains.changelog.markdownToHTML
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 
 plugins {
     id("java") // Java support
@@ -120,8 +121,17 @@ intellijPlatform {
     }
 
     pluginVerification {
+        // What keeps the plugin from running; a use of an API that is internal
+        // to the IDE is no question of its version
+        failureLevel = listOf(
+            VerifyPluginTask.FailureLevel.COMPATIBILITY_PROBLEMS,
+            VerifyPluginTask.FailureLevel.INVALID_PLUGIN,
+            VerifyPluginTask.FailureLevel.MISSING_DEPENDENCIES,
+        )
         ides {
-            recommended()
+            // The oldest IDE that `sinceBuild` admits; the tests run in the one of
+            // `platformVersion`
+            create(providers.gradleProperty("platformType"), providers.gradleProperty("pluginSinceVersion"))
         }
     }
 }

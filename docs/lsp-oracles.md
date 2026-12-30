@@ -11,7 +11,9 @@ analysis does not see.
 The corpora: every `.fpp` model of the tests of the tools of the reference
 and of `tests/supplemental` that the reference accepts (each alone in a
 workspace), and the model of the Ref deployment of F Prime at the commit
-that CI pins (one workspace).
+that CI pins, with its test models (the `test` directories and
+`FppTestProject`, which include one file at several places; not
+`cmake/test`, which defines the configuration again), as one workspace.
 
 | Advertised | Request | Oracle | Test |
 | --- | --- | --- | --- |

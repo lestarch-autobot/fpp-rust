@@ -68,6 +68,7 @@ fn expected_author(uid: Uid) -> String {
 }
 
 /// Report a case that this machine cannot set up.
+#[cfg(target_os = "linux")]
 fn skipped(case: &str) {
     eprintln!("skipped: {case} (not permitted on this machine)");
 }

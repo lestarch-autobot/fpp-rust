@@ -71,6 +71,28 @@ pub const MISSING_NAMES_TRIED: usize = 16;
 /// The most enclosures that [`parse_with_missing_name`] closes at one place
 const ENCLOSURES_CLOSED: usize = 3;
 
+/// What [`parse_with_missing_name`] did not read of a text as it is written
+#[derive(Debug, Default, Clone)]
+pub struct TextNotRead {
+    /// From the start of each to the end of the text, what the result
+    /// defines may be in another definition than in the finished text, or
+    /// missing, or there twice: an enclosure that the text leaves open is
+    /// closed where the parser could go on, not where the writer will
+    /// close it
+    pub from: Vec<Span>,
+    /// An error is left that no name and no closed enclosure repairs (or
+    /// a character that is no token): the element of the error is not in
+    /// the result, so what the text defines is not all there
+    pub error_left: bool,
+    /// The parser read a name or a closing token that is missing at the
+    /// end of the text: the text goes on there, and what it defines then
+    /// is not read
+    pub goes_on: bool,
+    /// Where each such error is: the element around the place lacks what
+    /// the text says there
+    pub errors: Vec<Span>,
+}
+
 /// [`parse`] for a text that is being written: where the text has a syntax
 /// error and reads without that error (and with no more errors) with a name at its place (or at the
 /// end of the line before it), the result is what is read so, with an
@@ -78,16 +100,22 @@ const ENCLOSURES_CLOSED: usize = 3;
 /// around a name that is not written yet is read, and what it defines is
 /// known. Where an enclosure is open at the place (`struct S { z:`), the
 /// tokens that close it and the ones around it are read there as well, of
-/// no length. The other errors of the text (lexer errors, elements that do not
+/// no length. A keyword at an error that no name written around it repairs
+/// is read as the name itself: a name is a keyword while it is typed
+/// (`typeDemo` when `type` is written). The other errors of the text (lexer errors, elements that do not
 /// parse with a name either) are skipped as [`parse`] skips them, but an
 /// identifier next to a character of a lexer error is read as [`MISSING_NAME`]; a name is
 /// tried at the first [`MISSING_NAMES_TRIED`] errors. The diagnostics are
-/// those of [`parse`]. The places of the names are returned with the result.
+/// those of [`parse`]. The places of the names are returned with the result,
+/// and then the text that is not read as it is written: from the bracket
+/// of each enclosure that is closed here and not in the text, or that is
+/// open at the end of a text with an error that is left when every name
+/// is tried, to the end of the text ([`TextNotRead`]).
 pub fn parse_with_missing_name<T>(
     source_file: SourceFile,
     entry: impl Fn(&mut Parser) -> T,
     include_span: Option<Span>,
-) -> (T, Vec<Span>) {
+) -> (T, Vec<Span>, TextNotRead) {
     let content = source_file.read().as_ref().to_string();
     let mut cursor = Cursor::new(source_file, &content, include_span);
     let has_lexer_errors = cursor.emit_errors();
@@ -116,8 +144,25 @@ pub fn parse_with_missing_name<T>(
     }
     let mut result = entry(&mut parser);
     let mut names = Vec::new();
+    // Where the text that is not read as written starts
+    let mut unread: Option<BytePos> = None;
+    let mut goes_on = false;
+    let to_the_end = |from: Option<BytePos>, errors: Vec<BytePos>, goes_on: bool| {
+        let end = content.len() as BytePos;
+        let error_left = !errors.is_empty();
+        TextNotRead {
+            goes_on,
+            errors: (errors.into_iter())
+                .map(|at| Span::new(source_file, at.min(end), 0, include_span))
+                .collect(),
+            from: (from.into_iter())
+                .map(|from| Span::new(source_file, from, end - from.min(end), include_span))
+                .collect(),
+            error_left: error_left || has_lexer_errors,
+        }
+    };
     if parser.errors_at.is_empty() {
-        return (result, names);
+        return (result, names, to_the_end(unread, Vec::new(), goes_on));
     }
     // The errors of the text, in the way they are counted below
     let silent = |tokens: &[Token]| {
@@ -149,13 +194,13 @@ pub fn parse_with_missing_name<T>(
         let token = |kind, str| Token::new(kind, str, source_file, start, 0, include_span);
         let open = open_enclosures(&tokens[..place]);
         // Of the ways to close it, the one that leaves the fewest errors
-        let mut best: Option<(Vec<Token>, bool, T, Vec<usize>)> = None;
+        let mut best: Option<Closed<T>> = None;
         for closed in 1..=open.len().min(ENCLOSURES_CLOSED) {
             let closers = || {
                 open.iter()
                     .rev()
                     .take(closed)
-                    .map(|kind| token(*kind, None))
+                    .map(|(kind, _)| token(*kind, None))
             };
             let name = token(TokenKind::Identifier, Some(MISSING_NAME.to_string()));
             let attempts: [(bool, Vec<Token>); 2] = [
@@ -168,13 +213,29 @@ pub fn parse_with_missing_name<T>(
                 let (with_closers, left) = silent(&tokens);
                 let attempt: Vec<Token> = tokens.drain(place..place + count).collect();
                 let before = |errors: &[usize]| errors.iter().filter(|at| **at < place).count();
-                let fewest = best.as_ref().map_or(errors.len(), |best| best.3.len());
+                let fewest = best.as_ref().map_or(errors.len(), |best| best.left.len());
                 if left.len() < fewest && before(&left) <= before(&errors) {
-                    best = Some((attempt, named, with_closers, left));
+                    let from = open[open.len() - closed].1;
+                    best = Some(Closed {
+                        attempt,
+                        named,
+                        result: with_closers,
+                        left,
+                        from,
+                    });
                 }
             }
         }
-        if let Some((attempt, named, with_closers, left)) = best {
+        if let Some(Closed {
+            attempt,
+            named,
+            result: with_closers,
+            left,
+            from,
+        }) = best
+        {
+            goes_on = true;
+            unread = Some(unread.map_or(from, |first| first.min(from)));
             tokens.splice(place..place, attempt);
             if named {
                 names.push(tokens[place].span);
@@ -183,7 +244,7 @@ pub fn parse_with_missing_name<T>(
         }
     }
     if errors.is_empty() {
-        return (result, names);
+        return (result, names, to_the_end(unread, Vec::new(), goes_on));
     }
     // An error at the end of the text is hidden in the count by the ones
     // of the elements that are read again from the start (`constant a =`)
@@ -239,9 +300,10 @@ pub fn parse_with_missing_name<T>(
                 }
                 _ => false,
             };
-            let mut attempts = vec![(true, vec![name()])];
+            // (with the bracket of the outermost enclosure that it closes)
+            let mut attempts = vec![(true, None, vec![name()])];
             if line_ends {
-                attempts.insert(0, (true, vec![name(), token(TokenKind::Eol, None)]));
+                attempts.insert(0, (true, None, vec![name(), token(TokenKind::Eol, None)]));
             }
             // An enclosure that is not closed yet (`struct S { z:`,
             // `port P(a:`): the tokens that close the innermost ones are
@@ -252,21 +314,23 @@ pub fn parse_with_missing_name<T>(
                     open.iter()
                         .rev()
                         .take(closed)
-                        .map(|kind| token(*kind, None))
+                        .map(|(kind, _)| token(*kind, None))
                 };
                 let eol = || line_ends.then(|| token(TokenKind::Eol, None));
+                let from = Some(open[open.len() - closed].1);
                 attempts.push((
                     true,
+                    from,
                     [name()].into_iter().chain(closers()).chain(eol()).collect(),
                 ));
-                attempts.push((false, closers().chain(eol()).collect()));
+                attempts.push((false, from, closers().chain(eol()).collect()));
                 // (`array A = [` and `port p: [`: the size, then the type)
                 if closed == 1 {
                     let both = [name()].into_iter().chain(closers()).chain([name()]);
-                    attempts.push((true, both.chain(eol()).collect()));
+                    attempts.push((true, from, both.chain(eol()).collect()));
                 }
             }
-            for (named, attempt) in attempts {
+            for (named, closed_from, attempt) in attempts {
                 let count = attempt.len();
                 tokens.splice(place..place, attempt);
                 let (with_name, left) = silent(&tokens);
@@ -277,6 +341,13 @@ pub fn parse_with_missing_name<T>(
                     && left[..nth.min(left.len())] == errors[..nth]
                     && left.get(nth).is_none_or(|next| *next > at + count);
                 if gone {
+                    // (What is missing at the end of the text: the text
+                    // goes on there, with definitions that are not read)
+                    goes_on |=
+                        (tokens[place + count..].iter()).all(|token| token.kind == TokenKind::Eol);
+                    if let Some(from) = closed_from {
+                        unread = Some(unread.map_or(from, |first| first.min(from)));
+                    }
                     if named {
                         names.push(tokens[place].span);
                     }
@@ -286,6 +357,34 @@ pub fn parse_with_missing_name<T>(
                 tokens.drain(place..place + count);
             }
         }
+        // A name that is a keyword so far (`typeDemo` when `type` is
+        // written): the keyword of the error is read as the name. Not in
+        // a text with a lexer error, whose tokens are not the ones written
+        if !found
+            && !has_lexer_errors
+            && let Some(keyword) = tokens.get(at)
+            && matches!(keyword.kind, TokenKind::Keyword(_))
+        {
+            let name = Token::new(
+                TokenKind::Identifier,
+                Some(MISSING_NAME.to_string()),
+                source_file,
+                keyword.start,
+                0,
+                include_span,
+            );
+            let written = std::mem::replace(&mut tokens[at], name);
+            let (with_name, left) = silent(&tokens);
+            let gone = left.len() + 2 * usize::from(hidden) <= errors.len()
+                && left[..nth.min(left.len())] == errors[..nth]
+                && left.get(nth).is_none_or(|next| *next > at);
+            if gone {
+                names.push(tokens[at].span);
+                (result, errors, found, hidden) = (with_name, left, true, false);
+            } else {
+                tokens[at] = written;
+            }
+        }
         if hidden {
             errors.remove(0);
             hidden = false;
@@ -293,18 +392,47 @@ pub fn parse_with_missing_name<T>(
             nth += 1;
         }
     }
-    (result, names)
+    // The errors that are left, counted once more: one that is hidden
+    // above is not in `errors`
+    let left: Vec<BytePos> = (silent(&tokens).1.into_iter())
+        .map(|at| {
+            tokens
+                .get(at)
+                .map_or(content.len() as BytePos, |token| token.start)
+        })
+        .collect();
+    let error_left = !left.is_empty();
+    // The parser goes on after the element of an error that is left, and
+    // reads what follows as it is written when the brackets of the text
+    // match. An enclosure that the text leaves open takes in every
+    // definition after its bracket, whichever one it is of
+    if let (true, Some((_, from))) = (error_left, open_enclosures(&tokens).first()) {
+        unread = Some(unread.map_or(*from, |first| first.min(*from)));
+    }
+    (result, names, to_the_end(unread, left, goes_on))
+}
+
+/// A way to close the enclosures that a text ends in: the tokens read at
+/// its end (with a name first or not), what is parsed with them, the
+/// errors that are left, and the place of the bracket of the outermost
+/// enclosure that they close
+struct Closed<T> {
+    attempt: Vec<Token>,
+    named: bool,
+    result: T,
+    left: Vec<usize>,
+    from: BytePos,
 }
 
 /// The tokens that close the enclosures that are open after `tokens`,
-/// innermost last
-fn open_enclosures(tokens: &[Token]) -> Vec<TokenKind> {
+/// innermost last, each with the place of the bracket that opens it
+fn open_enclosures(tokens: &[Token]) -> Vec<(TokenKind, BytePos)> {
     let mut open = Vec::new();
     for token in tokens {
         match token.kind {
-            TokenKind::LeftCurly => open.push(TokenKind::RightCurly),
-            TokenKind::LeftParen => open.push(TokenKind::RightParen),
-            TokenKind::LeftSquare => open.push(TokenKind::RightSquare),
+            TokenKind::LeftCurly => open.push((TokenKind::RightCurly, token.start)),
+            TokenKind::LeftParen => open.push((TokenKind::RightParen, token.start)),
+            TokenKind::LeftSquare => open.push((TokenKind::RightSquare, token.start)),
             TokenKind::RightCurly | TokenKind::RightParen | TokenKind::RightSquare => {
                 open.pop();
             }

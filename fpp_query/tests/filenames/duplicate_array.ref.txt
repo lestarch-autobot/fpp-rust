@@ -1,0 +1,9 @@
+fpp-filenames
+duplicate_array.fpp:5.1
+array Duplicate = [3] U32
+^
+error: duplicate C++ file DuplicateArrayAc.hpp
+previous file would be generated here:
+duplicate_array.fpp:2.3
+  array Duplicate = [3] U32
+  ^

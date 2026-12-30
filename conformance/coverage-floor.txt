@@ -1,25 +1,34 @@
 # Minimum line coverage per crate, in percent, under the unit tests and the
 # reference and supplemental suites (scripts/coverage.sh; CI fails below it).
-# Raise a floor when coverage has grown.
+# A floor is the measured coverage minus 2, rounded down (measured on Linux
+# x86-64 at 29f0a4144); the run fails when a floor is more than 5 points
+# below the measurement, and says what to write, and when a crate has none.
 fpp             95
-fpp_analysis    91
+fpp_analysis    92
 fpp_ast         75
-fpp_codegen     93
-fpp_core        80
-fpp_cpp_writer  85
-fpp_diagram     89
-fpp_dict_writer 95
-fpp_errors      87
-fpp_format      88
+fpp_codegen     97
+fpp_core        87
+fpp_cpp_writer  97
+fpp_diagram     94
+fpp_dict_writer 96
+fpp_errors      94
+fpp_format      90
+fpp_fpp_writer  97
 fpp_fs          96
 fpp_layout_writer 95
-fpp_lexer       94
-fpp_lsp_parser  89
-fpp_lsp_server  65
+fpp_lexer       97
+fpp_lsp_parser  95
+fpp_lsp_server  91
 fpp_macros      80
-fpp_parser      91
-fpp_query       78
+fpp_parser      96
+fpp_query       92
+fpp_scala       98
 fpp_xml_fpp_writer 95
+# The generators of the Python bindings run when `fpp_python` is built and
+# are tested by pytest on the wheel, outside this instrumented run: no line
+# of them is measured here (STATUS.md)
+fpp_python_bindgen 0
+fpp_python_macros  0
 # A name with a slash is a directory or a file below the repository root
 fpp_cpp_writer/src/state_machine 95
 fpp_cpp_writer/src/topology 95

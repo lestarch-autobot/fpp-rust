@@ -9,7 +9,7 @@
 
 mod support;
 
-use support::{Client, Diagnostic, Workspace};
+use support::{Client, Diagnostic, Workspace, limits};
 
 /// A model with one error, in the topology `Before`, which is where
 /// `fpp-check` stops, and a valid topology `After`, which the pass that
@@ -58,8 +58,8 @@ fn analysis(name: &str, text: &str, slow: u32) -> (Vec<Diagnostic>, bool) {
         &[
             ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", &slow),
             // The slowed analysis is not what is tested for its time
-            ("FPP_LSP_TIME_LIMIT_MS", "600000"),
-            ("FPP_LSP_EDIT_LIMIT_MS", "600000"),
+            ("FPP_LSP_TIME_LIMIT_MS", &limits::none_of_the_product()),
+            ("FPP_LSP_EDIT_LIMIT_MS", &limits::none_of_the_product()),
         ],
     );
     let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
@@ -181,9 +181,11 @@ fn a_late_request_fails_and_the_diagnostics_are_those_of_the_text() {
         &["--fault-injection"],
         &[
             // The waits alone take over 5 s, in a build of any speed
-            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "5"),
-            ("FPP_LSP_TIME_LIMIT_MS", "1000"),
-            ("FPP_LSP_EDIT_LIMIT_MS", "600000"),
+            // Each time of the product by the one factor: the limit stays
+            // a fifth of the waits
+            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", &limits::milliseconds(5)),
+            ("FPP_LSP_TIME_LIMIT_MS", &limits::milliseconds(1000)),
+            ("FPP_LSP_EDIT_LIMIT_MS", &limits::none_of_the_product()),
         ],
     );
     let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
@@ -237,9 +239,9 @@ fn an_edit_ends_the_analysis_of_the_text_before_it() {
     let client = Client::spawn_with(
         &["--fault-injection"],
         &[
-            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "20"),
-            ("FPP_LSP_TIME_LIMIT_MS", "1000"),
-            ("FPP_LSP_EDIT_LIMIT_MS", "300"),
+            ("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", &limits::milliseconds(20)),
+            ("FPP_LSP_TIME_LIMIT_MS", &limits::milliseconds(1000)),
+            ("FPP_LSP_EDIT_LIMIT_MS", &limits::milliseconds(300)),
         ],
     );
     let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
@@ -267,6 +269,51 @@ fn an_edit_ends_the_analysis_of_the_text_before_it() {
         "the analysis of the old text went on"
     );
     assert_eq!(client.diagnostics(&uri), Vec::new());
+    client.stop();
+}
+
+/// A server that a test starts without naming a limit does not meet the
+/// clock of the product (review of area 6, A1): an analysis that is slowed
+/// past the edit limit of a user (5 s) goes on after an edit, and the
+/// worker that began it answers. With the limits of a user the worker is
+/// stopped there, as it is for every test on a machine that is busy enough.
+/// The slowness is a planted one, a wait at every step of the analysis: the
+/// time from the edit to the answer is at least the steps of one analysis
+/// times the wait, on any machine, and the wait is chosen so that this is
+/// twice the limit. (With a wait of half that, the analysis of the text
+/// after the edit alone took 5.8 s to 6 s, and the test asked for 6 s since
+/// the text was opened: it failed whenever the server read the edit before
+/// it began the analysis of the text before it, 6 of 60 runs.)
+#[test]
+fn a_test_that_names_no_limit_does_not_meet_the_clock_of_the_product() {
+    let text = model(LEVELS_WITHIN_BUDGET);
+    let workspace = Workspace::new("error_budget_no_limit", &[("a.fpp", "")]);
+    let client = Client::spawn_with(
+        &["--fault-injection"],
+        &[("FPP_LSP_FAULT_SLOW_ANALYSIS_MS", "6")],
+    );
+    let mut client = Client::initialize(client, &workspace, serde_json::json!({}));
+    let workers = client.workers();
+    let uri = workspace.uri("a.fpp");
+    let hover =
+        serde_json::json!({"textDocument": {"uri": uri}, "position": {"line": 0, "character": 9}});
+    client.open(&uri, &text);
+    // A request, so that the analysis of the text is under way at the edit
+    // when the server has begun it
+    client.request_async("textDocument/hover", hover.clone());
+    let edit = std::time::Instant::now();
+    client.change(&uri, 2, "constant probe = 1\n");
+    let answer = client.request("textDocument/hover", hover);
+    assert!(answer.to_string().contains("probe"), "{answer}");
+    // The test is about a server that was busy past the edit limit of a
+    // user after the edit: the waits of one analysis are twice that
+    assert!(
+        edit.elapsed() > std::time::Duration::from_secs(5),
+        "the analysis was not slowed past the edit limit: {:?}",
+        edit.elapsed()
+    );
+    assert_eq!(client.workers(), workers, "the worker was stopped");
+    assert_eq!(client.messages_shown(), Vec::<String>::new());
     client.stop();
 }
 

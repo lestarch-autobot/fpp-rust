@@ -63,7 +63,10 @@ fn a_failed_write_leaves_the_source_as_it_was() {
         let output = format(&dir, NO_SPACE, arguments);
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(1), "{arguments}: {stderr}");
-        assert!(stderr.contains("Error formatting"), "{arguments}: {stderr}");
+        assert!(
+            stderr.contains("fpp-format: cannot write "),
+            "{arguments}: {stderr}"
+        );
         let after = fs::read_to_string(dir.join("part.fppi")).expect("the source is read");
         assert!(
             after == model(),

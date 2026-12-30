@@ -1,0 +1,11 @@
+what = "component element named without its module"
+source = "review of area 3, test strength, plant diagram_component_name"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/diagrams.rs"
+old = '''            DiagramKind::Component,
+            qualified_name,'''
+new = '''            DiagramKind::Component,
+            { let _ = qualified_name; component.symbol.name().data.clone() },'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "answers"]
+expect = ["the_elements_are_named_in_full_and_have_no_state_machine_in_error"]

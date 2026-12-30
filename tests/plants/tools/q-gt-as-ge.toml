@@ -1,0 +1,9 @@
+what = "gt as ge (fpp_query)"
+source = "review of area 4, finding 5, plant q-gt-as-ge"
+status = "required"
+owner = "WP-20"
+file = "fpp_query/src/query/eval.rs"
+old = '''RelOp::Gt => ordering.is_gt()'''
+new = '''RelOp::Gt => ordering.is_ge()'''
+test = ["cargo", "test", "-p", "fpp_query", "--test", "query", "annotations_are_queryable_three_ways"]
+expect = ["annotations_are_queryable_three_ways"]

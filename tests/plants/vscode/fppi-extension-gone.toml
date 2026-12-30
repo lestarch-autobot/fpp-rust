@@ -1,0 +1,9 @@
+what = "fppi extension gone"
+source = "review of area 5, test strength"
+status = "pending"
+owner = "WP-15/16 (editors)"
+file = "editors/code/package.json"
+old = '''".fppi"'''
+new = '''".fppx"'''
+test = ["sh", "-c", "yarn -s compile && yarn -s build && yarn -s test:smoke && yarn -s test:grammar && xvfb-run -a yarn -s test:e2e"]
+cwd = "editors/code"

@@ -1,0 +1,9 @@
+what = "completion writes a keyword name without $"
+source = "review of area 3, test strength, plant completion_no_escape"
+status = "required"
+owner = "WP-20"
+file = "fpp_lsp_server/src/handlers/completion.rs"
+old = '''let written = fpp_lexer::escaped_identifier(&item.label);'''
+new = '''let written = item.label.clone();'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "completion_insert", "an_accepted_completion_writes_the_name"]
+expect = ["an_accepted_completion_writes_the_name"]

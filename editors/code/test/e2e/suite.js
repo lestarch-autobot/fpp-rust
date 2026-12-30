@@ -6,7 +6,9 @@ const fs = require("fs");
 const path = require("path");
 const vscode = require("vscode");
 
-const TIMEOUT_MS = 60000;
+// A hang guard, not an expectation: the factor is the one of every limit of
+// the tests (docs/test-timing.md, `FPP_TEST_TIME_FACTOR`)
+const TIMEOUT_MS = 60000 * Math.max(1, Number(process.env.FPP_TEST_TIME_FACTOR) || 1);
 
 /** Poll `probe` until it returns a truthy value. */
 async function eventually(what, probe) {
@@ -146,6 +148,8 @@ async function commands(root, uses) {
 
     // What the extension sends to the server and what the server answers
     let sent = [];
+    // Answers given before the server is asked: `early(params)` of `fpp/diagram`
+    let early = () => undefined;
     const record = () => {
         const client = api.client();
         if (client.recorded) {
@@ -157,7 +161,8 @@ async function commands(root, uses) {
             const entry = { method: type.method || type, params: rest[0] };
             sent.push(entry);
             try {
-                entry.result = await request(type, ...rest);
+                entry.result = (entry.method === "fpp/diagram" && early(entry.params))
+                    || await request(type, ...rest);
             } catch (error) {
                 entry.error = error;
                 throw error;
@@ -185,15 +190,48 @@ async function commands(root, uses) {
         vscode.window.tabGroups.all
             .flatMap((group) => group.tabs)
             .filter((tab) => tab.input instanceof vscode.TabInputWebview);
-    /** Choose the item `index` of the quick pick that `command` shows. */
-    const pick = async (command, index) => {
-        const done = run(command);
-        await pause(1500);
-        for (let i = 0; i < index; i++) {
-            await run("workbench.action.quickOpenSelectNext");
+    // What the extension asks the user (a list, a file to open, a file to
+    // save to) it asks through `api.ui`, and is answered here: nothing is
+    // shown by the editor, so no case waits for a list to be on the screen
+    // or closes a dialog that may open later (review of area 6, finding A3:
+    // the dialog of an export opened over the list of the next command).
+    // `asked` holds the questions; without `pick` each is closed unanswered.
+    const asked = [];
+    for (const question of ["showQuickPick", "showOpenDialog", "showSaveDialog"]) {
+        assert.strictEqual(typeof api.ui[question], "function", question);
+        api.ui[question] = async () => {
+            asked.push(question);
+            return undefined;
+        };
+    }
+    /** Choose the item labelled `label` of the list that `command` shows. */
+    const pick = async (command, label) => {
+        const closed = api.ui.showQuickPick;
+        let offered;
+        api.ui.showQuickPick = async (items) => {
+            asked.push("showQuickPick");
+            offered = (await items).map((item) => item.label);
+            return (await items).find((item) => label.test(item.label));
+        };
+        // A command that asks the editor itself and not `api.ui` shows a
+        // list that nothing answers: the guard ends the wait
+        let guard;
+        try {
+            await Promise.race([
+                run(command),
+                new Promise((_, reject) => {
+                    guard = setTimeout(
+                        () => reject(new Error(`${command} did not end: it asked nothing of api.ui`)),
+                        TIMEOUT_MS
+                    );
+                }),
+            ]);
+        } finally {
+            clearTimeout(guard);
+            api.ui.showQuickPick = closed;
         }
-        await run("workbench.action.acceptSelectedQuickOpenItem");
-        return done;
+        assert.ok(offered, `${command} shows no list`);
+        assert.strictEqual(offered.filter((item) => label.test(item)).length, 1, `${offered}`);
     };
     record();
 
@@ -240,10 +278,9 @@ async function commands(root, uses) {
         "fpp.open": async () => {
             const before = config();
             for (const command of [["fpp.open"], ["fpp.load"]]) {
+                asked.length = 0;
                 await run(...command);
-                await pause(1500);
-                await run("workbench.action.closeQuickOpen");
-                await pause(500);
+                assert.deepStrictEqual(asked, ["showOpenDialog"], command[0]);
             }
             assert.strictEqual(config(), before);
             assert.deepStrictEqual(shown(), missing);
@@ -253,17 +290,8 @@ async function commands(root, uses) {
             await run("fpp.close");
             await eventually("no diagnostics", () => same(shown(), []));
             sent = [];
-            // Chosen again until the configuration is written: on a loaded
-            // machine the list opens after `pick` has accepted, and then
-            // stays open with nothing chosen (eighteenth review, finding 4)
-            await eventually("the configuration", async () => {
-                if (/scanWorkspace: true/.test(config())) {
-                    return true;
-                }
-                await run("workbench.action.closeQuickOpen");
-                await Promise.race([pick("fpp.select", 1), pause(5000)]);
-                return false;
-            });
+            await pick("fpp.select", /^Scan entire workspace/);
+            await eventually("the configuration", () => /scanWorkspace: true/.test(config()));
             await answered("fpp/reloadWorkspace");
             await eventually("diagnostics of the workspace", () => same(shown(), missing));
         },
@@ -292,11 +320,28 @@ async function commands(root, uses) {
             assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
             assert.strictEqual(webviews().length, 1);
         },
-        // The same panel for the file of the editor
+        // In the same panel, the model of the component that holds the cursor
+        // (5.F6: a panel with nothing in it, which counting panels passed)
         "fpp.diagram.open": async () => {
-            await run("fpp.diagram.open", uses);
-            await pause(1000);
-            assert.strictEqual(webviews().length, 1);
+            const opened = async (line, name, ...target) => {
+                const editor = await vscode.window.showTextDocument(uses, { viewColumn: vscode.ViewColumn.One });
+                editor.selection = new vscode.Selection(line, 4, line, 4);
+                sent = [];
+                await run("fpp.diagram.open", ...target);
+                const drawn = await answered("fpp/diagram", (p) => p.name === name);
+                assert.strictEqual(drawn.params.kind, "component");
+                assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
+                assert.strictEqual(webviews().length, 1);
+            };
+            await opened(6, "Demo.Whole");
+            await opened(6, "Demo.Whole", uses);
+            // The only element of a file that is not in the editor
+            sent = [];
+            await run("fpp.diagram.open", vscode.Uri.file(path.join(root, "whole.fpp")));
+            await answered("fpp/diagram", (p) => p.name === "Only.Alone");
+            // No element: a message, and nothing is drawn
+            await inPanel("fpp.diagram.open", vscode.Uri.file(path.join(root, "defs.fpp")));
+            await opened(6, "Demo.Whole");
         },
         // The model is asked again, with the ports that nothing connects, and back
         "fpp.diagram.toggle-unused-ports": async () => {
@@ -313,86 +358,62 @@ async function commands(root, uses) {
         "fpp.diagram.fit": async () => inPanel("fpp.diagram.fit"),
         "fpp.diagram.center": async () => inPanel("fpp.diagram.center"),
         "fpp.diagram.export": async () => inPanel("fpp.diagram.export"),
-        // The state machine view: Mermaid text from the server
+        // The state machine view: Mermaid text from the server. The view and
+        // the server answer in either order, by the machine: here the text is
+        // there first, always, because it is asked before the view is opened.
+        // The view then draws it only if it was kept until the view is ready
         "fpp.stateMachine.view-source": async () => {
+            const asks = {
+                kind: "stateMachine", name: "Demo.Blink", hideUnusedPorts: false, transitionActionMode: "uml",
+            };
+            const text = await record().sendRequest("fpp/diagram", asks);
+            assert.match(String(text), /stateDiagram/);
             sent = [];
-            await run("fpp.displayDiagram", "stateMachine", "Demo.Blink", uses);
+            let given = false;
+            early = (params) => {
+                given = same(params, asks);
+                return given ? text : undefined;
+            };
+            try {
+                await run("fpp.displayDiagram", "stateMachine", "Demo.Blink", uses);
+            } finally {
+                early = () => undefined;
+            }
             const drawn = await answered("fpp/diagram", (p) => p.kind === "stateMachine");
-            assert.strictEqual(drawn.params.transitionActionMode, "uml");
-            assert.match(String(drawn.result), /stateDiagram/);
+            assert.deepStrictEqual(drawn.params, asks);
+            assert.ok(given, "the text is there before the view");
             await eventually("the panel of the state machine", () => webviews().length === 2);
+            await picture("the picture of the state machine");
             await run("fpp.stateMachine.view-source");
             const source = await eventually("the source", () => {
                 const editor = vscode.window.activeTextEditor;
                 return editor && editor.document.isUntitled && editor.document;
             });
             assert.strictEqual(source.getText(), String(drawn.result));
-            // The source is beside the panel, and the command closes the
-            // editor that has the focus: the focus is given to the source
-            // and read back, until this side sees the tab of the source as
-            // the active one (a focus that arrives late would close
-            // nothing, or the panel). Then the command runs, and the test
-            // waits for an event of the tabs after which the source has no
-            // tab: what this side knows of the window arrives after the
-            // command returns, however late on a loaded machine, and a
-            // close that follows blindly would take the panel (eighteenth
-            // review, finding 4). A command that closed nothing (seen once
-            // in CI: no event in 60 s) is given again only after RETRY_MS
-            // without an event, and only with the focus read back again
+            // The source is closed as the tab it is, not as the editor that
+            // has the focus: what this side knows of the focus arrives late
+            // on a loaded machine, and a close of "the active editor" then
+            // took the panel (eighteenth review, finding 4; seen again under
+            // load, 1 panel left of 2). The editor asks nothing about the text
+            // that is not saved when it runs the tests of an extension
             const isSource = (tab) =>
                 tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === source.uri.toString();
-            const open = () => vscode.window.tabGroups.all.some((group) => group.tabs.some(isSource));
-            const focused = async () => {
-                const shown = vscode.window.visibleTextEditors.find((e) => e.document === source);
-                if (!shown) {
-                    return false;
-                }
-                await vscode.window.showTextDocument(source, { viewColumn: shown.viewColumn });
-                const active = vscode.window.activeTextEditor;
-                const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
-                return active && active.document === source && tab && isSource(tab);
-            };
-            const tabs = () =>
-                vscode.window.tabGroups.all
-                    .map((group) => group.tabs.map((tab) => `${tab.label}${tab.isActive ? "*" : ""}`).join(","))
-                    .join(" | ");
-            const RETRY_MS = 15000;
-            const deadline = Date.now() + TIMEOUT_MS;
-            let commands = 0;
-            while (open()) {
-                if (Date.now() > deadline) {
-                    throw new Error(
-                        `timed out waiting for the source to close after ${commands} commands; tabs: ${tabs()}`,
-                    );
-                }
-                await eventually("the focus on the source", async () => !open() || (await focused()));
-                if (!open()) {
-                    break;
-                }
-                let listener;
-                let timer;
-                const event = new Promise((resolve) => {
-                    listener = vscode.window.tabGroups.onDidChangeTabs(() => {
-                        if (!open()) {
-                            resolve();
-                        }
-                    });
-                    timer = setTimeout(resolve, RETRY_MS);
-                });
-                commands += 1;
-                await Promise.all([run("workbench.action.revertAndCloseActiveEditor"), event]);
-                clearTimeout(timer);
-                listener.dispose();
-            }
+            const sourceTabs = () => vscode.window.tabGroups.all.flatMap((group) => group.tabs).filter(isSource);
+            const open = () => sourceTabs().length > 0;
+            assert.ok(await vscode.window.tabGroups.close(sourceTabs()), "the tab of the source closes");
+            await eventually("the tab of the source to be gone", () => !open());
             assert.ok(!open(), "the tab of the source is closed");
             assert.strictEqual(webviews().length, 2);
         },
         // The diagram is asked again in the other mode, and back
         "fpp.stateMachine.toggle-action-mode": async () => {
+            const before = await picture("the picture of the state machine");
             sent = [];
             await run("fpp.stateMachine.toggle-action-mode");
             const flat = await answered("fpp/diagram", (p) => p.transitionActionMode === "flattened");
             assert.strictEqual(flat.params.name, "Demo.Blink");
+            // Each drawing has its own id, so the old picture is not this one
+            await picture("the picture in the other mode", (svg) => svg !== before);
             sent = [];
             await run("fpp.stateMachine.toggle-action-mode");
             await answered("fpp/diagram", (p) => p.transitionActionMode === "uml");
@@ -401,9 +422,18 @@ async function commands(root, uses) {
         // The view answers with its picture and the editor asks where to
         // save it: closing that dialog writes nothing
         "fpp.stateMachine.export": async () => {
-            await inPanel("fpp.stateMachine.export");
-            await pause(1500);
-            await run("workbench.action.closeQuickOpen");
+            // A view that has not drawn yet answers that it has no picture,
+            // and nothing is asked (seen on a loaded machine, where the view
+            // was still drawing the other mode): the export is given again
+            // until the view has one
+            asked.length = 0;
+            await eventually("the question where to save", async () => {
+                await inPanel("fpp.stateMachine.export");
+                return asked.includes("showSaveDialog");
+            });
+            assert.deepStrictEqual(
+                fs.readdirSync(root).filter((name) => name.endsWith(".svg")), [], "nothing is written"
+            );
         },
         // Last: in the mode that names the server by a setting, "Auto-discover"
         // (the second choice) clears the setting; elsewhere there is nothing
@@ -412,31 +442,38 @@ async function commands(root, uses) {
             const before = api.client();
             const setting = () =>
                 vscode.workspace.getConfiguration().inspect("fpp.serverPath").workspaceValue;
-            if (process.env.FPP_E2E_MODE === "setting") {
-                // Chosen again until the setting is cleared: an input of the
-                // editor that opens late (the dialog of the export before
-                // this) takes the place of the list, which then ends with
-                // nothing chosen. Each turn closes what is open first.
-                await eventually("the setting to be cleared", async () => {
-                    if (setting() === undefined) {
-                        return true;
-                    }
-                    await run("workbench.action.closeQuickOpen");
-                    await Promise.race([pick("fpp.selectServer", 1), pause(5000)]);
-                    return false;
-                });
-            } else {
-                await pick("fpp.selectServer", 1);
-                await pause(1000);
-                assert.strictEqual(setting(), undefined);
+            await pick("fpp.selectServer", /Auto-discover$/);
+            assert.strictEqual(setting(), undefined);
+            if (process.env.FPP_E2E_MODE !== "setting") {
                 assert.strictEqual(api.client(), before);
             }
         },
     };
-    async function inPanel(command) {
+    /**
+     * What the state machine view shows: the SVG that it exports, written to
+     * a file by the extension, with every state and label of `Demo.Blink`.
+     */
+    async function picture(what, matches = () => true) {
+        const file = path.join(root, "..", `${path.basename(root)}.svg`);
+        fs.rmSync(file, { force: true });
+        const closed = api.ui.showSaveDialog;
+        api.ui.showSaveDialog = async () => vscode.Uri.file(file);
+        try {
+            return await eventually(what, async () => {
+                await run("fpp.stateMachine.export");
+                const svg = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+                const words = svg.replace(/<style[^]*?<\/style>/g, "").replace(/<[^>]*>/g, " ").split(/\s+/);
+                return svg.endsWith("</svg>") && matches(svg)
+                    && ["Off", "On", "toggle", "light"].every((word) => words.includes(word)) && svg;
+            });
+        } finally {
+            api.ui.showSaveDialog = closed;
+        }
+    }
+    async function inPanel(command, ...args) {
         const panels = webviews().length;
         sent = [];
-        await run(command);
+        await run(command, ...args);
         // A sequence point, not a wait: the server answers in the order
         // asked, so what the command asked is in `sent` by this answer
         await record().sendRequest("fpp/diagramElements", { uri: uses.toString() });
@@ -447,6 +484,18 @@ async function commands(root, uses) {
             .filter((m) => m.startsWith("fpp/") && m !== "fpp/diagramElements");
         assert.deepStrictEqual(asked, []);
     }
+
+    // 5.F4: the setting was declared and read by nothing. Every declared one is
+    // read (test/smoke.js); this one takes effect in a running window.
+    const lenses = async () =>
+        (await run("vscode.executeCodeLensProvider", uses)).map((lens) => lens.command.title);
+    const lensSetting = (value) => vscode.workspace.getConfiguration()
+        .update("fpp.enableCodeLens", value, vscode.ConfigurationTarget.Workspace);
+    assert.ok((await lenses()).includes("Open in Diagram: Whole"));
+    await lensSetting(false);
+    assert.deepStrictEqual(await lenses(), []);
+    await lensSetting(undefined);
+    assert.ok((await lenses()).includes("Open in Diagram: Whole"));
 
     const declared = manifest.packageJSON.contributes.commands.map((c) => c.command);
     const registered = (await vscode.commands.getCommands(true)).filter((c) => c.startsWith("fpp."));

@@ -6,6 +6,8 @@ on:
     paths:
       - "editors/nvim/**"
       - "editors/emacs/**"
+      # Its words are those of the Emacs mode, by a test
+      - "editors/code/syntaxes/**"
       # The server is built from every crate it depends on (fourteenth review,
       # finding 7: a change of `fpp_analysis` alone ran no editor)
       - "fpp*/**"
@@ -16,6 +18,8 @@ on:
     paths:
       - "editors/nvim/**"
       - "editors/emacs/**"
+      # Its words are those of the Emacs mode, by a test
+      - "editors/code/syntaxes/**"
       # The server is built from every crate it depends on (fourteenth review,
       # finding 7: a change of `fpp_analysis` alone ran no editor)
       - "fpp*/**"
@@ -44,7 +48,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        neovim_version: [ 'stable', 'nightly' ]
+        # The first is the minimum that editors/nvim/README.md declares
+        neovim_version: [ 'v0.11.0', 'stable', 'nightly' ]
     steps:
       - name: Checkout
         uses: actions/checkout@v4

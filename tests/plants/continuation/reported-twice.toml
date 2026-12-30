@@ -1,0 +1,9 @@
+what = "an error of a member already reported is reported again"
+source = "review of area 1, finding 4, plant f-reported-twice"
+status = "required"
+owner = "WP-20"
+file = "fpp_analysis/src/errors.rs"
+old = '''            InMember::Reported => return,'''
+new = '''            InMember::Reported => {}'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "continuation"]
+expect = ["a_member_reports_one_error"]

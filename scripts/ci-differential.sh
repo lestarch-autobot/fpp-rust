@@ -50,12 +50,37 @@ cli)
     # A pipe into `grep -q` or `head` fails the step when the writer is the
     # slower: status 141 under pipefail
     python3 scripts/check-pipes.py
+    # A `cargo test` with a filter that matches no test passes: the wrapper
+    # that requires the named tests refuses planted outputs
+    python3 scripts/cargo-test-named.py --self-test
+    python3 scripts/cargo-test-named.py --lint
+    # A path filter that matches nothing, or leaves out a file the workflow
+    # uses, never starts the workflow for it
+    python3 scripts/check-path-filters.py --self-test
+    python3 scripts/check-path-filters.py
+    # The runner of the plants refuses a plant that is not caught, does not
+    # apply or does not build
+    python3 scripts/plants.py --self-test
     # The launcher of the reference gives the JVM no option from the
     # environment but FPP_REF_JAVA_OPTIONS
     scripts/test-reference-launcher.sh
     # The jobs that the merge check takes as skipped by design are the jobs
     # with a condition, no more and no fewer
     python3 scripts/check-merge-head.py --self-test
+    python3 scripts/lsp_answers.py --self-test
+    python3 scripts/lsp-wrong-answers.py --self-test
+    python3 scripts/mutation-survivors.py --self-test
+    python3 scripts/check-platform-legs.py --self-test
+    python3 scripts/coverage-summary.py --self-test
+    # Every file of the tests that reads a clock is named by
+    # docs/test-timing.md, with what the clock decides there
+    python3 scripts/check-timing.py --self-test
+    python3 scripts/check-timing.py
+    # A module over 1,500 lines is named in the debt of STATUS.md
+    python3 scripts/check-large-modules.py --self-test
+    python3 scripts/check-large-modules.py
+    # A column of the reference is a character of the editor
+    python3 scripts/lsp-diagnostics-vs-check.py --self-test
     python3 scripts/conformance.py --update-manifest
     git diff --exit-code conformance/manifest.txt
     ;;
