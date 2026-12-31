@@ -276,6 +276,14 @@ async function commands(root, uses) {
         const send = endpoint.sendAction.bind(endpoint);
         endpoint.sendAction = (action) => {
             toView.push(action);
+            // A diagram replaces the one before without the animation of
+            // sprotty, which can stop the view for good, by the time of a
+            // frame: `FadeAnimation` removes an element when the eased time is
+            // 1, and again in the next frame when the time was not yet 1
+            // (`No such child`; seen in 1 of about 20 runs)
+            if (action.kind === "updateModel") {
+                action.animate = false;
+            }
             return send(action);
         };
         for (const kind of ["computedBounds", "viewportResult"]) {
@@ -287,13 +295,9 @@ async function commands(root, uses) {
     /**
      * The view of the diagram, active, with its last drawing done: a model is
      * sent to be measured, comes back, is laid out, sent to be drawn and
-     * fitted, and the view does what is sent later after that, the end of the
-     * animation included: it says where it looks. The view measures the last
-     * of two models that come together, so not each is answered.
-     *
-     * Each case that draws waits for it: a model that comes while the one
-     * before is animated can stop the view for good (`No such child`, thrown
-     * by the animation of sprotty; seen in 1 of about 20 runs).
+     * fitted, and the view does what is sent later after that: it says where
+     * it looks. The view measures the last of two models that come together,
+     * so not each is answered.
      */
     const settled = async () => {
         const [endpoint] = panels.endpoints;
