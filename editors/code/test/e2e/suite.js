@@ -278,21 +278,34 @@ async function commands(root, uses) {
             toView.push(action);
             return send(action);
         };
-        endpoint.addActionHandler("viewportResult", (action) => { fromView.push(action); });
+        for (const kind of ["computedBounds", "viewportResult"]) {
+            endpoint.addActionHandler(kind, (action) => { fromView.push(action); });
+        }
         return endpoint;
     };
-    const count = (kind) => toView.filter((action) => action.kind === kind).length;
+    const ofKind = (actions, kind) => actions.filter((action) => action.kind === kind);
     /**
-     * The view of the diagram, active, with its last drawing done: each model
-     * that is sent to be measured comes back, is laid out, sent to be drawn
-     * and fitted, and what is sent later is done later.
+     * The view of the diagram, active, with its last drawing done: a model is
+     * sent to be measured, comes back, is laid out, sent to be drawn and
+     * fitted, and the view does what is sent later after that, the end of the
+     * animation included: it says where it looks. The view measures the last
+     * of two models that come together, so not each is answered.
+     *
+     * Each case that draws waits for it: a model that comes while the one
+     * before is animated can stop the view for good (`No such child`, thrown
+     * by the animation of sprotty; seen in 1 of about 20 runs).
      */
-    const drawn = async () => {
+    const settled = async () => {
         const [endpoint] = panels.endpoints;
-        await eventually("the drawing of the diagram", () =>
-            count("requestBounds") > 0 && count("updateModel") === count("requestBounds"));
+        await eventually("the drawing of the diagram", () => {
+            const last = ofKind(toView, "requestBounds").pop();
+            const measured = ofKind(fromView, "computedBounds");
+            return last && measured.some((action) => action.responseId === last.requestId)
+                && ofKind(toView, "updateModel").length === measured.length;
+        });
         endpoint.webviewContainer.reveal(undefined, false);
         await eventually("the active view", () => endpoint.webviewContainer.active);
+        await looksAt(endpoint);
         return endpoint;
     };
     /** Where the view looks: what is in its middle, and how large. */
@@ -311,7 +324,7 @@ async function commands(root, uses) {
      * given where it looked when the diagram was drawn.
      */
     const looksAfter = async (command, expected) => {
-        const endpoint = await drawn();
+        const endpoint = await settled();
         const first = await looksAt(endpoint);
         assert.ok(Math.abs(first.zoom - 1) > 0.01, "the fitted diagram is not of its own size");
         await endpoint.sendAction({
@@ -418,6 +431,7 @@ async function commands(root, uses) {
             });
             assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
             assert.strictEqual(webviews().length, 1);
+            await settled();
         },
         // In the same panel, the model of the component that holds the cursor
         // (5.F6: a panel with nothing in it, which counting panels passed)
@@ -431,6 +445,7 @@ async function commands(root, uses) {
                 assert.strictEqual(drawn.params.kind, "component");
                 assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
                 assert.strictEqual(webviews().length, 1);
+                await settled();
             };
             await opened(6, "Demo.Whole");
             await opened(6, "Demo.Whole", uses);
@@ -438,6 +453,7 @@ async function commands(root, uses) {
             sent = [];
             await run("fpp.diagram.open", vscode.Uri.file(path.join(root, "whole.fpp")));
             await answered("fpp/diagram", (p) => p.name === "Only.Alone");
+            await settled();
             // No element: a message, and nothing is drawn
             await inPanel("fpp.diagram.open", vscode.Uri.file(path.join(root, "defs.fpp")));
             await opened(6, "Demo.Whole");
@@ -448,9 +464,11 @@ async function commands(root, uses) {
             await run("fpp.diagram.toggle-unused-ports");
             const drawn = await answered("fpp/diagram", (p) => p.hideUnusedPorts === false);
             assert.strictEqual(drawn.params.name, "Demo.Whole");
+            await settled();
             sent = [];
             await run("fpp.diagram.toggle-unused-ports");
             await answered("fpp/diagram", (p) => p.hideUnusedPorts === true);
+            await settled();
         },
         // These three act inside the panel and ask the server nothing. The
         // view says where it looks: the whole diagram, as when it was drawn
@@ -458,7 +476,7 @@ async function commands(root, uses) {
         // The middle of the diagram in its own size
         "fpp.diagram.center": async () => looksAfter("fpp.diagram.center", (first) => ({ ...first, zoom: 1 })),
         "fpp.diagram.export": async () => {
-            await drawn();
+            await settled();
             await picture("the picture of the component", {
                 command: "fpp.diagram.export", words: ["Whole", "tick"],
             });
