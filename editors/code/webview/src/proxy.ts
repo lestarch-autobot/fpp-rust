@@ -1,5 +1,5 @@
 import { ActionHandlerRegistry, DiagramServerProxy, SelectCommand } from "sprotty";
-import { isActionMessage, SModelRoot, ViewportResult } from "sprotty-protocol";
+import { ExportSvgAction, isActionMessage, SModelRoot, ViewportResult } from "sprotty-protocol";
 import { ActionNotification, VscodeDiagramServer } from "sprotty-vscode-webview";
 
 const receivedFromServerProperty = '__receivedFromServer';
@@ -24,8 +24,9 @@ export class FppWorkerDiagramProxy extends VscodeDiagramServer {
         });
     }
 
-    /** The host asks where to save the picture, as for a state machine. */
-    protected override handleExportSvgAction(): boolean {
+    /** The picture is saved here, and goes to the host as well. */
+    protected override handleExportSvgAction(action: ExportSvgAction): boolean {
+        super.handleExportSvgAction(action);
         return true;
     }
 

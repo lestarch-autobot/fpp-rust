@@ -5,6 +5,7 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const vscode = require("vscode");
+const frames = require("./frames");
 
 // A hang guard, not an expectation: the factor is the one of every limit of
 // the tests (docs/test-timing.md, `FPP_TEST_TIME_FACTOR`)
@@ -276,17 +277,9 @@ async function commands(root, uses) {
         const send = endpoint.sendAction.bind(endpoint);
         endpoint.sendAction = (action) => {
             toView.push(action);
-            // A diagram replaces the one before without the animation of
-            // sprotty, which can stop the view for good, by the time of a
-            // frame: `FadeAnimation` removes an element when the eased time is
-            // 1, and again in the next frame when the time was not yet 1
-            // (`No such child`; seen in 1 of about 20 runs)
-            if (action.kind === "updateModel") {
-                action.animate = false;
-            }
             return send(action);
         };
-        for (const kind of ["computedBounds", "viewportResult"]) {
+        for (const kind of ["computedBounds", "viewportResult", "exportSvg"]) {
             endpoint.addActionHandler(kind, (action) => { fromView.push(action); });
         }
         return endpoint;
@@ -311,6 +304,24 @@ async function commands(root, uses) {
         await eventually("the active view", () => endpoint.webviewContainer.active);
         await looksAt(endpoint);
         return endpoint;
+    };
+    /**
+     * The last change from one diagram to another ends whatever the time of a
+     * frame is. The fade of sprotty removes an element of the old diagram
+     * when the eased time is 1, and again in the next frame when the time was
+     * not yet 1: that threw, and the view did nothing more (seen in 1 of
+     * about 20 runs of this file).
+     */
+    const endsAtAnyFrame = async () => {
+        const updates = ofKind(toView, "updateModel").map((action) => JSON.parse(JSON.stringify(action)));
+        const shown = (update) => update.newRoot.children.map((child) => child.id).join();
+        const to = updates.pop();
+        const from = updates.reverse().find((update) => shown(update) !== shown(to));
+        assert.ok(from, "two diagrams were drawn");
+        const times = [0, 249.9999999999, 266.6];
+        // The frames are those at which the animation does fail
+        await assert.rejects(frames.update(from.newRoot, { ...to, animate: true }, times), /No such child/);
+        assert.ok(await frames.update(from.newRoot, to, times), "the change of the diagram ends");
     };
     /** Where the view looks: what is in its middle, and how large. */
     const looksAt = async (endpoint) => {
@@ -461,6 +472,7 @@ async function commands(root, uses) {
             // No element: a message, and nothing is drawn
             await inPanel("fpp.diagram.open", vscode.Uri.file(path.join(root, "defs.fpp")));
             await opened(6, "Demo.Whole");
+            await endsAtAnyFrame();
         },
         // The model is asked again, with the ports that nothing connects, and back
         "fpp.diagram.toggle-unused-ports": async () => {
@@ -481,9 +493,12 @@ async function commands(root, uses) {
         "fpp.diagram.center": async () => looksAfter("fpp.diagram.center", (first) => ({ ...first, zoom: 1 })),
         "fpp.diagram.export": async () => {
             await settled();
-            await picture("the picture of the component", {
-                command: "fpp.diagram.export", words: ["Whole", "tick"],
-            });
+            await inPanel("fpp.diagram.export");
+            const { svg } = await eventually("the picture of the component", () => ofKind(fromView, "exportSvg")[0]);
+            assert.ok(svg.endsWith("</svg>"), svg);
+            for (const word of ["Whole", "tick"]) {
+                assert.ok(shownIn(svg).includes(word), `${word} in ${svg}`);
+            }
         },
         // The state machine view: Mermaid text from the server. The view and
         // the server answer in either order, by the machine: here the text is
@@ -540,11 +555,11 @@ async function commands(root, uses) {
             const flat = await answered("fpp/diagram", (p) => p.transitionActionMode === "flattened");
             assert.strictEqual(flat.params.name, "Demo.Blink");
             // Each drawing has its own id, so the old picture is not this one
-            const other = await picture("the picture in the other mode", { matches: (svg) => svg !== before });
+            const other = await picture("the picture in the other mode", (svg) => svg !== before);
             sent = [];
             await run("fpp.stateMachine.toggle-action-mode");
             await answered("fpp/diagram", (p) => p.transitionActionMode === "uml");
-            await picture("the picture in the first mode", { matches: (svg) => svg !== other });
+            await picture("the picture in the first mode", (svg) => svg !== other);
         },
         // Moved and enlarged, the picture is back to the whole of the view
         "fpp.stateMachine.fit": async () => {
@@ -598,28 +613,28 @@ async function commands(root, uses) {
         },
     };
     /**
-     * What a view shows: the SVG that it exports, written to a file by the
-     * extension, with every one of `words` (the states and labels of
-     * `Demo.Blink`).
+     * What the state machine view shows: the SVG that it exports, written to
+     * a file by the extension, with every state and label of `Demo.Blink`.
      */
-    async function picture(what, {
-        command = "fpp.stateMachine.export", words = ["Off", "On", "toggle", "light"], matches = () => true,
-    } = {}) {
+    async function picture(what, matches = () => true) {
         const file = path.join(root, "..", `${path.basename(root)}.svg`);
         fs.rmSync(file, { force: true });
         const closed = api.ui.showSaveDialog;
         api.ui.showSaveDialog = async () => vscode.Uri.file(file);
         try {
             return await eventually(what, async () => {
-                await run(command);
+                await run("fpp.stateMachine.export");
                 const svg = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-                const shown = svg.replace(/<style[^]*?<\/style>/g, "").replace(/<[^>]*>/g, " ").split(/\s+/);
                 return svg.endsWith("</svg>") && matches(svg)
-                    && words.every((word) => shown.includes(word)) && svg;
+                    && ["Off", "On", "toggle", "light"].every((word) => shownIn(svg).includes(word)) && svg;
             });
         } finally {
             api.ui.showSaveDialog = closed;
         }
+    }
+    /** The words that are written in a picture. */
+    function shownIn(svg) {
+        return svg.replace(/<style[^]*?<\/style>/g, "").replace(/<[^>]*>/g, " ").split(/\s+/);
     }
     async function inPanel(command, ...args) {
         const panels = webviews().length;

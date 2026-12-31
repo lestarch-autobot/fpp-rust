@@ -15,7 +15,7 @@
  * rendering) is unchanged.
  */
 import { createWebviewPanel, SprottyDiagramIdentifier, WebviewEndpoint, WebviewPanelManager, WebviewPanelManagerOptions } from "sprotty-vscode";
-import { RequestModelAction, ComputedBoundsAction, UpdateModelAction, ExportSvgAction, FitToScreenAction, SGraph, RequestBoundsAction, applyBounds, SelectAllAction } from 'sprotty-protocol';
+import { RequestModelAction, ComputedBoundsAction, UpdateModelAction, FitToScreenAction, SGraph, RequestBoundsAction, applyBounds, SelectAllAction } from 'sprotty-protocol';
 import * as vscode from "vscode";
 import { LanguageClient } from "vscode-languageclient/node";
 import { ElkLayoutEngine } from "sprotty-elk/lib/elk-layout";
@@ -23,7 +23,6 @@ import ELK from 'elkjs/lib/elk-api.js';
 import { FppLayoutEngine } from "./layout";
 import { FppDiagramConfig, DiagramType } from "./layout-config";
 import * as lsp_ext from "../lsp_ext";
-import { saveSvg } from "./save-svg";
 
 /** A provider of the current language client, since the client is recreated on restart. */
 export type ClientProvider = () => LanguageClient | undefined;
@@ -31,8 +30,6 @@ export type ClientProvider = () => LanguageClient | undefined;
 export class FppWebviewPanelManager extends WebviewPanelManager {
     public diagramConfig: FppDiagramConfig = new FppDiagramConfig();
     private sGraph: SGraph | undefined;
-    /** The file that defines the element shown. */
-    private sourceUri: vscode.Uri | undefined;
     private elkEngine: ElkLayoutEngine = new FppLayoutEngine(
         () => new ELK({
             workerFactory: function (url) { // the value of 'url' is irrelevant here
@@ -94,8 +91,6 @@ export class FppWebviewPanelManager extends WebviewPanelManager {
         const activeWebview = super.createEndpoint(identifier);
         this.addRequestModelHandler(activeWebview);
         this.addComputedBoundsHandler(activeWebview);
-        activeWebview.addActionHandler<ExportSvgAction>(ExportSvgAction.KIND, action =>
-            saveSvg(action.svg, this.diagramConfig.fullyQualifiedName, this.sourceUri));
         return activeWebview;
     }
 
@@ -179,7 +174,6 @@ export class FppWebviewPanelManager extends WebviewPanelManager {
         // Store diagram type and fully qualified name for potential re-render on save.
         this.diagramConfig.currentDiagramType = diagramType;
         this.diagramConfig.fullyQualifiedName = fullyQualifiedName;
-        this.sourceUri = uri;
         // Check if webview is active.
         let activeEndpoint = this.findOpenedWebview();
         if (!activeEndpoint) {
@@ -247,7 +241,10 @@ export class FppWebviewPanelManager extends WebviewPanelManager {
         const deselectAll = SelectAllAction.create({ select: false });
         await endpoint.sendAction(deselectAll);
 
-        const msgUpdate = UpdateModelAction.create(graph);
+        // Not animated: the fade of sprotty removes an element of the diagram
+        // before twice when a frame falls just before the end of the
+        // animation. That throws, and the view does nothing more.
+        const msgUpdate = UpdateModelAction.create(graph, { animate: false });
         await endpoint.sendAction(msgUpdate);
         const msgFit = FitToScreenAction.create([]);
         await endpoint.sendAction(msgFit);
