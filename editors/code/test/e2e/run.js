@@ -71,6 +71,10 @@ const files = {
         "}",
         "",
     ].join("\n"),
+    // An included file. It is a model of its own too: the editor keeps it open
+    // for the cases of the commands, whose projects do not all include it
+    "held.fpp": 'module Held {\n  include "part.fppi"\n}\n',
+    "part.fppi": "passive component Part { sync input port held: Demo.Tick }\n",
     // A file with one element to draw
     "whole.fpp": "module Only {\n  passive component Alone {\n  }\n}\n",
     "uses.fpp": [

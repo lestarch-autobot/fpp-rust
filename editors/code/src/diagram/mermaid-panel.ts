@@ -11,7 +11,7 @@
 import * as vscode from "vscode";
 import { LanguageClient } from "vscode-languageclient/node";
 import * as lsp_ext from "../lsp_ext";
-import { ui } from "../ui";
+import { saveSvg } from "./save-svg";
 
 /** A provider of the current language client (recreated on restart). */
 export type ClientProvider = () => LanguageClient | undefined;
@@ -260,29 +260,7 @@ export class MermaidStateMachinePanel {
             vscode.window.showWarningMessage("No diagram to export.");
             return;
         }
-        const defaultName = (this.currentName ?? "state-machine").replace(/[^\w.-]/g, "_");
-        // Default the save dialog next to the source .fpp/.fppi file, falling
-        // back to the (first) workspace folder, then a bare filename.
-        const baseFolder = this.sourceUri
-            ? vscode.Uri.joinPath(this.sourceUri, "..")
-            : vscode.workspace.workspaceFolders?.[0]?.uri;
-        const defaultUri = baseFolder
-            ? vscode.Uri.joinPath(baseFolder, `${defaultName}.svg`)
-            : vscode.Uri.file(`${defaultName}.svg`);
-        const target = await ui.showSaveDialog({
-            saveLabel: "Export Diagram",
-            filters: { "SVG image": ["svg"] },
-            defaultUri,
-        });
-        if (!target) {
-            return;
-        }
-        try {
-            await vscode.workspace.fs.writeFile(target, Buffer.from(svg, "utf8"));
-            vscode.window.setStatusBarMessage(`Exported diagram to ${target.fsPath}`, 4000);
-        } catch (e) {
-            vscode.window.showErrorMessage(`Failed to export diagram: ${e}`);
-        }
+        await saveSvg(svg, this.currentName ?? "state-machine", this.sourceUri);
     }
 
     private post(text: string): void {

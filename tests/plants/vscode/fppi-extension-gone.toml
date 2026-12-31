@@ -1,6 +1,6 @@
 what = "fppi extension gone"
 source = "review of area 5, test strength"
-status = "pending"
+status = "required"
 owner = "WP-15/16 (editors)"
 file = "editors/code/package.json"
 old = '''".fppi"'''

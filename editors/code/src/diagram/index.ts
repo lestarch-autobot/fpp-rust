@@ -191,4 +191,6 @@ export function registerDiagramSupport(
             }
         }),
     );
+
+    return { panels: webviewPanelManager, stateMachine: mermaidPanel };
 }

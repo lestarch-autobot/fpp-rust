@@ -1,0 +1,9 @@
+what = "diagram export noop"
+source = "close-out review of unit F, part 2, F1"
+status = "required"
+owner = "WP-15/16 (editors)"
+file = "editors/code/src/diagram/index.ts"
+old = '''inPanel(() => RequestExportSvgAction.create())'''
+new = '''() => undefined'''
+test = ["sh", "-c", "yarn -s compile && yarn -s build && yarn -s test:smoke && yarn -s test:grammar && xvfb-run -a yarn -s test:e2e"]
+cwd = "editors/code"

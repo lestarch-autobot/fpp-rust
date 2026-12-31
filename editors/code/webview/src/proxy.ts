@@ -1,5 +1,5 @@
 import { ActionHandlerRegistry, DiagramServerProxy, SelectCommand } from "sprotty";
-import { isActionMessage, SModelRoot } from "sprotty-protocol";
+import { isActionMessage, SModelRoot, ViewportResult } from "sprotty-protocol";
 import { ActionNotification, VscodeDiagramServer } from "sprotty-vscode-webview";
 
 const receivedFromServerProperty = '__receivedFromServer';
@@ -9,16 +9,24 @@ const receivedFromServerProperty = '__receivedFromServer';
  * fetches the diagram model from the FPP language server (`fpp/diagram`).
  *
  * This class primarily overrides existing methods to insert debug messages and
- * to store the model returned by the layout round-trip.
+ * to store the model returned by the layout round-trip. What the view answers
+ * to a request of the extension host (its picture, its viewport) goes back to
+ * the host.
  */
 export class FppWorkerDiagramProxy extends VscodeDiagramServer {
     // initialize() is called by the sprotty framework automatically.
     override initialize(registry: ActionHandlerRegistry) {
         super.initialize(registry);
         registry.register(SelectCommand.KIND, this);
+        registry.register(ViewportResult.KIND, this);
         this.messenger.onNotification(ActionNotification, message => {
             this.messageReceived(message);
         });
+    }
+
+    /** The host asks where to save the picture, as for a state machine. */
+    protected override handleExportSvgAction(): boolean {
+        return true;
     }
 
     /**
