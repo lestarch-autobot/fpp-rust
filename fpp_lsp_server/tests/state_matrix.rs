@@ -634,6 +634,89 @@ fn a_document_with_no_file_under_a_moved_link_stays_open() {
     }
 }
 
+/// The names of the framework's types after a rename on disk: one after
+/// the old name in the order of the paths, one before it
+const RENAMED: [&str; 2] = ["fw/Fw/types_r2.fpp", "fw/Fw/a_types.fpp"];
+
+/// A file is renamed on disk (in a terminal, with `git mv`) while its
+/// document stays open under the old name: both names then define the
+/// same symbols, and the one in the later file, in the order of the
+/// paths, is the redefinition, whether that is the new name or the old. The order of the files of the analysis
+/// follows from the disk and the open documents only, not from the order
+/// in which the server learned of them: the document is opened before or
+/// after the rename, and the two events come in either order, in one
+/// message or in two (finding 7 of the first close-out review; seed 1744
+/// of the sequences of area 2)
+#[test]
+fn files_are_in_the_order_of_their_paths_whatever_came_first() {
+    let text = texts(TYPES)[0].clone();
+    type Message<'a> = &'a [(&'a str, u8)];
+    let arrivals: [(&str, &[Message]); 5] = [
+        ("deleted_created", &[&[(TYPES, 3)], &[("", 1)]]),
+        ("created_deleted", &[&[("", 1)], &[(TYPES, 3)]]),
+        ("deleted_created_at_once", &[&[(TYPES, 3), ("", 1)]]),
+        ("created_deleted_at_once", &[&[("", 1), (TYPES, 3)]]),
+        ("reload", &[]),
+    ];
+    for (kind, configuration) in [("scan", SCAN), ("locs", LOCS)] {
+        for (renamed, later) in [(RENAMED[0], RENAMED[0]), (RENAMED[1], TYPES)] {
+            for opened in ["before", "after"] {
+                for (arrival, messages) in arrivals {
+                    let arrivals: Vec<Vec<(&str, u8)>> = (messages.iter())
+                        .map(|message| {
+                            (message.iter())
+                                .map(|(file, event)| {
+                                    (if *file == TYPES { TYPES } else { renamed }, *event)
+                                })
+                                .collect()
+                        })
+                        .collect();
+                    let messages = &arrivals;
+                    let later = later.rsplit('/').next().unwrap();
+                    let name = format!("state_order_{kind}_{opened}_{arrival}_{later}");
+                    let mut world = World::new(&name, configuration);
+                    if opened == "before" {
+                        world.open(TYPES, None);
+                        world.settle();
+                    }
+                    world.remove(TYPES, None);
+                    world.write(renamed, &text, None);
+                    if kind == "locs" {
+                        // As the build writes it for the files of now
+                        let locations = LOCATIONS.replace(TYPES, renamed);
+                        world.write("build/locs.fpp", &locations, Some(2));
+                    }
+                    for message in messages {
+                        let changes: Vec<(String, u8)> = (message.iter())
+                            .map(|(file, event)| (world.tree.uri(file), *event))
+                            .collect();
+                        let changes: Vec<(&str, u8)> =
+                            (changes.iter().map(|(uri, event)| (uri.as_str(), *event))).collect();
+                        world.client.watched(&changes);
+                        world.settle();
+                    }
+                    if messages.is_empty() {
+                        world.reload();
+                    }
+                    if opened == "after" {
+                        world.open(TYPES, Some(&text));
+                    }
+                    world.settle();
+                    // The later file has the redefinitions
+                    world.client.sync();
+                    let all = world.client.all_diagnostics();
+                    let blamed: Vec<&str> = (all.iter())
+                        .filter(|(_, of)| of.iter().any(|d| d.4.starts_with("redefinition of")))
+                        .map(|(uri, _)| uri.rsplit('/').next().unwrap())
+                        .collect();
+                    assert_eq!(blamed, [later], "{name}: {all:?}");
+                    world.is_as_a_fresh_server();
+                }
+            }
+        }
+    }
+}
+
 /// A sequence of numbers that follows from the seed
 struct Draw(u64);
 

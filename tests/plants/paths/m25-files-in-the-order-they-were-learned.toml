@@ -1,0 +1,9 @@
+what = "the files of the analysis are in the order the server learned of them, not in the order of their paths"
+source = "first close-out review, finding 7"
+status = "required"
+owner = "WP-6"
+file = "fpp_lsp_server/src/analysis.rs"
+old = '''units.sort_by_cached_key(|unit| unit.file.uri());'''
+new = '''let _ = &mut units;'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--test", "state_matrix", "files_are_in_the_order_of_their_paths_whatever_came_first"]
+expect = ["files_are_in_the_order_of_their_paths_whatever_came_first"]
