@@ -432,7 +432,27 @@ impl Analysis {
         }
     }
 
-    /// As [`Analysis::goes_on_after_an_error`], for an error of a check
+    /// Whether a topology keeps one port or connection whose check gave
+    /// `checked`. An analysis that goes on past its errors keeps the ports
+    /// and connections of a topology that are not in error, as a component
+    /// keeps its own ports: the error of the one in error is reported and
+    /// the topology is without it (`false`). The compiler tools end at
+    /// the error.
+    pub(crate) fn keeps_in_topology(
+        &self,
+        checked: crate::errors::SemanticResult,
+    ) -> crate::errors::SemanticResult<bool> {
+        match checked {
+            Ok(()) => Ok(true),
+            Err(error) if self.goes_on_past_errors() => {
+                error.emit();
+                self.goes_on_after_an_error();
+                Ok(false)
+            }
+            Err(error) => Err(error),
+        }
+    }
+
     /// of a member that is complete without it (a component whose members
     /// are all built): the member is not left out for the error
     /// ([`Analysis::member`])
@@ -702,22 +722,28 @@ impl Analysis {
         }
     }
 
-    /// Whether the member being visited can take the members of the
-    /// definition that the use `used` names (an interface that it
-    /// imports). It cannot when a member of that definition is left out:
-    /// the member being visited is then left out too, as one that depends
-    /// on what failed, and nothing is reported for it.
-    pub(crate) fn takes_all_of(&mut self, used: fpp_core::Node) -> bool {
+    /// The member being visited takes the members of the definition that
+    /// the use `used` names (an interface that it imports). When a member
+    /// of that definition is left out, the member being visited is
+    /// without that member only, as the definition is: it keeps the other
+    /// members, and it and the members around it hold one left out
+    /// ([`Analysis::uses_what_holds_one_left_out`]: what follows from the
+    /// member that is missing is not published, and what is made from the
+    /// whole definition is absent, [`Analysis::has_all_of`]).
+    pub(crate) fn takes_the_members_of(&mut self, used: fpp_core::Node) {
         let Some(defined) = self.use_def_map.get(&used).map(SymbolInterface::node) else {
-            return true;
+            return;
         };
         if !self.left_out_in(defined) {
-            return true;
+            return;
         }
-        if let Some(user) = self.members.visited.last().copied() {
-            self.leave_out(user);
+        let mut around = self.members.visited.last().copied();
+        while let Some(holds) = around {
+            if !self.members.hold_one_left_out.insert(holds) {
+                break;
+            }
+            around = self.members.around.get(&holds).copied().flatten();
         }
-        false
     }
 
     /// Whether `member`, or a member in it, is left out of the passes

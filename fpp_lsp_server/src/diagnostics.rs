@@ -29,8 +29,11 @@ struct LspDiagnosticsEmitterInner {
     missing_definitions: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
     /// For each translation unit, where its text and that of the files it
     /// includes is not read as written, to the end of the file
-    /// (`fpp_parser::parse_with_missing_name`): file and offset
-    unread: FxHashMap<String, Vec<(String, fpp_core::BytePos)>>,
+    /// (`fpp_parser::parse_with_missing_name`): file and offset, and
+    /// whether the definitions after it are not those of the finished
+    /// text (not so after an enclosure that holds no definition:
+    /// `fpp_parser::TextNotRead::elements`)
+    unread: FxHashMap<String, Vec<(String, fpp_core::BytePos, bool)>>,
     /// The translation units with an error that is left
     /// (`fpp_parser::TextNotRead::error_left`) and no name that the parser
     /// read where one is missing
@@ -110,7 +113,10 @@ impl LspDiagnosticsEmitter {
     /// diagnostic of the analysis there is left out.
     pub fn unread(&self) -> Vec<(String, fpp_core::BytePos)> {
         let inner = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        inner.unread.values().flatten().cloned().collect()
+        (inner.unread.values().flatten())
+            .filter(|(_, _, definitions)| *definitions)
+            .map(|(uri, at, _)| (uri.clone(), *at))
+            .collect()
     }
 
     /// Whether the parser skipped an element of the model: a definition
@@ -123,11 +129,16 @@ impl LspDiagnosticsEmitter {
     /// See [`LspDiagnosticsEmitter::unread`]. `skipped`: an error is left
     /// in the unit, or its text goes on. With `error_left`, the
     /// unit has an error and no name is read where one is missing: no
-    /// diagnostic of the analysis is published while it is so.
+    /// diagnostic of the analysis is published while it is so. A place
+    /// with `false` is where an enclosure that holds no definition is
+    /// closed (`(`, `[`): the definitions after it are read as written
+    /// and stay in the analysis, and a diagnostic of the analysis there
+    /// is left out as after any other place (what is read in the
+    /// enclosure may be what the text will have after it).
     pub fn set_unread(
         &self,
         unit: &str,
-        places: Vec<(String, fpp_core::BytePos)>,
+        places: Vec<(String, fpp_core::BytePos, bool)>,
         skipped: bool,
         error_left: bool,
     ) {
@@ -470,8 +481,15 @@ impl DiagnosticEmitter for LspDiagnosticsEmitter {
                     let state = &*state;
                     let start = diagnostic.span.start;
                     if !state.error_left.is_empty()
-                        || (state.unread.values().flatten())
-                            .any(|(uri, at)| *uri == file.uri && start >= *at)
+                        || (state.unread.values().flatten()).any(|(uri, at, definitions)| {
+                            // (an error of the member around an element
+                            // that is not read is of that element too)
+                            let from = match definitions {
+                                true => start,
+                                false => start + diagnostic.span.length as fpp_core::BytePos,
+                            };
+                            *uri == file.uri && from >= *at
+                        })
                     {
                         return;
                     }

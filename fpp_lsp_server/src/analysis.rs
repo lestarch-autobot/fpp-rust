@@ -242,6 +242,9 @@ impl GlobalState {
         let mut goes_on = false;
         // Where an error is left: the element there is not read
         let mut skipped = Vec::new();
+        // Where an enclosure that holds no definition is closed: the
+        // element there is not read as it will be written
+        let mut elements = Vec::new();
         let syntax = fpp_core::stack::with_depth_bound(|| {
             // A text that is being written: the definition around a name
             // that is missing is read (`docs/lsp-navigation.md`)
@@ -255,6 +258,7 @@ impl GlobalState {
             error_left |= not_read.error_left;
             goes_on |= not_read.goes_on;
             skipped.extend(not_read.errors);
+            elements.extend(not_read.elements);
             let mut ast = fpp_ast::TransUnit(members);
 
             parsed = fpp_core::reference_id_count();
@@ -274,6 +278,7 @@ impl GlobalState {
             error_left |= not_read.error_left;
             goes_on |= not_read.goes_on;
             skipped.extend(not_read.errors);
+            elements.extend(not_read.elements);
             included = fpp_core::reference_id_count();
 
             // Synthesize the `State` enum for each state machine. This must run once,
@@ -323,7 +328,7 @@ impl GlobalState {
         // The element of an error that is left is not read: the member
         // around it lacks what the text says there, as the member around
         // a definition without its name does
-        let around = (skipped.iter())
+        let around = (skipped.iter().chain(&elements))
             .map(|at| (at.file().uri(), at.start().pos()))
             .filter(|place| in_a_definition(&ast.0, place));
         let definitions: Vec<_> = definitions.into_iter().chain(around).collect();
@@ -333,7 +338,13 @@ impl GlobalState {
         self.diagnostics.set_missing_definitions(uri, definitions);
         self.diagnostics.set_missing_names(uri, missing);
         let unread = (unread.iter())
-            .map(|from| (from.file().uri(), from.start().pos()))
+            .map(|from| (from.file().uri(), from.start().pos(), true))
+            // (an element of an included file is in the members around
+            // each specifier that includes it)
+            .chain((elements.iter()).flat_map(|at| {
+                std::iter::successors(Some(*at), |at| at.including_span())
+                    .map(|at| (at.file().uri(), at.start().pos(), false))
+            }))
             .collect();
         self.diagnostics
             .set_unread(uri, unread, error_left || goes_on, nothing_repaired);

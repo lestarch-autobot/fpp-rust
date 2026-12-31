@@ -31,7 +31,11 @@ three sets of texts:
             `fpp-check` of the reference names the first of. With the
             unit typed to its end, nothing is published. Hover and
             definition at places outside the unit answer as in the valid
-            workspace or not at all.
+            workspace or not at all. The hover of a definition that the
+            text not read does not touch (one of another file, or before
+            the definition that the unit is a member of) is the whole
+            hover of the valid workspace; only one that the text touches
+            may be without what the analysis knows (its type and value).
 `--files`   A text that ends at each of its tokens, alone in a workspace:
             the server publishes the syntax error that the reference
             reports and no other error but the one that `fpp-check` of
@@ -356,9 +360,10 @@ def position(text, offset):
             "character": len(text[line_start:offset].encode("utf-16-le")) // 2 + 1}
 
 
-def answers(client, samples, texts, moved=None):
+def answers(client, samples, texts, moved=None, defined=None):
     """Hover and definition at `samples` (file, offset); `moved` is
-    (file, start, by): the places after `start` of the file moved"""
+    (file, start, by): the places after `start` of the file moved.
+    `defined` gets, per sample, where its definitions are: (URI, line)"""
     found = {}
     for file, offset in samples:
         at = offset + moved[2] if moved and file == moved[0] and offset >= moved[1] else offset
@@ -368,6 +373,11 @@ def answers(client, samples, texts, moved=None):
             if result in (None, [], {}):
                 result = None
             elif request == "definition":
+                if defined is not None:
+                    defined[(file, offset)] = [
+                        (one.get("targetUri", one.get("uri")),
+                         one.get("targetSelectionRange", one.get("range"))["start"]["line"])
+                        for one in (result if isinstance(result, list) else [result])]
                 result = [one.get("targetUri", one.get("uri"))
                           for one in (result if isinstance(result, list) else [result])]
             else:
@@ -379,11 +389,30 @@ def answers(client, samples, texts, moved=None):
 HOVER_NAME = re.compile(r'\((?P<kind>[A-Za-z][A-Za-z ]*)\) (?P<name>[\w.]+)(?P<value>[^\\"]*)')
 
 
-def is_of(answer, valid, request):
-    """`answer` is the answer of the valid workspace, or (a hover) that
-    answer without what only the analysis knows: a definition that is
-    left out is named as it is written, without its type and value"""
-    if answer == valid or request != "hover" or valid is None:
+def touched_from(text, start):
+    """The line from which the text that is not read as written may touch
+    a definition, while the unit at `start` is typed: the first line of
+    the definition that the unit is a member of (the outermost one that is
+    not a module), or of the unit itself"""
+    open_at = []
+    for token in re.finditer(r'#[^\n]*|@[^\n]*|"""(?:.|\n)*?"""|"[^"\n]*"|[{}]', text[:start]):
+        if token[0] == "{":
+            open_at.append(token.start())
+        elif token[0] == "}" and open_at:
+            open_at.pop()
+    for brace in open_at:
+        line = text.rfind("\n", 0, brace) + 1
+        if not re.match(r"\s*module\b", text[line:brace]):
+            return text.count("\n", 0, line)
+    return text.count("\n", 0, start)
+
+
+def is_of(answer, valid, request, touched=True):
+    """`answer` is the answer of the valid workspace, or (a hover of a
+    definition that the text not read touches: `touched`) that answer
+    without what only the analysis knows: a definition that is left out is
+    named as it is written, without its type and value"""
+    if answer == valid or request != "hover" or valid is None or not touched:
         return answer == valid
     # (an annotation that is typed is of the definition after it, until its
     # own definition is typed: that one then has more lines)
@@ -461,7 +490,14 @@ def fprime(args):
                 client.write(file, text)
                 if client.errors():
                     failed.append("the valid workspace has errors: %s" % client.errors()[:2])
-                valid = answers(client, samples, texts)
+                defined = {}
+                valid = answers(client, samples, texts, defined=defined)
+                # The definitions that the text not read may touch: those
+                # of this file from the definition around the unit on
+                from_line = touched_from(text, start)
+                touched = {place: not places or any(uri == client.uri(file) and line >= from_line
+                                                    for uri, line in places)
+                           for place, places in defined.items()}
                 # What the reference says of the model without the unit
                 (other / file).write_text(text[:start] + text[end:])
                 without = reference("fpp-check", models, other)
@@ -503,7 +539,8 @@ def fprime(args):
                         other_model = count < len(tokens) and wanted is None
                         wrong = [key for key, answer in got.items()
                                  if (answer is not None and not other_model
-                                     and not is_of(answer, valid[key], key[2]))
+                                     and not is_of(answer, valid[key], key[2],
+                                                   touched.get(key[:2], True)))
                                  or (count == len(tokens) and answer != valid[key])]
                         for key in wrong[:3]:
                             failed.append("%d tokens: %s answers %s, in the valid workspace %s"

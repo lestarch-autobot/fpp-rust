@@ -214,9 +214,7 @@ impl<'ast> Visitor<'ast> for CheckComponentDefs<'ast> {
         a: &mut Self::State,
         node: &'ast SpecInterfaceImport,
     ) -> ControlFlow<Self::Break> {
-        if !a.takes_all_of(node.interface.id()) {
-            return ControlFlow::Continue(());
-        }
+        a.takes_the_members_of(node.interface.id());
         update(a, |a, component| {
             let Some(iface) = a.get_interface(node.interface.id())? else {
                 return Ok(());

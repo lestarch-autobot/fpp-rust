@@ -399,6 +399,7 @@ impl<Reader: FileReader> ResolveIncludes<Reader> {
                 all.error_left |= unread.error_left;
                 all.goes_on |= unread.goes_on;
                 all.errors.extend(unread.errors);
+                all.elements.extend(unread.elements);
                 members
             }
             None => parse(included_file, parser, Some(including_loc)),

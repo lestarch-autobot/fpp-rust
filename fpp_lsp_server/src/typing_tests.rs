@@ -500,6 +500,254 @@ fn a_name_half_typed_silences_nothing_else() {
     assert_eq!(total.lost, 0, "{total:?}");
 }
 
+/// The answers at the identifiers `names` of the file `asked`, in a
+/// workspace of `files` and in the same workspace with `valid` written
+/// where `typed` is in the first file: `typed` is on one line, and no
+/// name asked is on it
+fn while_typed_and_after(
+    model: &str,
+    files: &[(&str, &str)],
+    (typed, valid): (&str, &str),
+    asked: &str,
+    names: &[&str],
+) -> Vec<(String, Answer, Answer)> {
+    assert_eq!(files[0].1.matches(typed).count(), 1, "{model}");
+    let answers = |kind: &str, first: &str| {
+        let directory = scratch(&format!("typing-kept/{model}-{kind}"));
+        for (at, (file, text)) in files.iter().enumerate() {
+            std::fs::write(directory.join(file), if at == 0 { first } else { *text }).unwrap();
+        }
+        let file = directory.join(asked);
+        let text = std::fs::read_to_string(&file).unwrap();
+        let state = workspace(&directory);
+        let uri = uri_of(&file);
+        let root = uri_of(&directory).as_str().to_string();
+        let local = |places: &mut Vec<Place>| {
+            for place in places {
+                place.0 = place.0.replace(&root, "");
+            }
+        };
+        fpp_core::run_ref(&state.context, || {
+            (names.iter())
+                .flat_map(|name| {
+                    let found: Vec<(String, Answer)> = (identifiers(&text).iter())
+                        .filter(|identifier| identifier.text == *name)
+                        .map(|identifier| {
+                            let mut is = answer(&state, &uri, &text, identifier.start);
+                            local(&mut is.definition);
+                            local(&mut is.references);
+                            (format!("{name} of line {}", identifier.line + 1), is)
+                        })
+                        .collect();
+                    assert!(!found.is_empty(), "{model}: no `{name}` in {asked}");
+                    found
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+    let typed_answers = answers("typed", files[0].1);
+    let valid_answers = answers("valid", &files[0].1.replace(typed, valid));
+    assert_eq!(typed_answers.len(), valid_answers.len(), "{model}");
+    (typed_answers.into_iter().zip(valid_answers))
+        .map(|((place, is), (_, was))| (place, is, was))
+        .collect()
+}
+
+/// The port names are answered while typed as in the valid text: go to
+/// definition, find references and the whole hover, with the type
+fn assert_ports_kept(model: &str, answers: Vec<(String, Answer, Answer)>) {
+    for (place, is, was) in answers {
+        assert!(!was.definition.is_empty(), "{model}: {place}");
+        assert!(
+            was.hover
+                .as_deref()
+                .is_some_and(|hover| hover.contains(" port) ") && hover.contains(": ")),
+            "{model}: {place}: {:?}",
+            was.hover
+        );
+        assert_eq!(is.definition, was.definition, "{model}: {place}");
+        assert_eq!(is.references, was.references, "{model}: {place}");
+        assert_eq!(is.hover, was.hover, "{model}: {place}");
+    }
+}
+
+const INTERFACE_WITH_A_PORT_IN_ERROR: &str = "\
+module Fw { port Sched }
+module Svc {
+  port Data
+  interface Com {
+    sync input port dataIn: Svc.Data
+    output port dataOut: Svc.Data
+    output port statusOut: Fw.Sched
+    sync input port retIn: S.Data
+  }
+  passive component C { import Com }
+  passive component D {
+    sync input port a: Svc.Data
+    output port b: Svc.Data
+  }
+}
+";
+
+const TOPOLOGY_OF_AN_IMPORTER: &str = "\
+module Svc {
+  instance c: C base id 0x100
+  instance d: D base id 0x200
+  topology T {
+    instance c
+    instance d
+    connections X {
+      c.dataOut -> d.a
+      d.b -> c.dataIn
+      c.statusOut -> c.dataIn
+    }
+  }
+}
+";
+
+/// Close-out F1: a port in error of an interface is left out of the
+/// interface and of what imports it, and takes no other port with it:
+/// the other ports of the importer answer in the interface and at the
+/// connections of a topology in another file
+#[test]
+fn a_port_in_error_of_an_interface_takes_no_other_port_of_the_importer() {
+    let files = [
+        ("a.fpp", INTERFACE_WITH_A_PORT_IN_ERROR),
+        ("t.fpp", TOPOLOGY_OF_AN_IMPORTER),
+    ];
+    let typed = ("retIn: S.Data", "retIn: Svc.Data");
+    let ports = ["dataOut", "dataIn", "statusOut", "a", "b"];
+    let in_topology = while_typed_and_after("interface", &files, typed, "t.fpp", &ports);
+    assert_eq!(in_topology.len(), 6);
+    assert_ports_kept("interface, t.fpp", in_topology);
+    let defined = while_typed_and_after("interface", &files, typed, "a.fpp", &ports);
+    assert_eq!(defined.len(), 5);
+    assert_ports_kept("interface, a.fpp", defined);
+}
+
+const TOPOLOGY_WITH_A_PORT_IN_ERROR: &str = "\
+port P
+active component C1 {
+  output port pOut: [2] P
+  internal port Q(x: U32)
+}
+passive component C2 {
+  sync input port pIn: P
+}
+instance c1: C1 base id 0x100 queue size 10
+instance c2: C2 base id 0x200
+instance c3: C2 base id 0x300
+topology A {
+  instance c1
+  instance c2
+  port a = c1.pOut
+  port b = c2.pIn
+  port c = c1.pO
+}
+topology B {
+  instance c2
+  import A
+  connections X {
+    A.a -> c2.pIn
+  }
+}
+";
+
+/// Close-out F1: a port of a topology that is half typed (`c1.pO`), names
+/// an internal port or an instance that is not in the topology, or is
+/// defined twice, and a connection to such an instance, are left out of
+/// the topology, and the other ports of the topology answer, with their
+/// direction and type
+/// (cells `u0532` and `u1142` of the review of area 1)
+#[test]
+fn a_port_in_error_of_a_topology_takes_no_other_port_of_it() {
+    let port = "port c = c1.pO\n";
+    for (model, typed, valid) in [
+        ("half-typed", port, "port c = c1.pOut\n"),
+        ("internal", "port c = c1.Q\n", "port c = c1.pOut\n"),
+        // (an instance that is not in the topology)
+        ("no-member", "port c = c3.pIn\n", "port c = c1.pOut\n"),
+        (
+            "connection",
+            "connections Y {\n    c1.pOut -> c3.pIn\n  }\n",
+            "connections Y {\n    c1.pOut -> c2.pIn\n  }\n",
+        ),
+    ] {
+        let text = TOPOLOGY_WITH_A_PORT_IN_ERROR.replace(port, typed);
+        let kept = while_typed_and_after(
+            model,
+            &[("a.fpp", &text)],
+            (typed, valid),
+            "a.fpp",
+            &["a", "b"],
+        );
+        assert_eq!(kept.len(), 3, "{model}");
+        assert_ports_kept(model, kept);
+    }
+    // (the second of two ports of one name is the one in error)
+    let twice = TOPOLOGY_WITH_A_PORT_IN_ERROR.replace("port c = c1.pO\n", "port a = c1.pOut\n");
+    let kept = while_typed_and_after(
+        "twice",
+        &[("a.fpp", &twice)],
+        ("  port a = c1.pOut\n}", "}"),
+        "a.fpp",
+        &["b"],
+    );
+    assert_eq!(kept.len(), 1);
+    assert_ports_kept("twice", kept);
+}
+
+const COMPONENT_WITH_A_COMMAND_HALF_TYPED: &str = "\
+module Fw {
+  port Cmd(opCode: U32)
+  port CmdReg(opCode: U32)
+  port CmdResponse(opCode: U32)
+}
+module Svc {
+  port Ping(key: U32)
+  active component C {
+    async command ENABLE(
+    command reg port cmdRegOut
+    command recv port cmdIn
+    command resp port cmdResponseOut
+    async input port pingIn: Svc.Ping drop
+    output port pingOut: [2
+  }
+}
+";
+
+/// Close-out F6: while the parameter list of a command or the size of a
+/// port is half typed (the parser closes `(` and `[` itself), the other
+/// ports of the component are read as written and answer with their type
+#[test]
+fn a_member_half_typed_takes_no_type_of_another_port_of_the_component() {
+    let ports = ["cmdRegOut", "cmdIn", "cmdResponseOut", "pingIn"];
+    let text = COMPONENT_WITH_A_COMMAND_HALF_TYPED;
+    for (model, text, typed) in [
+        (
+            "command",
+            text.replace("pingOut: [2\n", "pingOut: [2] Svc.Ping\n"),
+            ("ENABLE(\n", "ENABLE()\n"),
+        ),
+        (
+            "size",
+            text.replace("ENABLE(\n", "ENABLE()\n"),
+            ("pingOut: [2\n", "pingOut: [2] Svc.Ping\n"),
+        ),
+    ] {
+        let kept = while_typed_and_after(model, &[("a.fpp", &text)], typed, "a.fpp", &ports);
+        assert_eq!(kept.len(), 4, "{model}");
+        for (place, is, _) in &kept {
+            let hover = is.hover.as_deref().unwrap_or_default();
+            assert!(
+                hover.contains(": Fw.Cmd") || hover.contains(": Svc.Ping(key: U32)"),
+                "{place}: {hover}"
+            );
+        }
+        assert_ports_kept(model, kept);
+    }
+}
+
 /// The answers of the review, written out (sections "A1" and "A2" of its
 /// report): what is withheld is the value that the error makes unknown
 #[test]
@@ -582,13 +830,15 @@ fn the_reference_models() {
 }
 
 /// The most answers that the cuts of the reference models may take away
-/// on other lines: what uses the definition that the cut is in (the ports
-/// of a topology whose instance is cut, the connections of a pattern).
-/// The number at the reference pin; with the ports of an instance lost
-/// for an error in its definition (3.A2) it is higher, and so it is when
-/// a name that is cut to a keyword (`parameters` to `param`) is not read
-/// as the name (67 more).
-const REFERENCE_LOST: usize = 1_416;
+/// on other lines: the references that a use in what is cut was (those of
+/// a port at the connections of an instance whose component is cut), and
+/// the answers at what names the definition that the cut is in (the
+/// connections of an instance that is cut in its topology). The number at
+/// the reference pin (`docs/lsp-navigation.md`, "What a name that is half
+/// typed takes away"). It was 1,416 while an importer lost every port for
+/// one port in error of what it imports, and a topology every port for
+/// one of its own (close-out F1).
+const REFERENCE_LOST: usize = 1_054;
 
 /// One use in so many of the reference models is cut: each cut is an
 /// analysis of the workspace
@@ -598,9 +848,10 @@ const REFERENCE_EVERY: usize = 1;
 const FPRIME_EVERY: usize = 10;
 
 /// As [`REFERENCE_LOST`], in the model of F Prime at the commit that
-/// `devtools.yml` checks out. With `typeDemo` cut to the keyword `type`
-/// in the topology of Ref not read as the name, it is 997 higher.
-const FPRIME_LOST: usize = 661;
+/// `devtools.yml` checks out. It was 661 before the fix of close-out F1,
+/// and 997 higher with `typeDemo` cut to the keyword `type` in the
+/// topology of Ref not read as the name.
+const FPRIME_LOST: usize = 311;
 
 /// The model of the Ref deployment of F Prime, as one workspace
 #[test]
