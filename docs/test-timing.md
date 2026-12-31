@@ -63,7 +63,8 @@ on time is not listed.
 | Place | What | Kind | Seventeenth review |
 | --- | --- | --- | --- |
 | `editors/nvim/spec/fpp_spec.lua` `vim.wait(30000, ...)` | attach, diagnostics, completion arrive | hang guard | kept |
-| `editors/emacs/test/fpp-mode-test.el` 60 s loop, `eglot-connect-timeout 30` | the same | hang guard | kept |
+| `editors/emacs/test/fpp-mode-test.el` `fpp-test--limit`: 60 s loop, `eglot-connect-timeout` and `eglot-sync-connect` 30 s | the same, and that the buffer has its server | hang guard | **changed** (close-out review, part 2, F3): by the factor, and the suite is in the `Load` workflow. The server of the buffer was read once after `eglot--connect`, which returns at any output of a process: under load up to 6 of 18 tests found none. They wait for it (`fpp-test--attached`) |
+| `editors/emacs/test/fpp-mode-test.el` `sleep 1` | a server that writes a line and is late with its answer | planted slowness; the test waits for the server, so it passes with any | new |
 | `editors/code/test/e2e/suite.js` `TIMEOUT_MS` 60 s | a condition holds | hang guard | **changed** (A3): times `FPP_TEST_TIME_FACTOR`, as every limit of the tests |
 | `editors/code/test/e2e/suite.js` `fpp.stateMachine.view-source` | was a loop of 50 waits of 100 ms after the close command (5 s), after which the test closed again and took the panel (eighteenth review, finding 4: 1 of 5 runs at a load of 21 to 39) | was a hang guard that was too short | **changed** in round eighteen: the test waits for an event of the tabs after which the source has no tab, under the 60 s guard; the close command is given again only after 15 s without such an event and with the focus read back on the source (a command that closed nothing was seen once in CI on aarch64, cause not found) |
 | `editors/code/test/e2e/suite.js` `pick` (`fpp.select`, `fpp.selectServer`) | was a pause of 1.5 s before keys were sent to a list of the editor, and 5 s for one choice | none | **changed** (review of area 6, A3): the extension asks through `ui` (`editors/code/src/ui.ts`) and the test answers there, by the label of the item; no list is shown. The failure on `main` (`timed out waiting for the setting to be cleared`, twice in 30 pushes) was not reproduced; what the code allows is the dialog of `fpp.stateMachine.export`, which the view opens when its picture arrives, over the list of the next command, and keys sent to a list that is not there. Neither can happen to a question that the editor never shows |
@@ -90,10 +91,11 @@ Every limit of the tests in Rust is read in
 `fpp_lsp_server/tests/support/limits.rs`, every limit of a script in
 `scripts/limits.py`, and both multiply it by `FPP_TEST_TIME_FACTOR` of the
 environment (1 without it). The `Load` workflow runs the tests of the
-developer tools and the self-test of `scripts/lsp-lifecycle-fuzz.py` once
-per pull request under `scripts/under-load.py` (four busy processes per
-processor, factor 8). `scripts/check-timing.py` (CI, with the workflow lint)
-fails on a file with a timing site that this document does not name.
+developer tools, the self-test of `scripts/lsp-lifecycle-fuzz.py` and the
+tests of the Emacs plugin once per pull request under
+`scripts/under-load.py` (four busy processes per processor, factor 8).
+`scripts/check-timing.py` (CI, with the workflow lint) fails on a file with
+a timing site that this document does not name.
 
 | Place | What | Kind | Review of area 6 |
 | --- | --- | --- | --- |

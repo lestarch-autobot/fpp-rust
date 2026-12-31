@@ -24,6 +24,7 @@ on:
       - 'scripts/lsp-lifecycle-fuzz.py'
       - 'scripts/lsp-smoke.py'
       - 'scripts/lsp-fuzz.py'
+      - 'editors/emacs/**'
       - 'docs/test-timing.md'
       - '.github/workflows/load.yml'
   pull_request:
@@ -42,6 +43,7 @@ on:
       - 'scripts/lsp-lifecycle-fuzz.py'
       - 'scripts/lsp-smoke.py'
       - 'scripts/lsp-fuzz.py'
+      - 'editors/emacs/**'
       - 'docs/test-timing.md'
       - '.github/workflows/load.yml'
   workflow_dispatch:
@@ -80,6 +82,10 @@ jobs:
       # Built before the load: the load is for the tests, not the compiler
       - name: Build
         run: cargo test -p fpp_lsp_server --no-run && cargo build --release -p fpp_lsp_server
+      # The packages of the distribution: `purcell/setup-emacs` has no binaries
+      # for aarch64. Its Emacs is one that the plugin declares (29.1 or later)
+      - name: Install Emacs
+        run: sudo apt-get update && sudo apt-get install -y emacs-nox && emacs --version
       - name: The load is there (self-test)
         run: python3 scripts/under-load.py --self-test
       - name: Tests under load
@@ -90,3 +96,6 @@ jobs:
             echo "round $round"
             python3 scripts/under-load.py -- python3 scripts/lsp-lifecycle-fuzz.py --self-test
           done
+      - name: Tests of the Emacs plugin under load
+        working-directory: editors/emacs
+        run: python3 ../../scripts/under-load.py -- emacs --batch -L . -l test/fpp-mode-test.el -f ert-run-tests-batch-and-exit

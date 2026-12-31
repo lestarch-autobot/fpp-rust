@@ -148,12 +148,26 @@
                                 (expand-file-name "target/debug/fpp_lsp_server" fpp-test--repository))))
       (error "No fpp_lsp_server: build it or set $FPP_LSP_SERVER")))
 
+(defun fpp-test--limit (seconds)
+  "SECONDS, times the factor of every limit of the tests.
+See `docs/test-timing.md', `FPP_TEST_TIME_FACTOR'."
+  (* seconds (max 1 (string-to-number (or (getenv "FPP_TEST_TIME_FACTOR") "1")))))
+
 (defun fpp-test--eventually (what probe)
   "Wait until PROBE returns non-nil and return that; WHAT names it."
-  (let ((deadline (+ (float-time) 60)) value)
+  (let ((deadline (+ (float-time) (fpp-test--limit 60))) value)
     (while (and (not (setq value (funcall probe))) (< (float-time) deadline))
       (accept-process-output nil 0.1))
     (or value (error "Timed out waiting for %s" what))))
+
+(defun fpp-test--attached (what &optional before)
+  "Wait until the buffer has a server other than BEFORE and return it.
+Eglot registers a server when it has answered `initialize', and that can be
+after `eglot--connect' has returned: it waits for any output of a process,
+which on a busy machine is not yet the answer.  WHAT names the server."
+  (fpp-test--eventually what (lambda ()
+                               (let ((server (eglot-current-server)))
+                                 (and server (not (eq server before)) server)))))
 
 (defun fpp-test--published (server file)
   "The messages of the diagnostics that SERVER last published for FILE.
@@ -175,8 +189,8 @@ BODY sees `root', and `server' for the buffer of the first file, current."
           (root (funcall fpp-test--directory directory))
           (fpp-lsp-server-path (fpp-test--server))
           (eglot-autoshutdown t)
-          (eglot-sync-connect 30)
-          (eglot-connect-timeout 30)
+          (eglot-sync-connect (fpp-test--limit 30))
+          (eglot-connect-timeout (fpp-test--limit 30))
           (project-find-functions (list (lambda (_dir) (funcall fpp-test--project root))))
           server)
      (unwind-protect
@@ -187,9 +201,8 @@ BODY sees `root', and `server' for the buffer of the first file, current."
            (with-current-buffer (find-file-noselect (expand-file-name (caar ,files) root))
              (should (eq major-mode 'fpp-mode))
              ;; What `M-x eglot' does, without its questions
-             (apply #'eglot--connect (eglot--guess-contact))
-             (setq server (eglot-current-server))
-             (should server)
+             (setq server (apply #'eglot--connect (eglot--guess-contact)))
+             (should (eq (fpp-test--attached "the server of the buffer") server))
              ,@body))
        (ignore-errors (when server (eglot-shutdown server nil 5)))
        (unless (equal root directory) (delete-file (directory-file-name root)))
@@ -214,7 +227,6 @@ the error of the model is published, and `a' is defined where it is written."
   (fpp-test--with-project `(("a.fpp" . ,fpp-test--model) (".fpp-lsp" . "scanWorkspace: true\n"))
     (find-file (expand-file-name "a.fpp" root))
     (should (eq major-mode 'fpp-mode))
-    (setq server (eglot-current-server))
     (should (equal (process-command (jsonrpc--process server))
                    (list fpp-lsp-server-path "--stdio" "--log-level" fpp-lsp-log-level)))
     (let ((file (file-truename buffer-file-name)))
@@ -235,6 +247,25 @@ the error of the model is published, and `a' is defined where it is written."
                              (plist-get end :line) (plist-get end :character))
                        '(1 11 1 12)))))))
 
+(ert-deftest fpp-test-waits-for-a-server-that-answers-late ()
+  "Close-out review, part 2, F3: a server that writes before it has
+answered, as each does on a busy machine.  `eglot--connect' returns then,
+and every test read the server of the buffer at once: there was none."
+  (let* ((directory (make-temp-file "fpp-late-" t))
+         (late (expand-file-name "server" directory))
+         (process-environment (cons (concat "FPP_LSP_SERVER=" late) process-environment)))
+    (unwind-protect
+        (progn
+          (with-temp-file late
+            (insert "#!/bin/sh\necho starting >&2\nsleep 1\nexec "
+                    (shell-quote-argument (let ((process-environment (cdr process-environment)))
+                                            (fpp-test--server)))
+                    " \"$@\"\n"))
+          (set-file-modes late #o755)
+          (fpp-test--with-project `(("a.fpp" . "constant a = 1\n"))
+            (should (eq (eglot-current-server) server))))
+      (delete-directory directory t))))
+
 (ert-deftest fpp-reconnect-reads-the-project-configuration-again ()
   "What the README says to do after a change of `.fpp-lsp': `eglot-reconnect'.
 Without a project nothing is reported; with one, the error is."
@@ -246,7 +277,7 @@ Without a project nothing is reported; with one, the error is."
       (should (memq (fpp-test--published server file) '(none nil)))
       (with-temp-file (expand-file-name ".fpp-lsp" root) (insert "scanWorkspace: true\n"))
       (eglot-reconnect server)
-      (setq server (eglot-current-server))
+      (setq server (fpp-test--attached "the server after the reconnect" server))
       (should (equal (fpp-test--eventually
                       "the error after the reconnect"
                       (lambda () (let ((got (fpp-test--published server file)))
@@ -276,8 +307,7 @@ server after `eglot-reconnect'."
             (with-temp-file (expand-file-name ".fpp-lsp" root) (insert "scanWorkspace: true\n"))
             (should (equal (eglot--current-project) before))
             (eglot-reconnect server)
-            (setq server (eglot-current-server))
-            (should server)
+            (setq server (fpp-test--attached "the server after the reconnect" server))
             (should (equal (fpp-test--eventually
                             "the error after the reconnect"
                             (lambda () (let ((got (fpp-test--published server file)))
@@ -294,9 +324,7 @@ far, here the directory of the file: `M-x eglot' starts the server there."
         (with-temp-file (expand-file-name ".fpp-lsp" root) (insert "scanWorkspace: true\n"))
         (cl-letf (((symbol-function 'y-or-n-p) (lambda (&rest _) t)))
           (call-interactively #'eglot))
-        (should-not (eq (eglot-current-server) server))
-        (setq server (eglot-current-server))
-        (should server)
+        (setq server (fpp-test--attached "the server of the new root" server))
         (should (equal (project-root (eglot--project server)) (file-truename root)))))))
 
 (ert-deftest fpp-mode-leaves-the-project-of-other-commands ()
