@@ -121,6 +121,19 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   Not so through a topology: a topology with an instance that is left
   out is left out, and its ports (`port p = instance.port`) are unknown
   where another topology names them, until the error is repaired.
+  A port in error of an interface, and a port or a connection in error
+  of a topology, is left out alone:
+  the other ports of what imports the interface, and of the topology,
+  answer; and a member that is half typed (`async command ENABLE(`)
+  takes no type from the hover of another port of its component.
+  What one name cut in half still takes away on other lines, measured
+  and bounded by `typing_tests.rs`: 1,054 answers at 816 places of the
+  reference models (was 1,416) and 311 at 196 places of F Prime (was
+  661); all are references on the other lines of the member that holds
+  the cut, uses of the member in error itself, or ports reached through
+  the definition in error (the ports of an instance whose definition
+  holds the cut, those of a topology whose import is cut) (`docs/lsp-navigation.md`, "What a name that is half
+  typed takes away").
 - **A file included at n places answers for each inclusion**: references
   at a definition in it are those of every inclusion, hover names each.
 - **One syntax error for each file and one analysis error are published**,

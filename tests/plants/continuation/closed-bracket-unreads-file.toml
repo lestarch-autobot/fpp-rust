@@ -1,0 +1,9 @@
+what = "an enclosure that holds no definition and that the parser closes (`ENABLE(`) makes the rest of the file text not read: every port of the component loses its type in hover"
+source = "close-out review of unit F, part 1, finding F6 (second half)"
+status = "required"
+owner = "close-out F6"
+file = "fpp_parser/src/parser.rs"
+old = '''Some((from, false)) => elements.borrow_mut().push(from),'''
+new = '''Some((from, false)) => unread = Some(unread.map_or(from, |first| first.min(from))),'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "a_member_half_typed_takes_no_type_of_another_port_of_the_component"]
+expect = ["a_member_half_typed_takes_no_type_of_another_port_of_the_component"]

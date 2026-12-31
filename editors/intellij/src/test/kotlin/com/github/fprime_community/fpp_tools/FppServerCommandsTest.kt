@@ -6,6 +6,7 @@ import com.github.fprime_community.fpp_tools.diagram.DiagramParams
 import com.github.fprime_community.fpp_tools.diagram.FppDiagramService
 import com.github.fprime_community.fpp_tools.settings.FppSettings
 import com.intellij.codeInsight.CodeInsightSettings
+import com.intellij.lang.annotation.HighlightSeverity
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.ActionUiKind
 import com.intellij.openapi.actionSystem.AnActionEvent
@@ -69,6 +70,7 @@ class FppServerCommandsTest : BasePlatformTestCase() {
             root?.let { com.intellij.testFramework.PsiTestUtil.removeContentEntry(module, it) }
             FppSettings.getInstance(project).lspPath = ""
             Files.deleteIfExists(directory.resolve("a.fpp"))
+            Files.deleteIfExists(directory.resolve("part.fppi"))
             Files.deleteIfExists(directory.resolve(".fpp-lsp"))
             Files.deleteIfExists(directory)
         } finally {
@@ -88,8 +90,8 @@ class FppServerCommandsTest : BasePlatformTestCase() {
         error("timed out waiting for $what")
     }
 
-    private fun open(): Pair<VirtualFile, LspClient> {
-        val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory.resolve("a.fpp"))!!
+    private fun open(name: String = "a.fpp"): Pair<VirtualFile, LspClient> {
+        val file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(directory.resolve(name))!!
         // The server is started for the content roots on disk: a light
         // project has none of its own
         // The server runs in the directory of the project, which the light
@@ -179,6 +181,25 @@ class FppServerCommandsTest : BasePlatformTestCase() {
         repeat(2) { kill() }
         eventually("the running server") { project.fppLspClients().firstOrNull() }
         crashes.restart()
+    }
+
+    /**
+     * An included file is the only file open, as when a component of F Prime
+     * is read from its `.fppi`: the server starts for it, and the editor
+     * shows what the server says of it (at the use of `Missing`).
+     */
+    fun testAnIncludedFileIsServed() {
+        Files.writeString(directory.resolve(".fpp-lsp"), "scanWorkspace: true\n")
+        Files.writeString(directory.resolve("a.fpp"), "module M {\n  include \"part.fppi\"\n}\n")
+        Files.writeString(directory.resolve("part.fppi"), "constant part = Missing\n")
+        open("part.fppi")
+        val places = eventually("the diagnostic of the included file") {
+            myFixture.doHighlighting(HighlightSeverity.ERROR)
+                .filter { it.description?.contains("symbol Missing is not defined") == true }
+                .map { it.startOffset to it.endOffset }
+                .takeIf { it.isNotEmpty() }
+        }
+        assertEquals(setOf(16 to 23), places.toSet())
     }
 
     /** One server for all of them: the project of the tests is shared */

@@ -241,7 +241,10 @@ export class FppWebviewPanelManager extends WebviewPanelManager {
         const deselectAll = SelectAllAction.create({ select: false });
         await endpoint.sendAction(deselectAll);
 
-        const msgUpdate = UpdateModelAction.create(graph);
+        // Not animated: the fade of sprotty removes an element of the diagram
+        // before twice when a frame falls just before the end of the
+        // animation. That throws, and the view does nothing more.
+        const msgUpdate = UpdateModelAction.create(graph, { animate: false });
         await endpoint.sendAction(msgUpdate);
         const msgFit = FitToScreenAction.create([]);
         await endpoint.sendAction(msgFit);

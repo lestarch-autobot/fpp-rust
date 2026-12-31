@@ -227,7 +227,7 @@ class FppExtension implements vscode.Disposable {
 
 export async function activate(context: vscode.ExtensionContext) {
     extension = new FppExtension(context);
-    registerDiagramSupport(context, () => extension.client);
+    const diagrams = registerDiagramSupport(context, () => extension.client);
     context.subscriptions.push(
         extension,
         vscode.commands.registerCommand("fpp.restartLsp", async () => {
@@ -344,8 +344,9 @@ export async function activate(context: vscode.ExtensionContext) {
     await extension.initializeClient();
 
     // For the end-to-end test (test/e2e/suite.js): the client that talks to
-    // the server now, which a restart replaces
-    return { client: () => extension.client, ui };
+    // the server now, which a restart replaces, the questions to the user and
+    // the views of the diagrams
+    return { client: () => extension.client, ui, diagrams };
 }
 
 export function deactivate(): Thenable<void> | undefined {

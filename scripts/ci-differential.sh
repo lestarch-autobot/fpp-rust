@@ -61,6 +61,9 @@ cli)
     # The runner of the plants refuses a plant that is not caught, does not
     # apply or does not build
     python3 scripts/plants.py --self-test
+    # A group or shard that selects no plant is an error, and the jobs of
+    # the Plants workflow run every directory of tests/plants
+    python3 scripts/plants.py --check-jobs
     # The launcher of the reference gives the JVM no option from the
     # environment but FPP_REF_JAVA_OPTIONS
     scripts/test-reference-launcher.sh

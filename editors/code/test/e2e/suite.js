@@ -5,6 +5,7 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 const vscode = require("vscode");
+const frames = require("./frames");
 
 // A hang guard, not an expectation: the factor is the one of every limit of
 // the tests (docs/test-timing.md, `FPP_TEST_TIME_FACTOR`)
@@ -67,8 +68,38 @@ exports.run = async function run() {
     assert.match(document.getText(), /port bad: Demo\.Missing/);
     await document.save();
 
+    await included(root);
     await commands(root, uses);
 };
+
+/**
+ * An included file (`.fppi`) is served as a `.fpp` file is: the server
+ * reports on the text in the editor, which is not on the disk, and answers.
+ */
+async function included(root) {
+    const part = vscode.Uri.file(path.join(root, "part.fppi"));
+    const document = await vscode.workspace.openTextDocument(part);
+    assert.strictEqual(document.languageId, "fpp", "an included file is FPP");
+    await vscode.window.showTextDocument(document, { preview: false });
+    const reported = () => vscode.languages.getDiagnostics(part).map((d) => [d.range.start.line, d.message]);
+    const port = document.getText().indexOf("Tick");
+    const replace = async (from, to) => {
+        const edit = new vscode.WorkspaceEdit();
+        edit.replace(part, new vscode.Range(0, port, 0, port + from.length), to);
+        assert.ok(await vscode.workspace.applyEdit(edit));
+    };
+    await replace("Tick", "Gone");
+    await eventually("the diagnostic of the included file", () => reported().length > 0);
+    assert.deepStrictEqual(reported(), [[0, "symbol Gone is not defined"]]);
+    await replace("Gone", "Tick");
+    await eventually("no diagnostic of the included file", () => reported().length === 0);
+    const hovers = await vscode.commands.executeCommand(
+        "vscode.executeHoverProvider", part, new vscode.Position(0, port + 1)
+    );
+    assert.match(hovers.flatMap((h) => h.contents).map((c) => c.value || c).join("\n"), /A demo port/);
+    await vscode.commands.executeCommand("workbench.action.files.revert");
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+}
 
 /**
  * An accepted completion writes the name (seventeenth review, finding 3):
@@ -235,6 +266,102 @@ async function commands(root, uses) {
     };
     record();
 
+    // The view of components and topologies: what the extension sends to it
+    // and what it answers, from its first message on
+    const { panels, stateMachine } = api.diagrams;
+    const toView = [];
+    const fromView = [];
+    const createEndpoint = panels.createEndpoint.bind(panels);
+    panels.createEndpoint = (identifier) => {
+        const endpoint = createEndpoint(identifier);
+        const send = endpoint.sendAction.bind(endpoint);
+        endpoint.sendAction = (action) => {
+            toView.push(action);
+            return send(action);
+        };
+        for (const kind of ["computedBounds", "viewportResult", "exportSvg"]) {
+            endpoint.addActionHandler(kind, (action) => { fromView.push(action); });
+        }
+        return endpoint;
+    };
+    const ofKind = (actions, kind) => actions.filter((action) => action.kind === kind);
+    /**
+     * The view of the diagram, active, with its last drawing done: a model is
+     * sent to be measured, comes back, is laid out, sent to be drawn and
+     * fitted, and the view does what is sent later after that: it says where
+     * it looks. The view measures the last of two models that come together,
+     * so not each is answered.
+     */
+    const settled = async () => {
+        const [endpoint] = panels.endpoints;
+        await eventually("the drawing of the diagram", () => {
+            const last = ofKind(toView, "requestBounds").pop();
+            const measured = ofKind(fromView, "computedBounds");
+            return last && measured.some((action) => action.responseId === last.requestId)
+                && ofKind(toView, "updateModel").length === measured.length;
+        });
+        endpoint.webviewContainer.reveal(undefined, false);
+        await eventually("the active view", () => endpoint.webviewContainer.active);
+        await looksAt(endpoint);
+        return endpoint;
+    };
+    /**
+     * The last change from one diagram to another ends whatever the time of a
+     * frame is. The fade of sprotty removes an element of the old diagram
+     * when the eased time is 1, and again in the next frame when the time was
+     * not yet 1: that threw, and the view did nothing more (seen in 1 of
+     * about 20 runs of this file).
+     */
+    const endsAtAnyFrame = async () => {
+        const updates = ofKind(toView, "updateModel").map((action) => JSON.parse(JSON.stringify(action)));
+        const shown = (update) => update.newRoot.children.map((child) => child.id).join();
+        const to = updates.pop();
+        const from = updates.reverse().find((update) => shown(update) !== shown(to));
+        assert.ok(from, "two diagrams were drawn");
+        const times = [0, 249.9999999999, 266.6];
+        // The frames are those at which the animation does fail
+        await assert.rejects(frames.update(from.newRoot, { ...to, animate: true }, times), /No such child/);
+        assert.ok(await frames.update(from.newRoot, to, times), "the change of the diagram ends");
+    };
+    /** Where the view looks: what is in its middle, and how large. */
+    const looksAt = async (endpoint) => {
+        const requestId = `test_${fromView.length}`;
+        await endpoint.sendAction({ kind: "getViewport", requestId });
+        const { viewport: { scroll, zoom }, canvasBounds } = await eventually("the viewport", () =>
+            fromView.find((action) => action.responseId === requestId));
+        return {
+            x: scroll.x + canvasBounds.width / zoom / 2, y: scroll.y + canvasBounds.height / zoom / 2, zoom,
+        };
+    };
+    const near = (a, b) => ["x", "y", "zoom"].every((key) => Math.abs(a[key] - b[key]) < 0.01);
+    /**
+     * Look elsewhere, give the command, and the view looks at `expected`,
+     * given where it looked when the diagram was drawn.
+     */
+    const looksAfter = async (command, expected) => {
+        const endpoint = await settled();
+        const first = await looksAt(endpoint);
+        assert.ok(Math.abs(first.zoom - 1) > 0.01, "the fitted diagram is not of its own size");
+        await endpoint.sendAction({
+            kind: "viewport", elementId: panels.sGraph.id, animate: false,
+            newViewport: { scroll: { x: 500, y: 700 }, zoom: 0.3 },
+        });
+        const away = await looksAt(endpoint);
+        assert.ok(!near(away, first) && !near(away, expected(first)), "the view looks elsewhere");
+        await inPanel(command);
+        await eventually(`the view after ${command}`, async () => near(await looksAt(endpoint), expected(first)));
+    };
+
+    // The view of state machines: how its picture is drawn, which it answers
+    // to `fit` and to `setViewport`
+    const transforms = [];
+    const transformAfter = async (act) => {
+        transforms.length = 0;
+        await act();
+        await eventually("the view of the state machine", () => transforms.length > 0);
+        return transforms[0];
+    };
+
     const cases = {
         // Asks the server to read the project again: the server answers
         "fpp.reload": async () => {
@@ -319,6 +446,7 @@ async function commands(root, uses) {
             });
             assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
             assert.strictEqual(webviews().length, 1);
+            await settled();
         },
         // In the same panel, the model of the component that holds the cursor
         // (5.F6: a panel with nothing in it, which counting panels passed)
@@ -332,6 +460,7 @@ async function commands(root, uses) {
                 assert.strictEqual(drawn.params.kind, "component");
                 assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
                 assert.strictEqual(webviews().length, 1);
+                await settled();
             };
             await opened(6, "Demo.Whole");
             await opened(6, "Demo.Whole", uses);
@@ -339,9 +468,11 @@ async function commands(root, uses) {
             sent = [];
             await run("fpp.diagram.open", vscode.Uri.file(path.join(root, "whole.fpp")));
             await answered("fpp/diagram", (p) => p.name === "Only.Alone");
+            await settled();
             // No element: a message, and nothing is drawn
             await inPanel("fpp.diagram.open", vscode.Uri.file(path.join(root, "defs.fpp")));
             await opened(6, "Demo.Whole");
+            await endsAtAnyFrame();
         },
         // The model is asked again, with the ports that nothing connects, and back
         "fpp.diagram.toggle-unused-ports": async () => {
@@ -349,15 +480,26 @@ async function commands(root, uses) {
             await run("fpp.diagram.toggle-unused-ports");
             const drawn = await answered("fpp/diagram", (p) => p.hideUnusedPorts === false);
             assert.strictEqual(drawn.params.name, "Demo.Whole");
+            await settled();
             sent = [];
             await run("fpp.diagram.toggle-unused-ports");
             await answered("fpp/diagram", (p) => p.hideUnusedPorts === true);
+            await settled();
         },
-        // These three act inside the panel and ask the server nothing: they
-        // run, the panel stays, and the server is asked nothing
-        "fpp.diagram.fit": async () => inPanel("fpp.diagram.fit"),
-        "fpp.diagram.center": async () => inPanel("fpp.diagram.center"),
-        "fpp.diagram.export": async () => inPanel("fpp.diagram.export"),
+        // These three act inside the panel and ask the server nothing. The
+        // view says where it looks: the whole diagram, as when it was drawn
+        "fpp.diagram.fit": async () => looksAfter("fpp.diagram.fit", (first) => first),
+        // The middle of the diagram in its own size
+        "fpp.diagram.center": async () => looksAfter("fpp.diagram.center", (first) => ({ ...first, zoom: 1 })),
+        "fpp.diagram.export": async () => {
+            await settled();
+            await inPanel("fpp.diagram.export");
+            const { svg } = await eventually("the picture of the component", () => ofKind(fromView, "exportSvg")[0]);
+            assert.ok(svg.endsWith("</svg>"), svg);
+            for (const word of ["Whole", "tick"]) {
+                assert.ok(shownIn(svg).includes(word), `${word} in ${svg}`);
+            }
+        },
         // The state machine view: Mermaid text from the server. The view and
         // the server answer in either order, by the machine: here the text is
         // there first, always, because it is asked before the view is opened.
@@ -413,12 +555,33 @@ async function commands(root, uses) {
             const flat = await answered("fpp/diagram", (p) => p.transitionActionMode === "flattened");
             assert.strictEqual(flat.params.name, "Demo.Blink");
             // Each drawing has its own id, so the old picture is not this one
-            await picture("the picture in the other mode", (svg) => svg !== before);
+            const other = await picture("the picture in the other mode", (svg) => svg !== before);
             sent = [];
             await run("fpp.stateMachine.toggle-action-mode");
             await answered("fpp/diagram", (p) => p.transitionActionMode === "uml");
+            await picture("the picture in the first mode", (svg) => svg !== other);
         },
-        "fpp.stateMachine.fit": async () => inPanel("fpp.stateMachine.fit"),
+        // Moved and enlarged, the picture is back to the whole of the view
+        "fpp.stateMachine.fit": async () => {
+            const { webview } = stateMachine.panel;
+            const answers = webview.onDidReceiveMessage((message) => {
+                if (message.type === "viewport") {
+                    transforms.push(message.transform);
+                }
+            });
+            try {
+                const view = { scale: 2, x: 30, y: 40 };
+                assert.strictEqual(
+                    await transformAfter(() => webview.postMessage({ type: "setViewport", view })),
+                    "matrix(2, 0, 0, 2, 30, 40)"
+                );
+                assert.strictEqual(
+                    await transformAfter(() => inPanel("fpp.stateMachine.fit")), "matrix(1, 0, 0, 1, 0, 0)"
+                );
+            } finally {
+                answers.dispose();
+            }
+        },
         // The view answers with its picture and the editor asks where to
         // save it: closing that dialog writes nothing
         "fpp.stateMachine.export": async () => {
@@ -462,13 +625,16 @@ async function commands(root, uses) {
             return await eventually(what, async () => {
                 await run("fpp.stateMachine.export");
                 const svg = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
-                const words = svg.replace(/<style[^]*?<\/style>/g, "").replace(/<[^>]*>/g, " ").split(/\s+/);
                 return svg.endsWith("</svg>") && matches(svg)
-                    && ["Off", "On", "toggle", "light"].every((word) => words.includes(word)) && svg;
+                    && ["Off", "On", "toggle", "light"].every((word) => shownIn(svg).includes(word)) && svg;
             });
         } finally {
             api.ui.showSaveDialog = closed;
         }
+    }
+    /** The words that are written in a picture. */
+    function shownIn(svg) {
+        return svg.replace(/<style[^]*?<\/style>/g, "").replace(/<[^>]*>/g, " ").split(/\s+/);
     }
     async function inPanel(command, ...args) {
         const panels = webviews().length;

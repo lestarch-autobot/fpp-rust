@@ -151,9 +151,7 @@ impl<'ast> Visitor<'ast> for CheckInterfaceDefs<'ast> {
         a: &mut Self::State,
         node: &'ast SpecInterfaceImport,
     ) -> ControlFlow<Self::Break> {
-        if !a.takes_all_of(node.interface.id()) {
-            return ControlFlow::Continue(());
-        }
+        a.takes_the_members_of(node.interface.id());
         match a.get_interface_symbol(node.interface.id()) {
             Ok(Some(Symbol::Interface(definition))) => {
                 if let Some(interface) = a.interface.as_mut()

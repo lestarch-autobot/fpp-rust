@@ -1,6 +1,6 @@
 what = "diagram default commands gone"
 source = "review of area 5, test strength"
-status = "pending"
+status = "required"
 owner = "WP-15/16 (editors)"
 file = "editors/code/src/diagram/index.ts"
 old = '''vscode.commands.registerCommand("fpp.diagram.fit",

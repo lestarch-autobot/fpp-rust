@@ -1,6 +1,6 @@
 what = "a .fppi file does not start the server"
 source = "review of area 5, test strength"
-status = "pending"
+status = "required"
 owner = "WP-15/16 (editors)"
 file = "editors/intellij/src/main/kotlin/com/github/fprime_community/fpp_tools/FppLspServerProvider.kt"
 old = '''        if (file.extension == "fpp" || file.extension == "fppi") {'''

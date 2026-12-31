@@ -11,9 +11,11 @@ use fpp_scala::hash::{case_object_hash, string_hash};
 use indexmap::IndexMap;
 use std::collections::{BTreeMap, VecDeque};
 
-/// Check that connection instances are legal
-fn check_connection_instances(t: &Topology) -> SemanticResult {
-    let check_connection = |c: &Connection| -> SemanticResult {
+/// Check that connection instances are legal. A connection in error is
+/// left out of the topology of an analysis that goes on past its errors
+/// ([`Analysis::keeps_in_topology`]).
+fn check_connection_instances(a: &Analysis, t: &mut Topology) -> SemanticResult {
+    let check_connection = |t: &Topology, c: &Connection| -> SemanticResult {
         let from_instance = &c.from.port.interface_instance;
         let to_instance = &c.to.port.interface_instance;
         t.look_up_instance_at(from_instance, c.from.loc)?;
@@ -23,20 +25,35 @@ fn check_connection_instances(t: &Topology) -> SemanticResult {
     // The maps and sets of a topology are Scala hashed collections: the
     // functions of this module visit them in the order of the reference
     // (ResolvePartiallyNumbered.scala)
+    let mut in_error = Vec::new();
     for c in string_map_values(&t.connection_map).into_iter().flatten() {
-        check_connection(c)?;
+        if !a.keeps_in_topology(check_connection(t, c))? {
+            in_error.push((c.from.loc, c.to.loc));
+        }
+    }
+    if !in_error.is_empty() {
+        for connections in t.connection_map.values_mut() {
+            connections.retain(|c| !in_error.contains(&(c.from.loc, c.to.loc)));
+        }
     }
     Ok(())
 }
 
-/// Check that connection instances are legal
-fn check_port_instances(t: &Topology) -> SemanticResult {
-    let check_port = |i: &TopologyPort| -> SemanticResult {
+/// Check that the instances of the ports are legal. A port in error is
+/// left out, as a connection is.
+fn check_port_instances(a: &Analysis, t: &mut Topology) -> SemanticResult {
+    let check_port = |t: &Topology, i: &TopologyPort| -> SemanticResult {
         t.look_up_instance_at(&i.pii.interface_instance, i.get_underlying_port_loc())?;
         Ok(())
     };
+    let mut in_error = Vec::new();
     for port in string_map_values(&t.port_map) {
-        check_port(port)?;
+        if !a.keeps_in_topology(check_port(t, port))? {
+            in_error.push(port.node.clone());
+        }
+    }
+    for node in in_error {
+        t.remove_port(&node);
     }
     Ok(())
 }
@@ -192,8 +209,8 @@ fn resolve_instances(a: &Analysis, t: &mut Topology) {
 pub fn resolve(a: &Analysis, t: &mut Topology) -> SemanticResult {
     compute_transitive_imports(a, t);
     resolve_instances(a, t);
-    check_port_instances(t)?;
-    check_connection_instances(t)?;
+    check_port_instances(a, t)?;
+    check_connection_instances(a, t)?;
     resolve_interfaces_to_component_instances(a, t)?;
     resolve_imported_connections(a, t);
     resolve_patterns(a, t)?;

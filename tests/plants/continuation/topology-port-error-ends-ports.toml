@@ -1,0 +1,9 @@
+what = "a port or a connection in error of a topology ends its resolution: every other port of the topology is without direction and type"
+source = "close-out review of unit F, part 1, finding F1 (topology; cells u0532, u1142 of area 1)"
+status = "required"
+owner = "close-out F1"
+file = "fpp_analysis/src/analysis.rs"
+old = '''Err(error) if self.goes_on_past_errors() => {'''
+new = '''Err(error) if self.goes_on_past_errors() && self.goes_on.is_none() => {'''
+test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "a_port_in_error_of_a_topology_takes_no_other_port_of_it"]
+expect = ["a_port_in_error_of_a_topology_takes_no_other_port_of_it"]

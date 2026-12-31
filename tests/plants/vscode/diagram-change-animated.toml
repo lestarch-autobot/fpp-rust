@@ -1,0 +1,9 @@
+what = "a change of the diagram is animated, which can stop the view for good"
+source = "found by the test of fpp.diagram.fit, close-out review of unit F, part 2, F1"
+status = "required"
+owner = "WP-15/16 (editors)"
+file = "editors/code/src/diagram/manager.ts"
+old = '''UpdateModelAction.create(graph, { animate: false })'''
+new = '''UpdateModelAction.create(graph)'''
+test = ["sh", "-c", "yarn -s compile && yarn -s build && yarn -s test:smoke && yarn -s test:grammar && xvfb-run -a yarn -s test:e2e"]
+cwd = "editors/code"

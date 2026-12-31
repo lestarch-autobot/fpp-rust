@@ -6,7 +6,11 @@
  *   `{ type: 'render', text, layout? }` — render Mermaid source (ELK layout is
  *                                         embedded in the source frontmatter);
  *                                         `layout` only syncs the gear dropdowns
- *   `{ type: 'fit' }`                   — reset pan/zoom to fit
+ *   `{ type: 'fit' }`                   — reset pan/zoom to fit; reply with
+ *                                         `{ type: 'viewport', transform }`,
+ *                                         what the picture is drawn with then
+ *   `{ type: 'setViewport', view }`     — pan/zoom to `{ scale, x, y }`; the
+ *                                         same reply
  *   `{ type: 'export' }`                — reply with `{ type: 'exportSvg', svg }`
  *
  * Rendering is pure DOM manipulation (no `eval`), satisfying the webview CSP.
@@ -377,6 +381,12 @@ function fit(): void {
     applyTransform();
 }
 
+/** Tell the host how the picture is drawn now, as the browser has it. */
+function postViewport(): void {
+    const transform = currentSvg ? getComputedStyle(currentSvg).transform : null;
+    vscode.postMessage({ type: 'viewport', transform });
+}
+
 /** How fast the wheel zooms; smaller = gentler. */
 const ZOOM_SENSITIVITY = 0.0015;
 
@@ -619,6 +629,12 @@ window.addEventListener('message', (event: MessageEvent) => {
             break;
         case 'fit':
             fit();
+            postViewport();
+            break;
+        case 'setViewport':
+            Object.assign(view, msg.view);
+            applyTransform();
+            postViewport();
             break;
         case 'export':
             exportSvg();
