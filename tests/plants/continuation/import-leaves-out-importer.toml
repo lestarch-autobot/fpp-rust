@@ -1,18 +1,14 @@
-what = "an importer of an interface with a member left out is left out whole: every other port of it is unknown"
+what = "an importer of an interface with a member left out takes no member of it: every other port of the importer is unknown"
 source = "close-out review of unit F, part 1, finding F1 (interface)"
 status = "required"
 owner = "close-out F1"
-file = "fpp_analysis/src/analysis.rs"
-old = '''        if !self.left_out_in(defined) {
-            return;
+file = "fpp_analysis/src/passes/check_component_defs.rs"
+old = '''        a.takes_the_members_of(node.interface.id());
+'''
+new = '''        a.takes_the_members_of(node.interface.id());
+        if (a.use_def_map.get(&node.interface.id())).is_some_and(|defined| !a.has_all_of(defined)) {
+            return ControlFlow::Continue(());
         }
-        let mut around = self.members.visited.last().copied();'''
-new = '''        if !self.left_out_in(defined) {
-            return;
-        }
-        if let Some(user) = self.members.visited.last().copied() {
-            self.leave_out(user);
-        }
-        let mut around = self.members.visited.last().copied();'''
+'''
 test = ["cargo", "test", "-p", "fpp_lsp_server", "--bins", "a_port_in_error_of_an_interface_takes_no_other_port_of_the_importer"]
 expect = ["a_port_in_error_of_an_interface_takes_no_other_port_of_the_importer"]
