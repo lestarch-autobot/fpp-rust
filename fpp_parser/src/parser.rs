@@ -80,6 +80,11 @@ pub struct TextNotRead {
     /// closed where the parser could go on, not where the writer will
     /// close it
     pub from: Vec<Span>,
+    /// The bracket of each enclosure that is closed where the parser could
+    /// go on and that holds no definition (`(` and `[`): the element of
+    /// the bracket lacks what the text will say there, and the definitions
+    /// after it are in the definitions that the finished text has them in
+    pub elements: Vec<Span>,
     /// An error is left that no name and no closed enclosure repairs (or
     /// a character that is no token): the element of the error is not in
     /// the result, so what the text defines is not all there
@@ -147,11 +152,17 @@ pub fn parse_with_missing_name<T>(
     // Where the text that is not read as written starts
     let mut unread: Option<BytePos> = None;
     let mut goes_on = false;
+    // The brackets of the enclosures closed here that hold no definition
+    let elements: std::cell::RefCell<Vec<BytePos>> = Default::default();
     let to_the_end = |from: Option<BytePos>, errors: Vec<BytePos>, goes_on: bool| {
         let end = content.len() as BytePos;
         let error_left = !errors.is_empty();
         TextNotRead {
             goes_on,
+            elements: (elements.borrow().iter())
+                .filter(|at| from.is_none_or(|from| **at < from))
+                .map(|at| Span::new(source_file, (*at).min(end), 0, include_span))
+                .collect(),
             errors: (errors.into_iter())
                 .map(|at| Span::new(source_file, at.min(end), 0, include_span))
                 .collect(),
@@ -317,7 +328,10 @@ pub fn parse_with_missing_name<T>(
                         .map(|(kind, _)| token(*kind, None))
                 };
                 let eol = || line_ends.then(|| token(TokenKind::Eol, None));
-                let from = Some(open[open.len() - closed].1);
+                // (only an enclosure in braces holds definitions)
+                let holds = (open.iter().rev().take(closed))
+                    .any(|(kind, _)| *kind == TokenKind::RightCurly);
+                let from = Some((open[open.len() - closed].1, holds));
                 attempts.push((
                     true,
                     from,
@@ -328,6 +342,9 @@ pub fn parse_with_missing_name<T>(
                 if closed == 1 {
                     let both = [name()].into_iter().chain(closers()).chain([name()]);
                     attempts.push((true, from, both.chain(eol()).collect()));
+                    // (`port p: [2`: the size is written, the type is not)
+                    let after = closers().chain([name()]);
+                    attempts.push((true, from, after.chain(eol()).collect()));
                 }
             }
             for (named, closed_from, attempt) in attempts {
@@ -345,8 +362,12 @@ pub fn parse_with_missing_name<T>(
                     // goes on there, with definitions that are not read)
                     goes_on |=
                         (tokens[place + count..].iter()).all(|token| token.kind == TokenKind::Eol);
-                    if let Some(from) = closed_from {
-                        unread = Some(unread.map_or(from, |first| first.min(from)));
+                    match closed_from {
+                        Some((from, true)) => {
+                            unread = Some(unread.map_or(from, |first| first.min(from)));
+                        }
+                        Some((from, false)) => elements.borrow_mut().push(from),
+                        None => {}
                     }
                     if named {
                         names.push(tokens[place].span);

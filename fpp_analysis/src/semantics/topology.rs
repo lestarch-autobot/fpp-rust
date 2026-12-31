@@ -208,7 +208,17 @@ impl Topology {
         Ok(())
     }
 
-    /// Give back the memory that building the maps of the connections left
+    /// Take a port in error out of the topology
+    /// ([`crate::Analysis::keeps_in_topology`])
+    pub(crate) fn remove_port(&mut self, node: &Arc<ast::SpecTopPort>) {
+        self.ports.retain(|port| !Arc::ptr_eq(port, node));
+        let name = &node.name.data;
+        if (self.port_map.get(name)).is_some_and(|port| Arc::ptr_eq(&port.node, node)) {
+            self.port_map.shift_remove(name);
+            self.port_interface.port_map.shift_remove(name);
+        }
+    }
+
     /// unused. A topology holds the connections of every topology it
     /// imports with its own numbering of their ports, as in the reference,
     /// so a chain of n imports holds n^2 / 2 entries: what each entry takes

@@ -353,6 +353,50 @@ The identifiers are chosen by a hash of a fixed seed, the path of the file
 and the index of the identifier (`chosen`), the same on every run and
 platform.
 
+### What a name that is half typed takes away
+
+A member in error is left out alone. An interface with a port in error is
+without that port, and so is what imports it: the other ports of the
+importer answer (`Analysis::takes_the_members_of`; the importer holds a
+member left out, so it has no diagram and what follows from the missing
+port is not published). A topology with a port in error (`port c = c1.pO`,
+an internal port, a port defined twice, a port of an instance that is not
+in the topology) or with a connection to such an instance is without that
+port or connection and keeps the others, with their direction and type
+(`Analysis::keeps_in_topology`, asked where the ports are resolved and
+where the instances of ports and connections are checked). The compiler
+tools end at the first of these errors, as the reference does.
+An enclosure that holds no definition and that the parser closes itself
+(`async command ENABLE(`, `port p: [2`) is the element of one member: the
+members after it are read as written and stay in the analysis, so a port
+of the component keeps its type in hover (`TextNotRead::elements`); only
+the diagnostics of the analysis from the bracket on are withheld, as
+`fpp-check` reports the syntax error alone. `typing_tests.rs` has the
+models of the close-out review (F1, F6).
+
+What is still lost on other lines while one name is cut in half
+(`typing_tests.rs`: each chosen use, every identifier of its file, three
+answers each; never another answer than that of the valid text):
+
+| Corpus | Bound (`typing_tests.rs`) | Places | References only | References and hover | Definition, references and hover |
+| --- | --- | --- | --- | --- | --- |
+| reference models (`the_reference_models`) | `REFERENCE_LOST` = 1,054 (was 1,416) | 816 | 627 | 140 | 49 |
+| F Prime (`the_ref_deployment_of_f_prime`) | `FPRIME_LOST` = 311 (was 661) | 196 | 133 | 11 | 52 |
+
+The remainder is of three kinds, none outside what the cut name is part
+of. *References only*: the member that holds the cut has more lines (a
+connection graph), and the uses on its other lines are no longer in the
+lists of references of what they name. *References and hover*: the
+place names the member in error itself (`pOut` where `output port pOut:
+[numPorts] P` has its size cut: at `match pOut with pIn` and at each
+connection of an instance of the component). *All three*: the place
+is a port that is reached through the definition in error: a port of an
+instance whose definition holds the cut (`instance framer: ... queue size
+ComCcsdsConfig.Queue`; the instance is left out, so `framer.dataIn` in a
+connection names no port), a port of an instance whose name in the
+topology is cut (`instance c3` for `c3_s`: `port p = c3_s.pOut` is the
+port in error), and a port of a topology whose import is cut.
+
 ### Every stage, and every place that asks about a failed item
 
 The fourteenth review found three stages outside the rule (a port matching
@@ -462,14 +506,14 @@ after a member of a component that failed). They are under it now:
   reference refuses what the review took for their valid form.
 
 The places of the code that still ask whether an item failed, each with
-its reason (`git grep -n "left_out_in\|has_all_of\|takes_all_of\|what_is_left_out\|goes_on_past_errors()\|\.skip(\""`):
+its reason (`git grep -n "left_out_in\|has_all_of\|takes_the_members_of\|what_is_left_out\|goes_on_past_errors()\|\.skip(\""`):
 
 | Place | Asks | Why it is not the rule itself |
 | --- | --- | --- |
 | `Analysis::member`, `leave_out`, `after_pass` (`leave_out_what_depends`) | the set of members left out | they are the rule |
 | `Analysis::left_out_in`, `has_all_of`, `has_all_of_topology`, `is_inside_what_is_left_out`, `is_by_what_is_left_out`, `member_of` | the same set, for a caller | the one reading of the set; the rows below are its callers |
 | `Analysis::uses_what_holds_one_left_out`, asked by `member` | whether the member uses a definition that holds a member left out | part of the rule: it decides whether the member's errors are published |
-| `Analysis::takes_all_of`, called where a component and an interface import an interface | whether the imported interface holds a member left out | an import copies the members of the interface as a whole within one pass, before `after_pass` runs; the importer is left out through `leave_out`, so its users follow by the rule |
+| `Analysis::takes_the_members_of`, called where a component and an interface import an interface | whether the imported interface holds a member left out | an import copies the members that the interface has within one pass, before `after_pass` runs: the importer is without the member left out, as the interface is, and is marked as holding one left out (`hold_one_left_out`), so what is made from it as a whole is absent and what follows from the missing member is not published. It is not left out: its other ports answer (close-out F1) |
 | `expand_templates.rs` | whether the template holds a member left out | an expansion copies the body as a whole; a copy of a body with a member left out would enter names that no pass went through |
 | `check_state_machine_semantics.rs` | whether the state machine holds a member left out | the typed checks walk the whole machine (transition graph, reachability): without a member they would report what the valid model does not |
 | `check_component_defs.rs` (`left_out_in` before `complete`) | whether the component holds a member left out | what `complete` reports then (a missing port, an unmatched matching) may follow from the member: it is marked as a consequence, not published |
