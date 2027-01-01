@@ -279,6 +279,8 @@ mod protocol_detail_tests;
 #[cfg(test)]
 mod typing_tests;
 #[cfg(test)]
+mod unexpanded_template_tests;
+#[cfg(test)]
 mod unrelated_error_tests;
 mod workspace_tests;
 

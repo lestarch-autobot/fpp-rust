@@ -365,6 +365,13 @@ impl<'ast> UseAnalysisPass<'ast> for FinalizeConstantExprs<'ast> {
             a.skip("the type of a template parameter");
             return ControlFlow::Continue(());
         };
+        if a.placeholders.contains(&value.node_id) {
+            if let Some(v) = crate::unexpanded_templates::placeholder_value(&ty) {
+                a.assign_type(value.node_id, ty);
+                a.assign_value(value.node_id, v);
+            }
+            return ControlFlow::Continue(());
+        }
         let Some(v) = a.value_map.get(&value.node_id).cloned() else {
             a.skip("the value of a template argument");
             return ControlFlow::Continue(());

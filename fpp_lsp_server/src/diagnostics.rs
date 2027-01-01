@@ -408,6 +408,11 @@ pub fn analysis_starts() {
     OF_THE_ANALYSIS.take();
 }
 
+/// Whether the analysis on this thread has reported an error
+pub fn error_is_reported() -> bool {
+    ERROR_REPORTED.get()
+}
+
 /// Whether the analysis on this thread, which has done `work`, has done
 /// [`WORK_AFTER_FIRST_ERROR`] since its first error
 /// (`Analysis::stop_after_error`)

@@ -88,6 +88,12 @@ impl<'ast> UseAnalysisPass<'ast> for CheckExprTypes<'ast> {
 
         // Visit the literal value
         visit_template_arg(self, a, arg)?;
+        if a.placeholders.contains(&value.node_id) {
+            if let Some(ty) = a.type_map.get(&param_def.type_name.node_id).cloned() {
+                a.assign_type(value.node_id, ty);
+            }
+            return ControlFlow::Continue(());
+        }
 
         // Make sure the value can be converted into the type in the template
         let (Some(value_ty), Some(param_ty)) = (
@@ -135,6 +141,17 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
         self.super_.visit(self, a, node)
     }
 
+    fn visit_trans_units(
+        &self,
+        a: &mut Self::State,
+        i: impl Iterator<Item = &'ast fpp_ast::TransUnit>,
+    ) -> ControlFlow<Self::Break> {
+        let mut i = i;
+        let result = i.try_for_each(|tu| self.visit_trans_unit(a, tu));
+        crate::errors::types_are_checked();
+        result
+    }
+
     fn visit_def_array(
         &self,
         a: &mut Self::State,
@@ -142,7 +159,10 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
     ) -> ControlFlow<Self::Break> {
         self.super_visit(a, Node::DefArray(node))?;
         Self::emit_error(Self::convert_node_to_numeric(a, &node.size));
-        Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
+        // (the default value of a type is not a check of a template)
+        if a.trial_expansions.is_empty() {
+            Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
+        }
 
         ControlFlow::Continue(())
     }
@@ -193,7 +213,10 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
         node: &'ast DefStruct,
     ) -> ControlFlow<Self::Break> {
         self.super_visit(a, Node::DefStruct(node))?;
-        Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
+        // (the default value of a type is not a check of a template)
+        if a.trial_expansions.is_empty() {
+            Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
+        }
 
         ControlFlow::Continue(())
     }

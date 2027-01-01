@@ -26,6 +26,8 @@
 
 mod analysis;
 mod errors;
+mod unexpanded_templates;
+pub use unexpanded_templates::check_unexpanded_templates;
 pub mod used_symbols;
 pub use used_symbols::UsedSymbols;
 

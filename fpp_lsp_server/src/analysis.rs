@@ -1156,6 +1156,22 @@ impl GlobalState {
                         {
                             let _ =
                                 fpp_analysis::check_semantics(&mut analysis, asts.iter().collect());
+                            // What no compiler tool reports: an error in a
+                            // template that the model never expands. It is
+                            // looked for in a model without another error.
+                            if !crate::diagnostics::error_is_reported() {
+                                let errors =
+                                    fpp_analysis::check_unexpanded_templates(&mut asts, |trial| {
+                                        trial.bound_hash_work(
+                                            crate::diagnostics::WORK_AFTER_FIRST_ERROR,
+                                        )
+                                    });
+                                for error in errors {
+                                    // (one error is published of an analysis)
+                                    crate::diagnostics::analysis_starts();
+                                    error.emit();
+                                }
+                            }
                         }
                     }));
                     crate::diagnostics::analysis_ends();

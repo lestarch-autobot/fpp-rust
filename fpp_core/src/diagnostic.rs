@@ -172,6 +172,11 @@ impl Diagnostic {
         self
     }
 
+    /// The place that the diagnostic is about
+    pub fn span(&self) -> Span {
+        self.span
+    }
+
     /// Emit the diagnostic.
     pub fn emit(self) {
         with(|w| w.diagnostic_emit(self));

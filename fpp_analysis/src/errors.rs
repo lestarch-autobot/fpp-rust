@@ -677,7 +677,68 @@ impl SemanticError {
                     notes: notes.clone(),
                 })
         });
+        if let Some(collected) = COLLECTED.take() {
+            COLLECTED.set(Some(collected.with(error)));
+            return;
+        }
         Into::<Diagnostic>::into(error).emit();
+    }
+
+    /// Whether the error is of an endpoint of a connection: the port that it
+    /// names, or what it is connected to
+    fn is_of_an_endpoint(&self) -> bool {
+        match self {
+            SemanticError::AnnotatedError { error, .. }
+            | SemanticError::ReferenceException { error, .. } => error.is_of_an_endpoint(),
+            SemanticError::InvalidPortInstanceId { .. }
+            | SemanticError::InvalidConnection { .. } => true,
+            _ => false,
+        }
+    }
+}
+
+/// What [`collect_errors`] keeps
+#[derive(Default)]
+struct Collected {
+    errors: Vec<Diagnostic>,
+    types_checked: bool,
+}
+
+impl Collected {
+    fn with(mut self, error: SemanticError) -> Self {
+        if !self.types_checked || error.is_of_an_endpoint() {
+            self.errors.push(error.into());
+        }
+        self
+    }
+}
+
+thread_local! {
+    static COLLECTED: std::cell::Cell<Option<Collected>> = const { std::cell::Cell::new(None) };
+}
+
+/// The errors of the analysis `f` that do not depend on a value: those of the
+/// passes up to the types of the expressions, and those of the endpoints of
+/// connections. None is reported.
+pub(crate) fn collect_errors(f: impl FnOnce()) -> Vec<Diagnostic> {
+    /// Ends the collection, even by unwinding
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            COLLECTED.take();
+        }
+    }
+    let _guard = Guard;
+    COLLECTED.set(Some(Collected::default()));
+    f();
+    COLLECTED.take().map_or_else(Vec::new, |c| c.errors)
+}
+
+/// The passes up to the types of the expressions are done
+pub(crate) fn types_are_checked() {
+    if let Some(mut collected) = COLLECTED.take() {
+        collected.types_checked = true;
+        COLLECTED.set(Some(collected));
     }
 }
 

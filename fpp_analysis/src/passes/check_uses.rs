@@ -2,7 +2,7 @@ use crate::Analysis;
 use crate::analyzers::analyzer::Analyzer;
 use crate::analyzers::basic_use_analyzer::{BasicUseAnalyzer, UseAnalysisPass, visit_template_arg};
 use crate::errors::SemanticError;
-use crate::passes::CheckUsesHelpers;
+use crate::passes::{CheckUsesHelpers, EnterTemplateExpansionSymbols};
 use crate::semantics::{
     ImpliedUse, ImpliedUseKind, NameGroup, NameGroupMap, NameSymbolMap, QualifiedName, ScopeOwner,
     Symbol, SymbolInterface,
@@ -256,7 +256,15 @@ impl<'ast> Visitor<'ast> for CheckUses<'ast> {
         // Analyze the inside of the template expansion
         let saved_scope = std::mem::replace(&mut a.nested_scope, nested_scope);
         let saved_expansion = a.template_expansion.replace(node.node_id);
+        // The members of a trial expansion are members of the enclosing
+        // scope for the names in them, and for no other names
+        let enclosing = (a.trial_expansions.contains(&node.node_id))
+            .then(|| EnterTemplateExpansionSymbols::merge_trial(a, node.node_id))
+            .flatten();
         let res = members.visit(a, self);
+        if let Some((owner, scope)) = enclosing {
+            *a.get_scope_mut(&owner) = scope;
+        }
 
         // Reset the use analysis scope back to the outer scope
         a.nested_scope = saved_scope;
