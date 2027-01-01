@@ -5,12 +5,17 @@
 use crate::navigation_sweep_tests::{scratch, workspace};
 use crate::unrelated_error_tests::published;
 
-/// What is published of `models`, each in a directory of its own
+/// `errors_with` the constant and the type of the framework that types need
 fn errors(name: &str, model: &str) -> Vec<(u32, String)> {
-    let directory = scratch(&format!("unexpanded/{name}"));
-    std::fs::write(directory.join("m.fpp"), model).unwrap();
     // (used by `string` without a size)
     let prelude = "constant FW_FIXED_LENGTH_STRING_SIZE = 256\ntype FwSizeStoreType = U16\n";
+    errors_with(name, model, prelude)
+}
+
+/// What is published of `model` and of `prelude`, in a directory of its own
+fn errors_with(name: &str, model: &str, prelude: &str) -> Vec<(u32, String)> {
+    let directory = scratch(&format!("unexpanded/{name}"));
+    std::fs::write(directory.join("m.fpp"), model).unwrap();
     std::fs::write(directory.join("a.fpp"), prelude).unwrap();
     let state = workspace(&directory);
     (published(&state).into_iter())
@@ -125,6 +130,53 @@ fn an_error_with_every_type_is_one_of_the_template() {
         assert!(found[0].1.contains(message), "{member}: {found:?}");
         assert!(!found[0].1.contains("__fpp"), "{member}: {found:?}");
     }
+}
+
+/// Review of the template check: the trial with a string failed without the
+/// constant for its size, and no error was one of every trial.
+#[test]
+fn an_error_with_every_type_needs_no_framework() {
+    for (index, (member, message)) in [
+        ("array A = [3] U32 default \"x\"", "cannot convert string"),
+        ("struct S { x: U8 } default { y = 1 }", "cannot convert"),
+        ("constant c = nosuch", "nosuch"),
+        ("array A = [3] B\narray B = [3] A", "cycle"),
+        (
+            "topology Top {\ninstance i\nconnections C { i.back -> i.out }\n}",
+            "direction",
+        ),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let model = format!("{PORTS}module template T(type D, instance i: I) {{\n{member}\n}}\n");
+        let found = errors_with(&format!("no_framework_{index}"), &model, "");
+        assert_eq!(found.len(), 1, "{member}: {found:?}");
+        assert!(found[0].1.contains(message), "{member}: {found:?}");
+    }
+}
+
+#[test]
+fn a_default_value_that_does_not_fit_is_an_error() {
+    for (index, member) in [
+        "array A = [3] U8 default 300",
+        "array A = [2] U8 default [ 1, 300 ]",
+        "struct S { x: I8 } default { x = 200 }",
+        "array A = [3] U8 in [0, 5] default 9",
+        "vector V = <3> U8 default < 300 >",
+        "constant c = 300\narray A = [3] U8 default c",
+    ]
+    .iter()
+    .enumerate()
+    {
+        for (params, kind) in [("", "none"), ("type D", "type")] {
+            let model = format!("module template T({params}) {{\n{member}\n}}\n");
+            let found = errors(&format!("unfit_{kind}_{index}"), &model);
+            assert_eq!(found.len(), 1, "{member}, {kind}: {found:?}");
+        }
+    }
+    let depends = "module template T(constant n: I32) {\narray A = [3] U8 default n * 300\n}\n";
+    assert_eq!(errors("unfit_argument", depends), []);
 }
 
 #[test]

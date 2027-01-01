@@ -58,20 +58,30 @@ pub fn check_unexpanded_templates(
         }
     });
     let mut of_trial: Vec<Vec<Diagnostic>> = trials.iter().map(|_| Vec::new()).collect();
-    for error in errors {
+    // The trials whose argument is an error itself: no expansion of this
+    // model has one like it (a string, without `FwSizeStoreType`)
+    let mut invalid = vec![false; trials.len()];
+    for (error, of_a_value) in errors {
         let at = error.span();
-        if let Some(of) = trials.iter().position(|trial| trial.holds(&at)) {
+        if let Some(of) = trials.iter().position(|trial| trial.name == at) {
+            invalid[of] = true;
+        }
+        if let Some(of) = trials.iter().position(|trial| trial.holds(&at))
+            && !(of_a_value && trials[of].has_values)
+        {
             of_trial[of].push(error.map_messages(|message| trials[of].in_source_names(message)));
         }
     }
     let mut first = Vec::new();
-    let mut of_trial = of_trial.into_iter();
+    let mut of_trial = of_trial.into_iter().zip(invalid);
     for trials in trials.chunk_by(|one, other| one.template == other.template) {
-        let errors = of_trial.next().expect("each trial has its errors");
-        let others: Vec<_> = of_trial.by_ref().take(trials.len() - 1).collect();
+        let (errors, _) = of_trial.next().expect("each trial has its errors");
+        let others: Vec<_> = (of_trial.by_ref().take(trials.len() - 1))
+            .filter(|(_, invalid)| !invalid)
+            .collect();
         first.extend(errors.into_iter().find(|error| {
             (error.span().expanding_span().is_none())
-                || (others.iter()).all(|of| of.iter().any(|other| is_same(error, other)))
+                || (others.iter()).all(|(of, _)| of.iter().any(|other| is_same(error, other)))
         }));
     }
     first
@@ -102,6 +112,9 @@ struct Trial {
     /// The name of the template, a span that no other trial has
     name: Span,
     def: Span,
+    /// Whether a parameter stands for a value: a constant, or an instance,
+    /// which has identifiers
+    has_values: bool,
     /// The name of each placeholder of an instance, and of its parameter
     instances: Vec<(String, String)>,
 }
@@ -177,6 +190,8 @@ fn add_trials(
                         template,
                         name: site.span,
                         def: def.span(),
+                        has_values: !(def.params.iter())
+                            .all(|param| matches!(param, TemplateParam::Type(_))),
                         instances: (def.params.iter().enumerate())
                             .filter_map(|(index, param)| match param {
                                 TemplateParam::Interface(param) => {
@@ -262,7 +277,14 @@ impl Site {
                             name: self.name(&name),
                             type_name: TypeName {
                                 node_id: self.node(),
-                                kind: kind.clone(),
+                                kind: match kind {
+                                    // (without a size it needs one more
+                                    // definition of the framework)
+                                    TypeNameKind::String(None) => {
+                                        TypeNameKind::String(Some(self.number(80)))
+                                    }
+                                    kind => kind.clone(),
+                                },
                             },
                             is_dictionary_def: false,
                         }),

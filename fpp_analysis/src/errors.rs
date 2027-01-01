@@ -700,15 +700,14 @@ impl SemanticError {
 /// What [`collect_errors`] keeps
 #[derive(Default)]
 struct Collected {
-    errors: Vec<Diagnostic>,
+    errors: Vec<(Diagnostic, bool)>,
     types_checked: bool,
 }
 
 impl Collected {
     fn with(mut self, error: SemanticError) -> Self {
-        if !self.types_checked || error.is_of_an_endpoint() {
-            self.errors.push(error.into());
-        }
+        let of_a_value = self.types_checked && !error.is_of_an_endpoint();
+        self.errors.push((error.into(), of_a_value));
         self
     }
 }
@@ -717,10 +716,10 @@ thread_local! {
     static COLLECTED: std::cell::Cell<Option<Collected>> = const { std::cell::Cell::new(None) };
 }
 
-/// The errors of the analysis `f` that do not depend on a value: those of the
-/// passes up to the types of the expressions, and those of the endpoints of
-/// connections. None is reported.
-pub(crate) fn collect_errors(f: impl FnOnce()) -> Vec<Diagnostic> {
+/// The errors of the analysis `f`, and whether each may depend on a value:
+/// those of the passes up to the types of the expressions and those of the
+/// endpoints of connections do not. None is reported.
+pub(crate) fn collect_errors(f: impl FnOnce()) -> Vec<(Diagnostic, bool)> {
     /// Ends the collection, even by unwinding
     struct Guard;
     impl Drop for Guard {
