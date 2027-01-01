@@ -246,7 +246,7 @@ jobs:
       - name: Build the tools
         run: cargo build --release -p fpp -p fpp_lsp_server -p fpp_query
       - name: Every model of tests/supplemental/fpp-check and of the fpp-check tests of the reference
-        run: python3 scripts/lsp-diagnostics-vs-check.py --known conformance/lsp-diagnostics-known.txt
+        run: python3 scripts/lsp-diagnostics-vs-check.py --known conformance/lsp-diagnostics-known.txt --unexpanded conformance/lsp-unexpanded-templates.txt
       # The bindings run the same models in the Python workflow
       # (fpp_python/tests/test_reported_errors.py)
       - name: fpp-query reports the error that the reference reports, and no other, on every model of tests/reported-errors

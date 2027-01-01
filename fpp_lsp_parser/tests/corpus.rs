@@ -229,6 +229,19 @@ fn report(inputs: usize, disagreements: &[String]) {
     );
 }
 
+/// Invalid tokens around newlines, which the grammar skips (the sweeps of the
+/// corpus below run in CI only)
+#[test]
+fn the_tree_holds_the_invalid_tokens_around_newlines() {
+    for text in [
+        "# c\n$\n",
+        "constant a = 1\n?\n\n  ? # c\nconstant b = a\n",
+        "constant a = [1,\n?\n2, ?\n3]\nconstant b = a + ?\nconstant c = a\n",
+    ] {
+        assert_eq!(disagreement(text), None, "{text:?}");
+    }
+}
+
 /// Ends of line in every position where the parser absorbs or keeps them
 #[test]
 fn the_tree_holds_the_tokens_of_the_parser() {

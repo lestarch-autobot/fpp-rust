@@ -5,6 +5,8 @@
 # counting it.
 3 editors/code/test/e2e/run.js
 1 editors/code/test/e2e/suite.js
+1 editors/code/test/smoke-render.js
+1 editors/code/test/smoke-viewer.js
 1 fpp/src/implementation.rs
 4 fpp/src/locale.rs
 3 fpp/src/locale/glibc.rs
@@ -16,10 +18,14 @@
 3 fpp/tests/layout_locale.rs
 1 fpp/tests/nested_modules_growth.rs
 1 fpp/tests/out_of_memory.rs
+1 fpp/tests/ranges.rs
 1 fpp/tests/template_author.rs
 2 fpp/tests/type_chain_growth.rs
+1 fpp/tests/vectors.rs
 1 fpp_cpp_writer/src/test_support.rs
+2 fpp_diagram/tests/bundle.rs
 4 fpp_diagram/tests/cli.rs
+1 fpp_diagram/tests/collapsed.rs
 5 fpp_dict_writer/src/tests.rs
 2 fpp_format/tests/config.rs
 2 fpp_format/tests/files.rs

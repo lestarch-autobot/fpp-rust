@@ -3170,6 +3170,23 @@ What was measured for [docs/V4.md](docs/V4.md).
   between their tokens: no vector that #1211 accepts is rejected, and the
   error is the one of the pin or of #1211, except in 18 models that have
   both a range type and a vector; neither Scala version has both.
+- **Third look** (`4d45fe3bd`): the three are fixed, with no blocker and no
+  major finding, and five minor ones, all in the language server while the
+  text is invalid. Fixed: an invalid token at the end of a line, after a token
+  that takes newlines (`constant v = < lo, <`), took the end of the line, and
+  the next definition had no answers. The other four are in `STATUS.md`.
+  The cause, a change of `4d45fe3bd`, was worse than the review saw: the
+  lossless tree of 170 of 19,393 files did not hold such a token (`corpus.rs`,
+  which only CI runs). It is redone in `cursor.rs`.
+- **Checks of CI that the local checks do not run** (`ba465531e`, 33 red):
+  most could not download the jar of the new pin, which is no asset of a
+  release. The others were defects of the branch: a stub of the Python
+  bindings and a typing test without vectors, a plant of the highlighting
+  grammar with the old keywords, recursive deletes not in the list, four
+  models in which the server reports what `fpp-check` accepts (a template that
+  is never expanded, now `conformance/lsp-unexpanded-templates.txt`), and a
+  member not offered in `array D = [C.] U8`, which the second look at the
+  recovery fixed too.
 - **Found by that review in the Scala code generator**, and the same here: the
   C++ of the smallest `I64` value does not compile with `-Werror`; a vector
   has changed when its deserialization fails after the length.

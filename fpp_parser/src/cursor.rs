@@ -37,6 +37,9 @@ pub struct Cursor<'a> {
     /// Lexing lookahead which still needs to be pulled through the cursor
     lookahead: Option<fpp_lexer::Token>,
 
+    /// Whether the last token pulled has a newline at its end
+    after_newline: bool,
+
     /// Where the text of the last token pulled begins
     first: usize,
 }
@@ -77,6 +80,7 @@ impl<'a> Cursor<'a> {
             file: source_file,
             include_span,
             lookahead: None,
+            after_newline: false,
             first: 0,
         }
     }
@@ -152,14 +156,15 @@ impl<'a> Cursor<'a> {
                 // whitespace that ends the run)
                 TokenKind::Eol => {
                     self.pos += token.len;
+                    self.after_newline = true;
                 }
                 TokenKind::Whitespace if !self.content[self.pos..].starts_with(['\\', '\x0c']) => {
                     self.pos += token.len;
                 }
-                // Skip comments, and invalid tokens, which the lexer reported:
-                // one on its own line is in one run of newlines
-                TokenKind::Comment | TokenKind::Unknown => {
+                // Skip comments
+                TokenKind::Comment => {
                     self.pos += token.len;
+                    self.after_newline = true;
                 }
                 _ => return Some(token),
             }
@@ -190,6 +195,8 @@ impl<'a> Cursor<'a> {
     }
 
     fn next_internal(&mut self) -> Option<Token> {
+        let after_newline = std::mem::take(&mut self.after_newline);
+        let mut after_invalid = false;
         loop {
             let prev = self.pos;
             self.first = prev;
@@ -202,13 +209,20 @@ impl<'a> Cursor<'a> {
             match tok.kind {
                 TokenKind::EOF => unreachable!(),
                 // The lexer reported the invalid token
-                TokenKind::Unknown => {}
+                TokenKind::Unknown => after_invalid = true,
                 TokenKind::Whitespace => {}
+                // The line has invalid tokens only: its end is no second newline
+                TokenKind::Eol | TokenKind::Comment if after_newline && after_invalid => {
+                    self.lookahead = self.eat_newlines();
+                    self.after_newline = false;
+                }
                 // Newline (or line comment)
                 TokenKind::Eol | TokenKind::Comment => {
                     // Check the next token
                     // Some tokens eat newlines and others don't
-                    return match self.eat_newlines() {
+                    let next = self.eat_newlines();
+                    self.after_newline = true;
+                    return match next {
                         None => Some(self.eol_token(prev)),
                         Some(lookahead) => {
                             match lookahead.kind {
@@ -217,6 +231,7 @@ impl<'a> Cursor<'a> {
                                 | TokenKind::RightSquare
                                 | TokenKind::RightAngle => {
                                     // Fetch the next token to avoid this newline
+                                    self.after_newline = false;
                                     let lookahead_prev = self.pos;
                                     self.first = lookahead_prev;
                                     self.pos += lookahead.len;

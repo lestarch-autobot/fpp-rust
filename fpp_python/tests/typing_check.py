@@ -164,6 +164,10 @@ def describe_value(v: Value.Variant) -> str:
             return f"anon array {len(v.elements)}"
         case Value.Array():
             return f"array {v.ty.node.name}"
+        case Value.AnonVector():
+            return f"anon vector {len(v.elements.elements)}"
+        case Value.Vector():
+            return f"vector {v.ty.node.name}"
         case Value.AnonStruct():
             return f"anon struct {len(v.members)}"
         case Value.Struct():
@@ -247,6 +251,8 @@ def describe_expr(e: Expr) -> str:
             return "sizeof"
         case ExprKind.Struct():
             return f"struct {len(k.elements)}"
+        case ExprKind.Vector():
+            return f"vector {len(k.elements)}"
         case ExprKind.Unop():
             return f"{k.op.name}{describe_expr(k.e)}"
         case _:

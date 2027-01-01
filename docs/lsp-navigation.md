@@ -315,7 +315,8 @@ refuses: the definition is left out of what the later passes build (a
 component whose member fails keeps its other members,
 `refused_component_map`), and everything that does not use it is analyzed
 as in a valid model. The diagnostics are still those of `fpp-check`: the
-first error, and nothing on a model that it accepts
+first error, and nothing on a model that it accepts except the errors of a
+module template that is never expanded ([V4.md](V4.md))
 (`scripts/lsp-diagnostics-vs-check.py`). The compiler tools do not take
 this path: they stop at the first error as before
 (`scripts/differential-errors.sh`, `scripts/differential-corpus.py`).

@@ -134,6 +134,12 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   the definition in error (the ports of an instance whose definition
   holds the cut, those of a topology whose import is cut) (`docs/lsp-navigation.md`, "What a name that is half
   typed takes away").
+- **Some text with two wrong brackets loses more answers than it has to**:
+  an unclosed `(` in a range that is closed (`param R: U8 in [lo, (5]`) takes
+  names of the rest of its component; a `[` closed by `)` in a size of several
+  lines, before a default of several lines, takes those of the file; the
+  parameters of a port after an unclosed `[` have no hover. 5,000 lines of
+  `vector Z = <(1` take 7 s. All while the text is invalid.
 - **A file included at n places answers for each inclusion**: references
   at a definition in it are those of every inclusion, hover names each.
 - **One syntax error for each file and one analysis error are published**,

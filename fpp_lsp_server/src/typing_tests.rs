@@ -602,6 +602,19 @@ fn an_error_in_a_bracket_closed_on_a_later_line_silences_nothing_else() {
     );
 }
 
+/// An invalid token after a token that takes the newlines after it
+#[test]
+fn an_invalid_token_at_the_end_of_a_line_silences_nothing_else() {
+    assert_silences_nothing(
+        "invalid_at_end",
+        &[
+            ("constant v = < lo, <", "constant v = < lo, 1 >"),
+            ("constant v = lo, ?", "constant v = lo"),
+            ("array Z = <", "array Z = [1] U8"),
+        ],
+    );
+}
+
 /// What is around the definition `typed` is answered as with `valid`
 fn assert_silences_nothing(model: &str, definitions: &[(&str, &str)]) {
     for (index, (typed, valid)) in definitions.iter().enumerate() {

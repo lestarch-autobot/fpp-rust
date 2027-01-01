@@ -646,6 +646,7 @@ fpp_python_macros::fpp_sem_bindings! {
     payload VectorType native fpp_analysis::semantics::VectorType {
         fields {
             node: astdef(DefVector),
+            elt_type: union(Type),
             anon_vector: rewrap(Type::AnonVector),
             max_size: opt(usize),
             length_rep_type: opt(union(Type)),
@@ -653,7 +654,6 @@ fpp_python_macros::fpp_sem_bindings! {
             format: opt(entity(Format)),
         }
         methods {
-            elt_type -> ref union(Type),
             length_type(a: analysis) -> opt(union(Type)),
         }
     }

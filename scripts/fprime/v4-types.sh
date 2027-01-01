@@ -16,7 +16,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 fprime=$(cd "$1" && pwd)
 bin=$(cd "${2:-$here/../../target/release}" && pwd)
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+trap 'cd /; "$here"/../remove-tree.sh "$work"' EXIT
 cp "$here"/v4-types/* "$work"
 cd "$work"
 
