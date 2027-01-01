@@ -114,6 +114,12 @@ jobs:
           pip check
           command -v fpp-to-cpp
           fpp-to-cpp --help | sed -n 1p
+      # No model of F Prime has a vector or a range type
+      - name: C++ of vector and range types, compiled and run
+        if: matrix.name == 'linux-x86_64'
+        run: |
+          . venv/bin/activate
+          scripts/fprime/v4-types.sh "$FPRIME" "$(dirname "$(command -v fpp-to-cpp)")"
       - name: Build F Prime with fpp-rust (tools version check on)
         run: |
           . venv/bin/activate

@@ -456,9 +456,9 @@ impl<'ast> EvalConstantExprs<'ast> {
         // The type of the index is convertible to Integer (spec, Array
         // Subscript Expressions), so its value may be a float. The reference
         // fails with an internal error then; here it is an error at the index.
-        let index = match a.value_map.get(&e2.node_id) {
+        let index = match &a.index_value(e1, e2) {
             Some(Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }))
-            | Some(Value::Integer(IntegerValue(value))) => value,
+            | Some(Value::Integer(IntegerValue(value))) => &value.clone(),
             Some(_) => {
                 SemanticError::InvalidType {
                     loc: e2.span(),

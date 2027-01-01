@@ -3135,7 +3135,8 @@ What was measured for [docs/V4.md](docs/V4.md).
 - **Run time**: generated arrays, structs, a component and vectors with and
   without range types were compiled with the headers of nasa/fprime at the
   pinned commit and run: default values, serialization both ways, a length
-  over the maximum. This is not a test of the repository.
+  over the maximum. `scripts/fprime/v4-types.sh` does it, in the workflow
+  `F Prime` too.
 - **Range types, first version** (`bb8730d84`): `fpp-to-cpp` wrote what the
   Scala tools write, byte for byte, which is not valid C++ for an array or a
   struct (`U8::SERIALIZED_SIZE`). No comparison with Scala can find that; the
@@ -3146,3 +3147,17 @@ What was measured for [docs/V4.md](docs/V4.md).
   are never expanded: errors for valid uses of a type parameter
   (`enum E: D`), and no error for a default value that no argument makes
   valid. Both are fixed (`unexpanded_template_tests.rs`).
+- **Second look at those two**: the first is fixed. An error in a default
+  value was still missed in a model without `FwSizeStoreType`, and in a
+  template with type parameters only when the value does not fit. Both are
+  reported now.
+- **Review of vector types and of the C++ of range types** (`d8dc69b20`, a
+  separate session): no blocker, three major findings, all fixed.
+  A `[` or `(` that is not closed yet took the `}` of its module, and the
+  language server lost the rest of the file (`typing_tests.rs`; a `{` that is
+  not closed still takes it, for that text is ambiguous). `< 1, 2 >[1.0]` was
+  an internal error. A stray `<`, as in `array A = <3> U8`, did not keep the
+  error of the pin (`fpp/tests/vectors.rs`).
+- **Found by that review in the Scala code generator**, and the same here: the
+  C++ of the smallest `I64` value does not compile with `-Werror`; a vector
+  has changed when its deserialization fails after the length.

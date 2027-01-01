@@ -171,9 +171,9 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         };
 
         // `EvalConstantExprs` has reported an index that is not an integer
-        let index = match a.value_map.get(&e2.node_id) {
+        let index = match &a.index_value(e1, e2) {
             Some(Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }))
-            | Some(Value::Integer(IntegerValue(value))) => value,
+            | Some(Value::Integer(IntegerValue(value))) => &value.clone(),
             _ => {
                 a.skip("the value of an array index");
                 return ControlFlow::Continue(());

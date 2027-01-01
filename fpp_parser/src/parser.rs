@@ -345,6 +345,17 @@ pub fn parse_with_missing_name<T>(
                     // (`port p: [2`: the size is written, the type is not)
                     let after = closers().chain([name()]);
                     attempts.push((true, from, after.chain(eol()).collect()));
+                    // (`U8 in [` and `U8 in [1`: a range without the bounds
+                    // that are not written)
+                    let bound = || {
+                        [TokenKind::Comma, TokenKind::MinusMinus]
+                            .into_iter()
+                            .map(|kind| token(kind, None))
+                            .chain(closers())
+                            .chain(eol())
+                    };
+                    attempts.push((true, from, [name()].into_iter().chain(bound()).collect()));
+                    attempts.push((false, from, bound().collect()));
                 }
             }
             for (named, closed_from, attempt) in attempts {
@@ -458,9 +469,13 @@ fn open_enclosures(tokens: &[Token]) -> Vec<(TokenKind, BytePos)> {
             TokenKind::RightAngle => {
                 open.pop_if(|(closer, _)| *closer == TokenKind::RightAngle);
             }
-            TokenKind::RightCurly | TokenKind::RightParen | TokenKind::RightSquare => {
+            TokenKind::RightCurly => {
+                while (open.pop()).is_some_and(|(closer, _)| closer != TokenKind::RightCurly) {}
+            }
+            // (a range has one of each)
+            TokenKind::RightParen | TokenKind::RightSquare => {
                 while (open.pop_if(|(closer, _)| *closer == TokenKind::RightAngle)).is_some() {}
-                open.pop();
+                open.pop_if(|(closer, _)| *closer != TokenKind::RightCurly);
             }
             _ => {}
         }

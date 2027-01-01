@@ -77,6 +77,9 @@ fn pairs(tokens: &VecDeque<Token>) -> HashSet<usize> {
     let mut open: Vec<(TokenKind, usize)> = vec![];
     // Whether no expression can start at the next token
     let mut operand = true;
+    // The number of the tokens of `KEYWORD NAME =` before the next token: what
+    // such a definition has after it is a type, except for a constant
+    let mut definition = 0;
     let mut pos = 0;
     for token in tokens {
         let at = pos;
@@ -84,7 +87,9 @@ fn pairs(tokens: &VecDeque<Token>) -> HashSet<usize> {
         match token.kind {
             Whitespace => continue,
             // It ends an element of a list, and nothing outside one
-            Eol | Comment if open.is_empty() => continue,
+            Eol | Comment if !matches!(open.last(), Some((close, _)) if *close != RightCurly) => {
+                continue;
+            }
             Unknown => open.clear(),
             LeftAngle if !operand => open.push((RightAngle, at)),
             LeftParen => open.push((RightParen, at)),
@@ -100,20 +105,35 @@ fn pairs(tokens: &VecDeque<Token>) -> HashSet<usize> {
             },
             _ => {}
         }
-        operand = matches!(
-            token.kind,
-            Unknown
-                | Identifier
-                | LiteralInt
-                | LiteralFloat
-                | LiteralString
-                | LiteralMultilineString { .. }
-                | RightAngle
-                | RightParen
-                | RightSquare
-                | RightCurly
-                | Keyword(KeywordKind::True | KeywordKind::False)
-        );
+        definition = match (token.kind, definition) {
+            (Keyword(KeywordKind::Constant), _) => 0,
+            (Keyword(_), _) => 1,
+            (Identifier, 1) => 2,
+            (Equals, 2) => 3,
+            _ => 0,
+        };
+        // Whether the next token is in a list of values, not of members
+        let in_list = matches!(open.last(), Some((close, _)) if *close != RightCurly);
+        operand = definition == 3
+            || (matches!(token.kind, Comma | Semi) && !in_list)
+            || matches!(
+                token.kind,
+                Unknown
+                    | Colon
+                    | LeftCurly
+                    | RightArrow
+                    | Keyword(KeywordKind::In)
+                    | Identifier
+                    | LiteralInt
+                    | LiteralFloat
+                    | LiteralString
+                    | LiteralMultilineString { .. }
+                    | RightAngle
+                    | RightParen
+                    | RightSquare
+                    | RightCurly
+                    | Keyword(KeywordKind::True | KeywordKind::False)
+            );
     }
     paired
 }

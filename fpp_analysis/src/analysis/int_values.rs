@@ -28,6 +28,19 @@ impl Analysis {
         }
     }
 
+    /// The value of the subscript `index` of `array`. That of a vector is
+    /// converted to an integer (spec, Array Subscript Expressions); that of an
+    /// array is not, for the reference fails on one that is no integer.
+    pub(crate) fn index_value(&self, array: &Expr, index: &Expr) -> Option<Value> {
+        let value = self.value_map.get(&index.node_id)?;
+        match self.value_map.get(&array.node_id) {
+            Some(Value::Vector(_) | Value::AnonVector(_)) => {
+                (value.convert(&Type::Integer.into())).or_else(|| Some(value.clone()))
+            }
+            _ => Some(value.clone()),
+        }
+    }
+
     /// Gets the implied uses for an AST node
     pub fn get_implied_uses(&self, kind: ImpliedUseKind, id: fpp_core::Node) -> Vec<ImpliedUse> {
         match self.implied_use_map.get(&id) {

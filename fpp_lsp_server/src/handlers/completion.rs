@@ -230,7 +230,25 @@ fn place_text(
         let root = parse.syntax_node();
         match root.token_at_offset(replaced.start()) {
             TokenAtOffset::Single(token) | TokenAtOffset::Between(_, token) => {
-                token.text() == PLACEHOLDER && token.parent().is_some_and(|rule| rule != root)
+                token.text() == PLACEHOLDER
+                    && token.parent().is_some_and(|rule| {
+                        // (right in one of these it is of a member that is
+                        // skipped)
+                        !matches!(
+                            rule.kind(),
+                            SyntaxKind::ROOT
+                                | SyntaxKind::MODULE_MEMBER_LIST
+                                | SyntaxKind::COMPONENT_MEMBER_LIST
+                                | SyntaxKind::INTERFACE_MEMBER_LIST
+                                | SyntaxKind::TOPOLOGY_MEMBER_LIST
+                                | SyntaxKind::STATE_MACHINE_MEMBER_LIST
+                                | SyntaxKind::STATE_MEMBER_LIST
+                                | SyntaxKind::STRUCT_MEMBER_LIST
+                                | SyntaxKind::ENUM_MEMBER_LIST
+                                | SyntaxKind::TLM_PACKET_MEMBER_LIST
+                                | SyntaxKind::TLM_PACKET_SET_MEMBER_LIST
+                        )
+                    })
             }
             TokenAtOffset::None => false,
         }

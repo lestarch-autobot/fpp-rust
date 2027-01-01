@@ -125,6 +125,16 @@ fn a_model_without_vectors_is_as_before() {
             "1.14: invalid token: unicode value 37, hex 0x25",
         ),
         ("constant a = < % >", "1.14: invalid token: '<'"),
+        // Where no expression can start
+        ("array A = <3> U8", "1.11: invalid token: '<'"),
+        ("array A = [3] <U8>", "1.15: invalid token: '<'"),
+        ("type T = <3> U8", "1.10: invalid token: '<'"),
+        ("type T = U8 in <0, 5>", "1.16: invalid token: '<'"),
+        ("port P(a: <U8>)", "1.11: invalid token: '<'"),
+        ("port P -> <U8>", "1.11: invalid token: '<'"),
+        ("struct S { <a>: U8 }", "1.12: invalid token: '<'"),
+        ("struct S { a: U8, <b>: U8 }", "1.19: invalid token: '<'"),
+        ("module M {\n< 1 >\n}", "2.1: invalid token: '<'"),
     ] {
         assert_eq!(errors(model)[0], first, "{model}");
     }
@@ -145,6 +155,9 @@ fn what_the_specification_allows_is_accepted() {
         "constant a = [ < >, < 1 > ]",
         "constant a = [\n  < > # one\n  < 1 >\n]",
         "vector V = <255: U8> U8",
+        "constant a = < 1, 2 >[1.5]",
+        "vector V = <2> U8 default < 1 >; struct S { v: V } default { v = < 1, 2 > }",
+        "vector V = <2147483647: U32> U8",
     ] {
         assert_eq!(errors(&format!("{PRELUDE}{model}")), [""; 0], "{model}");
     }

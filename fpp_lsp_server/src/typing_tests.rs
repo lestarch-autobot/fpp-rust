@@ -553,6 +553,43 @@ fn while_typed_and_after(
         .collect()
 }
 
+/// Review of vector types, M1: a bracket that is not closed yet took the `}`
+/// of its module, and the rest of the file with it
+#[test]
+fn a_bracket_that_is_not_closed_silences_nothing_else() {
+    for (index, (typed, valid)) in [
+        ("type Z = U8 in [lo", "type Z = U8 in [lo, 5]"),
+        ("type Z = U8 in (lo", "type Z = U8 in (lo, 5)"),
+        ("type Z = U8 in (1, 2 default", "type Z = U8 in (1, 2]"),
+        ("struct Z { x: U8 in [lo }", "struct Z { x: U8 in [lo, 5] }"),
+        ("array Z = [2] U8 in [", "array Z = [2] U8 in [0, 5]"),
+        ("vector Z = <(1", "vector Z = <(1)> U8"),
+        ("array Z = [(1", "array Z = [(1)] U8"),
+        ("constant z = < [ 1, <", "constant z = < [ 1 ] >"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let text = format!(
+            "module M {{\nconstant lo = 1\narray B = [2] U8\n{typed}\narray C = [2] B\n}}\n\
+             module N {{\narray Q = [2] M.B\narray P = [2] M.C\n}}\n"
+        );
+        let answers = while_typed_and_after(
+            &format!("bracket_{index}"),
+            &[("m.fpp", &text)],
+            (typed, valid),
+            "m.fpp",
+            &["B", "C"],
+        );
+        assert_eq!(answers.len(), 5, "{typed}");
+        for (place, is, was) in answers {
+            assert!(!was.definition.is_empty(), "{typed}: {place}");
+            assert_eq!(is.definition, was.definition, "{typed}: {place}");
+            assert_eq!(is.references, was.references, "{typed}: {place}");
+        }
+    }
+}
+
 /// The port names are answered while typed as in the valid text: go to
 /// definition, find references and the whole hover, with the type
 fn assert_ports_kept(model: &str, answers: Vec<(String, Answer, Answer)>) {

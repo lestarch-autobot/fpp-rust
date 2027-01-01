@@ -2978,6 +2978,8 @@ fn a_definition_with_a_missing_name_is_read() {
             "k",
         ),
         ("module M { constant a9 = (|\n constant z = 1 }", "", "k"),
+        ("module M { type Z = U8 in [|\n constant z = 1 }", "", "k"),
+        ("module M { type Z = U8 in (|\n constant z = 1 }", "", "z"),
         (
             "module M { passive component D { sync input port pin: [|\n} }",
             "",
