@@ -87,6 +87,7 @@ pub fn server_capabilities(caps: &ClientCapabilities) -> ServerCapabilities {
             resolve_provider: None,
             work_done_progress_options: Default::default(),
         })),
+        folding_range_provider: Some(lsp_types::FoldingRangeProviderCapability::Simple(true)),
         document_formatting_provider: Some(OneOf::Left(true)),
         // No range formatting: the formatter lays out a whole document,
         // and an edit of a range may not change the text outside it

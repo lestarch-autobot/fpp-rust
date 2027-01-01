@@ -443,6 +443,9 @@ async function commands(root, uses) {
             const drawn = await answered("fpp/diagram", (p) => p.kind === "component");
             assert.deepStrictEqual(drawn.params, {
                 kind: "component", name: "Demo.Whole", hideUnusedPorts: true,
+                // Buses are drawn and imported topologies are not collapsed
+                // unless a command says otherwise
+                topologyView: "flattened", bundleEdges: true,
             });
             assert.ok(JSON.stringify(drawn.result).includes("tick"), "the port is drawn");
             assert.strictEqual(webviews().length, 1);
@@ -484,6 +487,32 @@ async function commands(root, uses) {
             sent = [];
             await run("fpp.diagram.toggle-unused-ports");
             await answered("fpp/diagram", (p) => p.hideUnusedPorts === true);
+            await settled();
+        },
+        // Buses are drawn unless the command turns them off: the model is
+        // asked again with every wire, and back
+        "fpp.diagram.toggle-bus-wires": async () => {
+            sent = [];
+            await run("fpp.diagram.toggle-bus-wires");
+            const drawn = await answered("fpp/diagram", (p) => p.bundleEdges === false);
+            assert.strictEqual(drawn.params.name, "Demo.Whole");
+            await settled();
+            sent = [];
+            await run("fpp.diagram.toggle-bus-wires");
+            await answered("fpp/diagram", (p) => p.bundleEdges === true);
+            await settled();
+        },
+        // The imported topologies as one node each, and back to the instances
+        "fpp.diagram.toggle-collapsed-subtopologies": async () => {
+            sent = [];
+            await run("fpp.diagram.toggle-collapsed-subtopologies");
+            const drawn = await answered("fpp/diagram", (p) => p.topologyView === "collapsed");
+            assert.strictEqual(drawn.params.name, "Demo.Whole");
+            assert.strictEqual(drawn.params.bundleEdges, true, "buses are drawn by default");
+            await settled();
+            sent = [];
+            await run("fpp.diagram.toggle-collapsed-subtopologies");
+            await answered("fpp/diagram", (p) => p.topologyView === "flattened");
             await settled();
         },
         // These three act inside the panel and ask the server nothing. The

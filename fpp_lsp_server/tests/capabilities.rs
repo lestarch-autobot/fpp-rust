@@ -13,7 +13,9 @@ use support::{Client, Workspace};
 const MODEL: &str = "module M {\n  constant a = 1\n}\n";
 
 /// Request and the capability that announces it
-const SUPPORTED: [(&str, &str); 11] = [
+const SUPPORTED: [(&str, &str); 12] = [
+    // The init specifiers fold (port of the fpp-tools visualizer work)
+    ("textDocument/foldingRange", "foldingRangeProvider"),
     ("textDocument/hover", "hoverProvider"),
     ("textDocument/definition", "definitionProvider"),
     ("textDocument/references", "referencesProvider"),
@@ -35,7 +37,7 @@ const SUPPORTED: [(&str, &str); 11] = [
 
 /// Request that the server does not support and the capability that would
 /// announce it
-const UNSUPPORTED: [(&str, &str); 32] = [
+const UNSUPPORTED: [(&str, &str); 31] = [
     // Twelfth review, U4: the server pushes diagnostics and advertises no
     // pull, so a pull is refused like every other request it does not offer
     ("textDocument/diagnostic", "diagnosticProvider"),
@@ -45,7 +47,6 @@ const UNSUPPORTED: [(&str, &str); 32] = [
         "documentRangeFormattingProvider",
     ),
     ("textDocument/documentSymbol", "documentSymbolProvider"),
-    ("textDocument/foldingRange", "foldingRangeProvider"),
     ("textDocument/selectionRange", "selectionRangeProvider"),
     ("workspace/symbol", "workspaceSymbolProvider"),
     ("workspaceSymbol/resolve", "workspaceSymbolProvider"),

@@ -11,6 +11,7 @@ mod memory;
 mod missing;
 mod notification;
 mod parent;
+mod phases;
 mod request;
 mod supervisor;
 mod transport;
@@ -269,6 +270,8 @@ fn serve(
 mod edit_tests;
 #[cfg(test)]
 mod navigation_sweep_tests;
+#[cfg(test)]
+mod phases_tests;
 #[cfg(test)]
 mod planted_error_tests;
 #[cfg(test)]

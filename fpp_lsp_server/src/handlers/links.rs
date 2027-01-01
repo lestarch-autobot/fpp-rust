@@ -130,3 +130,33 @@ pub fn handle_document_link_resolve(
         data: None,
     })
 }
+
+/// Folding ranges for init specifiers: each multi-line `phase ... """..."""`
+/// block folds down to its first line.
+pub fn handle_folding_range(
+    state: &GlobalState,
+    request: lsp_types::FoldingRangeParams,
+) -> Result<Option<Vec<lsp_types::FoldingRange>>> {
+    let (_, _, parse) = parse_text_document(state, &request.text_document.uri)?;
+    let lines = state.vfs.get_lines(request.text_document.uri.as_str())?;
+    let encoding = state.capabilities.negotiated_encoding();
+
+    let ranges: Vec<lsp_types::FoldingRange> = parse
+        .syntax_node()
+        .descendants()
+        .filter(|n| n.kind() == SyntaxKind::SPEC_INIT)
+        .filter_map(|n| {
+            let range = text_range_to_range(&lines, encoding, n.text_range());
+            (range.end.line > range.start.line).then_some(lsp_types::FoldingRange {
+                start_line: range.start.line,
+                start_character: Some(range.start.character),
+                end_line: range.end.line,
+                end_character: Some(range.end.character),
+                kind: Some(lsp_types::FoldingRangeKind::Region),
+                collapsed_text: None,
+            })
+        })
+        .collect();
+
+    Ok((!ranges.is_empty()).then_some(ranges))
+}

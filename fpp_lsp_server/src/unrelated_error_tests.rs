@@ -242,6 +242,8 @@ fn answers(
                     name: element.name.clone(),
                     hide_unused_ports: false,
                     transition_action_mode: Default::default(),
+                    topology_view: Default::default(),
+                    bundle_edges: false,
                 },
             );
             answers.insert(
@@ -591,6 +593,8 @@ fn a_failed_matching_keeps_the_numbers_of_the_others() {
             name: "T".to_string(),
             hide_unused_ports: false,
             transition_action_mode: Default::default(),
+            topology_view: Default::default(),
+            bundle_edges: false,
         };
         fpp_core::run_ref(&state.context, || shown(&handle_diagram(state, params)))
     };

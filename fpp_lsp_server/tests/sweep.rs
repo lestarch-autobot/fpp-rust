@@ -199,6 +199,12 @@ impl Sweep {
             "textDocument/semanticTokens/full/delta",
             json!({"textDocument": document, "previousResultId": tokens["resultId"].as_str().unwrap_or("0")}),
         );
+        self.request(
+            name,
+            "FoldingRangeRequest",
+            "textDocument/foldingRange",
+            whole.clone(),
+        );
         let links = self.request(
             name,
             "DocumentLinkRequest",

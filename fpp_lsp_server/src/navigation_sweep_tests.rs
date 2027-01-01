@@ -877,6 +877,23 @@ impl<'a> Sweep<'a> {
                         continue;
                     }
                     self.counts.other_tokens += 1;
+                    // The keyword `phase` and the code of an init specifier
+                    // describe where fpp-to-cpp puts the code (`phases.rs`):
+                    // they may have a hover and a definition (the generated
+                    // file), and have no references
+                    if (text == "phase" || text.starts_with('"'))
+                        && crate::phases::init_spec_at_offset(
+                            self.state,
+                            &Uri::from_str(&uri).unwrap(),
+                            start as u32,
+                        )
+                        .is_some()
+                    {
+                        if self.references(&uri, start).is_some() {
+                            fail(self, start, "an init specifier with references".into());
+                        }
+                        continue;
+                    }
                     if !self.definitions(&uri, start).is_empty()
                         || self.references(&uri, start).is_some()
                         || self.hover(&uri, start)
@@ -1750,6 +1767,8 @@ fn every_request(
                     name: element.name.clone(),
                     hide_unused_ports: false,
                     transition_action_mode: Default::default(),
+                    topology_view: Default::default(),
+                    bundle_edges: false,
                 },
             ),
             answer::<crate::lsp_ext::Diagram>,

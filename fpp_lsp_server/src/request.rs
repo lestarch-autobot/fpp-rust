@@ -33,6 +33,7 @@ impl GlobalState {
             .on::<lsp_request::SemanticTokensRangeRequest>(handlers::handle_semantic_tokens_range)
             .on::<lsp_request::DocumentLinkRequest>(handlers::handle_document_link_request)
             .on::<lsp_request::DocumentLinkResolve>(handlers::handle_document_link_resolve)
+            .on::<lsp_request::FoldingRangeRequest>(handlers::handle_folding_range)
             .on::<lsp_request::GotoDefinition>(handlers::handle_goto_definition)
             .on::<lsp_request::HoverRequest>(handlers::handle_hover)
             .on::<lsp_request::CodeActionRequest>(handlers::handle_code_action)
