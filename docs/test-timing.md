@@ -103,6 +103,7 @@ a timing site that this document does not name.
 | `fpp_lsp_server/tests/support/mod.rs` `sync` | was a sleep of 400 ms and a request | none | **changed** (A1c): the request alone; the worker answers it after every event before it |
 | `fpp_lsp_server/tests/error_budget.rs` | limits of 1 s and 0.3 s, a planted slowness of 5, 10 and 20 ms | clock of the product | **changed** (A1b): each by the factor, so their proportion holds on a busy machine |
 | `fpp_lsp_server/tests/supervisor_states.rs` `bound`, `soon` | 30, 300 and 60 s | hang guard | by the factor |
+| `fpp_lsp_server/src/phases_tests.rs` `hover_warns_when_generated_file_is_older_than_source` | sets the modification time of the generated file 3600 s back, and nothing waits | none: a comparison of two times of files an hour apart | new |
 | `scripts/lsp-smoke.py` `TIMEOUT`, `next_of` | 120 s for a message; a server whose output has ended is reported as gone at once | hang guard | **changed** (A2): which fault it is, is told by the state of the process |
 | `scripts/lsp-lifecycle-fuzz.py` `left`, `TIMEOUT` | 10 s for the processes of a stopped server to be gone (was 1 s); 20 s, and 8 s with a planted fault, for an answer | hang guard | **changed** (A2), by the factor |
 | `scripts/lsp-fuzz.py` | 20 s for an answer | hang guard | by the factor |
