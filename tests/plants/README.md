@@ -13,7 +13,7 @@ rules). The `Plants` workflow runs every group on each pull request:
 | `grammar` | review of area 6, E1 | Linux x86-64 |
 | `nvim` | reviews of area 5 and area 6 (E2) | Linux x86-64 |
 | `emacs` | review of area 5 | Linux x86-64 |
-| `vscode`, `intellij` | review of area 5 | listed; not run by CI yet (a run of the whole suite per plant) |
+| `vscode`, `intellij` | review of area 5; port of the fpp-tools visualizer work (buses) | Linux x86-64 (a run of the whole suite per plant) |
 
 `status = "pending"` is a plant that no shipped test catches yet; `owner`
 names the work package whose test will. When that test lands, the same pull

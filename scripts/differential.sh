@@ -70,6 +70,14 @@ do
 done
 
 here=$(pwd -P)
+# The current directory as the caller spells it, when that is another name
+# of it (reached through a symbolic link, as the temporary directory of
+# macOS is): a path below it is below the current directory too.
+logical=${PWD:-$here}
+case $logical in
+  /*) test "$(cd "$logical" 2> /dev/null && pwd -P)" = "$here" || logical=$here ;;
+  *) logical=$here ;;
+esac
 
 # Absolute paths in the arguments: alone, as an option value (-u=/path) or
 # in a comma-separated list (-i /a.fpp,/b.fpp).
@@ -79,7 +87,7 @@ do
   printf '%s\n' "$arg" | tr '=:,' '\n\n\n' | grep '^/' | while IFS= read -r path
   do
     case $path in
-      "$here"|"$here"/*) ;;
+      "$here"|"$here"/*|"$logical"|"$logical"/*) ;;
       *)
         echo "error: $path is outside the current directory: the files written there cannot be compared" 1>&2
         exit 2
@@ -105,7 +113,11 @@ cat > "$work/stdin"
 copy=$work/files
 for arg in "$@"
 do
-  set -- "$@" "$(printf '%s\n' "$arg" | sed "s|$here|$copy|g")"
+  set -- "$@" "$(printf '%s\n' "$arg" |
+    sed -e "s|^$logical/|$copy/|" -e "s|^$logical\$|$copy|" \
+      -e "s|\([=:,]\)$logical/|\1$copy/|g" -e "s|\([=:,]\)$logical\$|\1$copy|g" \
+      -e "s|\([=:,]\)$logical\([=:,]\)|\1$copy\2|g" -e "s|^$logical\([=:,]\)|$copy\1|" \
+      -e "s|$here|$copy|g")"
   shift
 done
 

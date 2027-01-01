@@ -331,6 +331,8 @@ fn answers(state: &GlobalState, directory: &Path, files: &[String], every: u64) 
                     name: element.name.clone(),
                     hide_unused_ports: false,
                     transition_action_mode: Default::default(),
+                    topology_view: Default::default(),
+                    bundle_edges: false,
                 },
             );
             answers.diagrams.insert(

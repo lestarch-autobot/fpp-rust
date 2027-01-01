@@ -1,0 +1,11 @@
+what = "bundle edges ignored (fpp_diagram)"
+source = "port of the fpp-tools visualizer close-out (buses)"
+status = "required"
+owner = "final port"
+file = "fpp_diagram/src/lib.rs"
+old = '''    if options.bundle_edges {
+        diagram.bundle_edges();'''
+new = '''    if false && options.bundle_edges {
+        diagram.bundle_edges();'''
+test = ["cargo", "test", "-p", "fpp_diagram", "--test", "bundle"]
+expect = ["sprotty_bus_edges_carry_count_and_a_slash_label"]

@@ -73,6 +73,7 @@ calls `fpp_diagram`. The same diagrams are available on the command line:
 ```sh
 fpp-diagram --locs locs.fpp --kind topology --name Ref.Ref Top/topology.fpp > Ref.json
 fpp-diagram --locs locs.fpp --kind state-machine --format mermaid --name M.Sm sm.fpp
+fpp-diagram --no-locs --kind topology --name T a.fpp b.fpp   # several files, analyzed together
 ```
 
 Topologies, components and connection groups are written as a sprotty model

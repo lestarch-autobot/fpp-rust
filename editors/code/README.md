@@ -94,6 +94,21 @@ document, and at the next reload or change notification otherwise. See
 - Hover information
   - Shows what references resolved to
 - Go-to Reference (`Ctrl-Click`)
+- Init phase navigation (`phase Fpp.ToCpp.Phases.<phase> """ ... """`)
+  - `Ctrl-Click` on the `phase` keyword or inside the code string opens the line where the
+    snippet landed in the generated `<Top>TopologyAc.cpp`/`.hpp` of every topology that
+    includes the instance (requires `buildCache` or `locs` in `.fpp-lsp` so the server knows
+    the build cache)
+  - Hover shows the phase description, ordinal, generated C++ signature, and links to the
+    generated code, with a warning when the build cache is older than the source
+  - Phase blocks can be folded
+- Diagrams
+  - A topology diagram draws the parallel connections between the same two elements as
+    one thick line with a slash and a `/N` count (a bus); `FPP: Toggle Bus Wires` in the
+    title of the diagram draws every wire instead, and back
+  - `FPP: Toggle Collapsed Subtopologies` draws each imported topology as one node
+  - `fpp-diagram-render` ([cli/README.md](cli/README.md)) writes the same diagrams as SVG
+    files and as a stand-alone viewer page, with the same defaults
 - Document Links
   - Used when referencing a file directly in FPP (for example the `instance` `at` specifier).
 

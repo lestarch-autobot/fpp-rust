@@ -2,6 +2,7 @@
 //! identifier at a position names (`util/target.rs` has the one resolution)
 
 use crate::global_state::GlobalState;
+use crate::phases;
 use crate::util::{
     Named, Target, hover_for_node, hover_for_port_instance, hover_for_sm_symbol, hover_for_symbol,
     node_to_location, position_to_offset, target_at,
@@ -23,6 +24,26 @@ pub fn handle_goto_definition(
     state: &GlobalState,
     request: GotoDefinitionParams,
 ) -> Result<Option<GotoDefinitionResponse>> {
+    // The `phase` keyword and the code string of an init specifier jump to the
+    // generated topology C++. The phase expression itself is excluded, so it
+    // still resolves to the `Fpp.ToCpp.Phases` constant below.
+    let at = &request.text_document_position_params;
+    if let Some(offset) = position_to_offset(state, &at.text_document.uri, &at.position)
+        && let Some(init) = phases::init_spec_at_offset(state, &at.text_document.uri, offset)
+    {
+        let Some(ctx) = phases::phase_context(state, &init) else {
+            return Ok(None);
+        };
+        let mut locations: Vec<Location> = match phases::generated_targets(state, &ctx) {
+            Ok(targets) => targets.iter().filter_map(|t| t.location()).collect(),
+            Err(_) => vec![],
+        };
+        return Ok(match locations.len() {
+            0 => None,
+            1 => Some(GotoDefinitionResponse::Scalar(locations.remove(0))),
+            _ => Some(GotoDefinitionResponse::Array(locations)),
+        });
+    }
     let Some(target) = target(state, &request.text_document_position_params) else {
         return Ok(None);
     };
@@ -42,6 +63,12 @@ pub fn handle_goto_definition(
 /// The description of what the identifier names; nothing where it names
 /// nothing
 pub fn handle_hover(state: &GlobalState, request: HoverParams) -> Result<Option<Hover>> {
+    let position = &request.text_document_position_params;
+    if let Some(offset) = position_to_offset(state, &position.text_document.uri, &position.position)
+        && let Some(init) = phases::init_spec_at_offset(state, &position.text_document.uri, offset)
+    {
+        return Ok(phases::hover_for_init_spec(state, &init));
+    }
     let Some(target) = target(state, &request.text_document_position_params) else {
         return Ok(None);
     };

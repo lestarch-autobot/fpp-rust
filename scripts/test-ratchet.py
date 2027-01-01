@@ -31,6 +31,8 @@ DIRECTORY = supplemental.TESTS / TOOL / TEST
 # A reference test: the reference checkout itself cannot be changed (the run
 # refuses a modified one), its tests can only be listed.
 REFERENCE_TEST = "fpp-check/array/default_error"
+# `fpp-check -u` writes to the input file
+OVERWRITES_INPUT = "fpp-check/rev4e_ok_038"
 SCRATCH = ratchet.ROOT / "target" / "conformance" / "ratchet-test"
 
 
@@ -376,6 +378,24 @@ def check_platform_rule():
     return failures + (0 if right else 1)
 
 
+def check_input_modes():
+    """Show that a test whose tool overwrites an input passes whatever the
+    permissions of the checkout are; return the number of failures."""
+    scratch = SCRATCH / "input-modes"
+    failures = 0
+    for mode in (0o644, 0o664, 0o600):
+        remove_tree(scratch, ignore_errors=True)
+        shutil.copytree(supplemental.TESTS / OVERWRITES_INPUT, scratch / OVERWRITES_INPUT)
+        for path in (scratch / OVERWRITES_INPUT).glob("*.fpp"):
+            path.chmod(mode)
+        results = supplemental.run_all(ratchet.ROOT / "target" / "release", tests_dir=scratch,
+                                       scratch="input-modes")
+        right = results == {OVERWRITES_INPUT: True}
+        print(f"{'PASSED' if right else 'FAILED'} a tool overwrites an input with permissions {mode:03o}")
+        failures += 0 if right else 1
+    return failures
+
+
 MUTATIONS = [
     ("a passing test fails", break_expected_output,
      "REGRESSIONS: tests fail that are not known failures"),
@@ -617,8 +637,8 @@ def check_base_ratchet():
 
 def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
-    frame_rule_failures = (check_frame_rule() + check_platform_rule() + check_unusable_base()
-                           + check_base_ratchet())
+    frame_rule_failures = (check_frame_rule() + check_platform_rule() + check_input_modes()
+                           + check_unusable_base() + check_base_ratchet())
     status, output = conformance()
     if status != 0:
         sys.exit(f"error: the run without a mutation fails:\n{output}")

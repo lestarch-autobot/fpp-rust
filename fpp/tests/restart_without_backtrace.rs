@@ -11,6 +11,9 @@ use std::process::{Child, Command, Output, Stdio};
 const TOOL: &str = env!("CARGO_BIN_EXE_fpp-syntax");
 /// The name that the tests give the tool in place of its file name
 const NAME: &str = "a name with spaces";
+/// A variable that only the tool has: until the tool is the program of the
+/// new process, `/proc` shows the environment of this one
+const MARK: &str = "FPP_TEST_IS_THE_TOOL";
 
 /// The tool with `arguments`, reading standard input
 fn start(backtrace: Option<&str>, arguments: &[&str]) -> Child {
@@ -18,6 +21,7 @@ fn start(backtrace: Option<&str>, arguments: &[&str]) -> Child {
     command
         .arg0(NAME)
         .args(arguments)
+        .env(MARK, "1")
         .env_remove("RUST_BACKTRACE");
     if let Some(value) = backtrace {
         command.env("RUST_BACKTRACE", value);
@@ -57,7 +61,11 @@ fn has_restarted(child: &Child, tries: usize) -> bool {
     for _ in 0..tries {
         // While the program is replaced, the process has no environment
         let environment = proc_strings(child, "environ");
-        let is_there = environment.iter().any(|entry| entry.starts_with("PATH="));
+        // The new process has the environment of this one, which need not
+        // have the variable, until it runs the tool
+        let is_there = environment
+            .iter()
+            .any(|entry| entry == &format!("{MARK}=1"));
         let has_variable = environment
             .iter()
             .any(|entry| entry.starts_with("RUST_BACKTRACE="));

@@ -187,6 +187,7 @@ def run_tool(bin_dir, test, name, tests_dir=TESTS):
             remove_tree(directory)
     result.mkdir(parents=True)
     shutil.copytree(source, work, symlinks=True, ignore=shutil.ignore_patterns("expected", "java-options", "closed-stdin", "null-stdin", "write-only-stdin", PLATFORMS_FILE))
+    set_input_modes(work)
     if (source / "dirs").exists():
         # Empty directories, which git does not track
         for directory in (source / "dirs").read_text().split():
@@ -279,6 +280,16 @@ def identifier(path):
     """The C++ identifier that fpp-to-cpp derives from a path for an include
     guard: every character that is not a letter or a digit becomes `_`."""
     return re.sub("[^A-Za-z0-9]", "_", path)
+
+
+def set_input_modes(work):
+    """Give every input in `work` the permissions of a checkout made under the
+    mask 022: a tool that overwrites an input keeps them, and git records only
+    whether a file is executable, so they depend on who made the checkout."""
+    for path in [work, *work.rglob("*")]:
+        if not path.is_symlink():
+            executable = path.is_dir() or path.stat().st_mode & 0o100
+            path.chmod(0o755 if executable else 0o644)
 
 
 def stamp_inputs(work):

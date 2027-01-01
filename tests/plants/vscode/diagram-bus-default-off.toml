@@ -1,0 +1,9 @@
+what = "VS Code draws every wire by default: buses are off until toggled"
+source = "port of the fpp-tools visualizer close-out; buses are on by default (Michael Starch)"
+status = "required"
+owner = "final port"
+file = "editors/code/src/diagram/layout-config.ts"
+old = '''public bundleEdges = true;'''
+new = '''public bundleEdges = false;'''
+test = ["sh", "-c", "yarn -s compile && yarn -s build && yarn -s test:smoke && yarn -s test:grammar && xvfb-run -a yarn -s test:e2e"]
+cwd = "editors/code"

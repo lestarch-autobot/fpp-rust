@@ -1,0 +1,9 @@
+what = "fpp-diagram-render and the stand-alone viewer draw every wire by default: buses need an option"
+source = "port of the fpp-tools visualizer close-out; buses are on by default (Michael Starch)"
+status = "required"
+owner = "final port"
+file = "editors/code/cli/src/main.ts"
+old = '''collapsed: false, bundleEdges: true,'''
+new = '''collapsed: false, bundleEdges: false,'''
+test = ["sh", "-c", "cargo build -q -p fpp_diagram && yarn -s compile:cli && yarn -s build && yarn -s test:render && yarn -s test:viewer"]
+cwd = "editors/code"

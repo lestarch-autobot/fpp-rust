@@ -518,10 +518,12 @@ request of the protocol is answered with `MethodNotFound` (-32601), and the
 server stays up. `fpp_lsp_server/tests/capabilities.rs` holds both tables and
 tests each row against the capabilities of `initialize` and against the answer.
 
+`textDocument/foldingRange` is supported since the port of the visualizer
+work of fpp-tools: the init specifiers of an instance fold, and nothing else.
+
 | Not supported (deliberately) | Capability, not advertised |
 | --- | --- |
 | `textDocument/documentSymbol` (outline) | `documentSymbolProvider` |
-| `textDocument/foldingRange` | `foldingRangeProvider` |
 | `textDocument/selectionRange` | `selectionRangeProvider` |
 | `workspace/symbol`, `workspaceSymbol/resolve` | `workspaceSymbolProvider` |
 | `textDocument/rename`, `textDocument/prepareRename` | `renameProvider` |
