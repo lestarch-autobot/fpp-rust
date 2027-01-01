@@ -132,7 +132,17 @@ fn spec_connection_graph_direct_ok() {
             "connections C {}",
             "connections C { a.b -> c.d }",
             "connections C { a.b -> c.d, e.f -> g.h }",
+            "connections C { a.out -> c.$in }",
         ],
+    );
+}
+
+#[test]
+fn spec_connection_graph_direct_error() {
+    // `in` is a reserved word
+    parse_all_error(
+        |p| p.spec_connection_graph(),
+        &["connections C { a.out -> c.in }"],
     );
 }
 
@@ -150,7 +160,16 @@ fn spec_connection_graph_pattern_ok() {
 
 #[test]
 fn spec_topology_port_ok() {
-    parse_all_ok(|p| p.spec_top_port(), &["port a = a.b.c.d", "port b = c.b"]);
+    parse_all_ok(
+        |p| p.spec_top_port(),
+        &["port a = a.b.c.d", "port b = c.b", "port $in = c.b"],
+    );
+}
+
+#[test]
+fn spec_topology_port_error() {
+    // `in` is a reserved word
+    parse_all_error(|p| p.spec_top_port(), &["port in = c.b"]);
 }
 
 #[test]

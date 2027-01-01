@@ -170,6 +170,11 @@ less than a build generates (fewer than 500 `*Ac.*` files or 100 runs of
 directories do not compare equal. Both tool sets build at the same absolute path, one after the
 other, so the paths inside the files are equal.
 
+No model of nasa/fprime has a vector or a range type, and the C++ of these is
+not that of the reference ([V4.md](V4.md)). `scripts/fprime/v4-types.sh
+~/fprime` compiles the C++ of a model that has them, with the headers of
+nasa/fprime, and runs a program on the types.
+
 ### Generated files against the reference at the pinned commit
 
 fpp-rust against the reference tools built from the pinned nasa/fpp commit

@@ -149,7 +149,6 @@ impl Json {
     }
 
     /// Print the value indented by two spaces, as `Printer.spaces2` does.
-    #[cfg(test)]
     pub fn print(&self) -> String {
         let mut out = Vec::new();
         self.write(&mut out)
@@ -473,6 +472,12 @@ mod tests {
         array.push_run(Json::int(7), 3);
         array.push_run(Json::int(8), 1);
         assert_eq!(array.runs(), [(Json::int(7), 5), (Json::int(8), 1)]);
+    }
+
+    #[test]
+    fn the_two_zeros_are_different_elements() {
+        let zeros = JsonArray::from_iter([Json::double(-0.0), Json::double(0.0)]);
+        assert_eq!(zeros.runs().len(), 2);
     }
 
     /// The model of the builder, appending every copy of a run.

@@ -1,6 +1,7 @@
 //! The tests of the productions of `grammar/definition.rs`
 
 use super::*;
+use fpp_ast::{Expr, ExprKind, RangeBoundKind, TypeNameKind};
 
 #[test]
 fn def_abs_type_ok() {
@@ -11,7 +12,13 @@ fn def_abs_type_ok() {
 fn def_alias_type_ok() {
     parse_all_ok(
         |p| p.def_alias_type(),
-        &["type a = U32", "type a = F32", "dictionary type a = string"],
+        &[
+            "type a = U32",
+            "type a = F32",
+            "dictionary type a = string",
+            "type a = U8 in [0, 10]",
+            "dictionary type a = F32 in (--, 10.5)",
+        ],
     );
 }
 
@@ -24,6 +31,7 @@ fn def_array_ok() {
             "array a = [10] U32 default 0",
             "array a = [10] U32 default 0 format \"{} counts\"",
             "dictionary array a = [10] U32",
+            "array a = [10] U32 in [1, 5] default 1",
         ],
     );
 }
@@ -217,15 +225,134 @@ fn type_name_ok() {
     parse_all_ok(
         |p| p.type_name(),
         &[
-            "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64", "F32", "F64", "bool", "string",
-            "a", "a.b", "a.b.c",
+            "I8",
+            "I16",
+            "I32",
+            "I64",
+            "U8",
+            "U16",
+            "U32",
+            "U64",
+            "F32",
+            "F64",
+            "bool",
+            "string",
+            "a",
+            "a.b",
+            "a.b.c",
+            "U8 in [0, 10]",
+            "U8 in (0, 10)",
+            "U8 in [0, 10)",
+            "U8 in (0, 10]",
+            "I16 in (--, 10)",
+            "I16 in [--, 10)",
+            "U16 in [0, --)",
+            "U16 in [0, --]",
+            "U16 in [--, --]",
+            "F32 in [-1.5, 10.5)",
+            "U32 in [a, a + b * 2]",
+            "U32 in [(0), sizeof(U8)]",
+            "a.b in [0, 10]",
+            ".a.b in [0, 10]",
+            "T in [0, --] in (--, 5]",
+            "U8 in [
+             0,
+             10
+           ]",
+            "U8 in (
+             --,
+             10
+           )",
         ],
     );
 }
 
 #[test]
 fn type_name_error() {
-    parse_all_error(|p| p.type_name(), &["a.", "1+3"]);
+    parse_all_error(
+        |p| p.type_name(),
+        &[
+            "a.",
+            "1+3",
+            // Missing range
+            "U8 in",
+            // Missing brackets or parentheses
+            "U8 in 0, 10",
+            "U8 in [0, 10",
+            "U8 in 0, 10]",
+            // Wrong brackets
+            "U8 in {0, 10}",
+            // Missing comma
+            "U8 in [0 10]",
+            // Wrong number of bounds
+            "U8 in []",
+            "U8 in [0]",
+            "U8 in [0, ]",
+            "U8 in [, 10]",
+            "U8 in [0, 1, 2]",
+            // Bound is not an expression or --
+            "U8 in [-, 10]",
+            "U8 in [0, U8]",
+            // in is a reserved word
+            "in",
+        ],
+    );
+}
+
+/// The type name of `s`, its bounds (the kind and the integer literal) and
+/// the column where it starts, from the outermost range inwards
+fn range_type_name(s: &str) -> Vec<(u32, String)> {
+    use fpp_core::Spanned;
+    fn bound(kind: &RangeBoundKind, bound: &Option<Expr>) -> String {
+        match bound.as_ref().map(|e| &e.kind) {
+            None => format!("{kind:?} --"),
+            Some(ExprKind::LiteralInt(n)) => format!("{kind:?} {n}"),
+            Some(other) => panic!("unexpected bound {other:?}"),
+        }
+    }
+    let mut ctx = fpp_core::CompilerContext::new(fpp_errors::WriteEmitter::new(std::io::sink()));
+    fpp_core::run(&mut ctx, || {
+        let source = SourceFile::new("input.fpp", s.to_string());
+        let parsed = parse(source, |p| p.type_name(), None);
+        let type_name = parsed.unwrap_or_else(|_| panic!("no type name: {s}"));
+        let mut out = vec![];
+        let mut next = &type_name;
+        loop {
+            let column = next.span().start().column();
+            match &next.kind {
+                TypeNameKind::Range {
+                    type_name,
+                    lower_kind,
+                    lower,
+                    upper,
+                    upper_kind,
+                } => {
+                    let (lower, upper) = (bound(lower_kind, lower), bound(upper_kind, upper));
+                    out.push((column, format!("{lower}, {upper}")));
+                    next = type_name;
+                }
+                other => {
+                    out.push((column, format!("{other:?}")));
+                    return out;
+                }
+            }
+        }
+    })
+}
+
+#[test]
+fn type_name_range_ast() {
+    let ranges = range_type_name("I16 in (--, 10]");
+    assert_eq!(ranges[0].1, "Exclusive --, Inclusive 10");
+    assert_eq!(ranges[1].1, "Integer(I16)");
+
+    // Chained ranges associate to the left, and each starts where its type
+    // name does
+    let ranges = range_type_name("  U8 in [0, --] in (--, 5)");
+    assert_eq!(ranges[0].1, "Exclusive --, Exclusive 5");
+    assert_eq!(ranges[1].1, "Inclusive 0, Inclusive --");
+    let columns: Vec<_> = ranges.iter().map(|(column, _)| *column).collect();
+    assert_eq!(columns, [2, 2, 2]);
 }
 
 #[test]

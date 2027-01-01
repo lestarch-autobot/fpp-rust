@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:1078.10
+instance in: C9 base id 10000
+         ^
+error: identifier expected

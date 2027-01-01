@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_enum_type3.fpp:3.27
+enum E : U { A = 255, B = 256 }
+                          ^
+error: cannot convert value 256 to type U8

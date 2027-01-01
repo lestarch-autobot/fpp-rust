@@ -294,13 +294,15 @@ fn get_port_history_types(c: &ComponentCppWriterUtils) -> ClassMember {
             let entry_name = from_port_entry_name(p.get_unqualified_name());
             let initializers = params
                 .iter()
-                .map(|(n, _, t)| match &*Type::underlying_type(t) {
-                    Type::String(_) => {
-                        let buffer_name = get_buffer_name(n);
-                        format!("{n}({buffer_name}, sizeof {buffer_name})")
-                    }
-                    _ => format!("{n}()"),
-                })
+                .map(
+                    |(n, _, t)| match &*crate::cpp_writer_state::representation_type(t) {
+                        Type::String(_) => {
+                            let buffer_name = get_buffer_name(n);
+                            format!("{n}({buffer_name}, sizeof {buffer_name})")
+                        }
+                        _ => format!("{n}()"),
+                    },
+                )
                 .collect::<Vec<_>>()
                 .join(",\n");
             let mut members =

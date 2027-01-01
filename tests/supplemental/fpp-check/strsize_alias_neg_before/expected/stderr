@@ -1,5 +1,5 @@
 fpp-check
-[ local path prefix ]/model.fpp:1.22
-type U = string size -1
+[ local path prefix ]/model.fpp:2.22
+type T = string size true
                      ^
-error: invalid string size -1
+error: cannot convert bool to a numeric type

@@ -24,6 +24,7 @@ pub enum StateMachineMember {
     DefSignal(DefSignal),
     DefState(DefState),
     DefStruct(DefStruct),
+    DefVector(DefVector),
     SpecInclude(SpecInclude),
     SpecInitialTransition(SpecInitialTransition),
 }

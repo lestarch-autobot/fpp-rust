@@ -563,7 +563,7 @@ fn the_ref_deployment_of_f_prime() {
 }
 
 /// The diagnostics of the workspace as (file, line, message), in order
-fn published(state: &GlobalState) -> Vec<(String, u32, String)> {
+pub(crate) fn published(state: &GlobalState) -> Vec<(String, u32, String)> {
     let mut all: Vec<(String, u32, String)> = (state.diagnostics.all().iter())
         .flat_map(|(uri, diagnostics)| {
             let file = uri.rsplit('/').next().unwrap_or_default().to_string();

@@ -61,10 +61,10 @@ collection does not reach the output.
 | `ComputeTypeOptionMap.scala:24`, `CheckChoiceCycles.scala:45` | `arcMap(node)`: `Set[Arc]` (grow-only) | `compute_type_option_map.rs`, `check_choice_cycles.rs` | `TransitionGraph::arcs` |
 | `CheckChoiceCycles.scala:10`, `CheckTGReachability.scala:10` | `arcMap.keys` (grow-only) | same | `TransitionGraph::nodes` |
 | `CheckTGReachability.scala:26` | visited `Set[Node]` | `check_tg_reachability.rs` | lookup |
-| `EvalConstantExprs.scala:327` | `anonStruct.members` (grow-only) | `eval_constant_exprs.rs` `struct_` | `collection_order` |
-| `FinalizeTypeDefs.scala:238`, `Type.scala:324`, `:370`, `Value.scala:90`, `:460`, `:479`, `:496` | members of an anonymous struct mapped to a new map | `types.rs`, `value.rs`, `finalize_type_defs.rs` | the new map has the same keys in the same order, and at most one error is raised. The values are what matters: see "Hashes that depend on finalization" |
-| `Type.scala:380`, `Value.scala:487` | members shown in an error message (grow-only) | `types.rs`, `value/display.rs` | `collection_order` |
-| `Type.scala:560-561` | `members2.filter`, then `t1ResolvedMembers ++ t2ResolvedMembers` (`Map`s from names to types) | `types/convert.rs` `two_anon_structs` | `Collection::filter` and `Collection::concat_map` on the member names: the merge of the two tries, where of several names with one hash (`AaAa`, `BBBB`) those of the second struct come first (`HashCollisionMapNode.concat`; a set keeps the left ones first) |
+| `EvalConstantExprs.scala:346` | `anonStruct.members` (grow-only) | `eval_constant_exprs.rs` `struct_` | `collection_order` |
+| `FinalizeTypeDefs.scala:282`, `Type.scala:326`, `:372`, `Value.scala:96`, `:493`, `:512`, `:529` | members of an anonymous struct mapped to a new map | `types.rs`, `value.rs`, `finalize_type_defs.rs` | the new map has the same keys in the same order, and at most one error is raised. The values are what matters: see "Hashes that depend on finalization" |
+| `Type.scala:382`, `Value.scala:520` | members shown in an error message (grow-only) | `types.rs`, `value/display.rs` | `collection_order` |
+| `Type.scala:725-726` | `members2.filter`, then `t1ResolvedMembers ++ t2ResolvedMembers` (`Map`s from names to types) | `types/convert.rs` `two_anon_structs` | `Collection::filter` and `Collection::concat_map` on the member names: the merge of the two tries, where of several names with one hash (`AaAa`, `BBBB`) those of the second struct come first (`HashCollisionMapNode.concat`; a set keeps the left ones first) |
 | `CheckTGReachability.scala:40` | `arcMap(node)` folded into the visited set | `check_tg_reachability.rs` | order-independent: the result is the set of reachable nodes |
 | `ComputeFlattenedStateTransitionMap.scala:49` | `signalTransitionMap` folded into `flattenedStateTransitionMap` | `compute_flattened_state_transition_map.rs` | the result is only looked up (`StateMachineCppWriter.scala:231`) |
 | `EnterTemplateExpansionSymbols.scala:176-179` | module symbols of a scope collected to a set and folded into `localScopeMap` | `enter_template_expansion_symbols.rs` | the result is only looked up (`CheckUses.scala:21`, `:27`) |
@@ -72,13 +72,13 @@ collection does not reach the output.
 | `DictionaryEntries.scala:47` | specifier map of a component folded into an entry map (grow-only) | `dictionary` entries | the entry maps are sorted by identifier where written; `collection_order` among equal names (`TlmPacketSetCppWriter.scala:37`) |
 | `DictionaryUsedSymbols.scala:13-20`, `:53-60`, `:68-69` | sets of symbols united into `usedSymbolSet` (`flatMap`, `Set.concat`) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order`: more than four framework definitions, so the set is hashed; symbols with equal hashes are ordered by definition (HISTORY.md) |
 | `PatternResolver.scala:70`, `:71`, `ResolvePartiallyNumbered.scala:85` | targets of a pattern and the connections made from them (identity hash) | `pattern_resolver.rs` | not deterministic (HISTORY.md); the connections go to `TreeSet`s |
-| `Lexer.scala:139` | `keywords.keys` to a set | `fpp_lexer` | lookup |
-| `Type.scala:668` | members summed | `serialized_size.rs` | a sum |
+| `Lexer.scala:140` | `keywords.keys` to a set | `fpp_lexer` | lookup |
+| `Type.scala:845` | members summed | `serialized_size.rs` | a sum |
 | `TlmPacketSet.scala:50` | `getUsedIdSet` | `tlm_packet_set.rs` | lookup |
 | `TlmPacketSet.scala:54` | `packetMap.values.flatMap(...).toMap` (grow-only; the last packet wins) | `tlm_packet_set.rs` `get_used_id_location_map` | `big_int_map_values` |
 | `TlmPacketSet.scala:134` | `tlmChannelEntryMap.keys` (grow-only) | `tlm_packet_set.rs` `check_channel_usage` | `collection_order` |
 | `Dictionary.scala:32` | `tlmChannelEntryMap` folded into the reverse map | `dictionary.rs` | lookup |
-| `Analysis.scala:632` | `checkDictionaryNames(dictionary.toList)`: the command, event, channel, parameter, record, container and packet maps (grow-only) | `checks.rs` `check_dictionary_names` | `big_int_map_values` (`IdMap::values_in_order`) |
+| `Analysis.scala:557` | `checkDictionaryNames(dictionary.toList)`: the command, event, channel, parameter, record, container and packet maps (grow-only) | `checks.rs` `check_dictionary_names` | `big_int_map_values` (`IdMap::values_in_order`) |
 | `UsedSymbols.scala:132-134` | `usedSymbolSet.flatMap` | `used_symbols.rs` | the consumers sort or reorder the set (below) |
 | `AddDependencies.scala:44`, `:45` | `locationSpecifierMap.values` (grow-only), folded with `addDependencies`: the first dependency file that does not parse is the error | `add_dependencies.rs` `visit_def_topology` | `collection_order` by `location_specifier_key_scala_hash` |
 | `ComputeDependencies.scala:29` | `dependencyFileSet.diff` | `fpp_analysis` dependencies | the files go to sets that `fpp-depend` sorts |
@@ -105,10 +105,10 @@ collection does not reach the output.
 | `TopHelperFns.scala:58` | `fnNames: Set[String]` | `fpp_cpp_writer/src/topology` | lookup |
 | `StateMachineCppWriterUtils.scala:36` | leaf states | `fpp_cpp_writer` state machines | sorted |
 | `ComponentInternalStateMachines.scala:630`, `:658` | `Set[Type]` of the signal types, sorted by name where written | `internal_state_machines.rs` `signal_types_and_string_size` | sorted by name; the set is one of `Type` values, not of names: two readings of one definition that differ (a member type read before and after its definition was finalized, in another file) are two elements and the name is written twice. The elements are told apart by `type_scala_hash` |
-| `DictionaryJsonEncoder.scala:41-66`, `:669-671`, `:681-682` | `usedSymbolSet` and the sets selected from it (`filter`, `collect`: derived from more than four framework definitions) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order` |
+| `DictionaryJsonEncoder.scala:41-66`, `:669-672`, `:681-683` | `usedSymbolSet` and the sets selected from it (`filter`, `collect`: derived from more than four framework definitions) | `fpp_dict_writer/src/encoder/symbols.rs` | `hash_set_order` |
 | `DictionaryJsonEncoder.scala:33-34`, `:71-96` | entry maps keyed by identifier | `encoder/entries.rs` | sorted by identifier |
-| `DictionaryJsonEncoder.scala:37-38`, `:584`, `:597` | `tlmPacketSetMap`, `packetMap`, `omittedIdSet` (grow-only) | `encoder/entries.rs` | `collection_order` |
-| `DictionaryJsonEncoder.scala:180`, `:492`, `:642`, `:643` | members, limits and optional fields as JSON objects (grow-only) | `encoder/mod.rs` | `collection_order` by key |
+| `DictionaryJsonEncoder.scala:37-38`, `:585`, `:598` | `tlmPacketSetMap`, `packetMap`, `omittedIdSet` (grow-only) | `encoder/entries.rs` | `collection_order` |
+| `DictionaryJsonEncoder.scala:180`, `:493`, `:643`, `:643` | members, limits and optional fields as JSON objects (grow-only) | `encoder/mod.rs` | `collection_order` by key |
 | `TopComponentCppWriter.scala:16`, `:234` | `portNameMap`, `portNumberMap` | `fpp_cpp_writer/src/topology` | sorted by key |
 | `XmlFppWriter.scala:30-182` | sets inside `scala.xml` (`Node.toString`) | `fpp_from_xml` | internal to the XML library: text and attributes are sequences |
 | `LayoutWriter.scala:39` | `connectionMap` (grow-only) | `fpp_layout_writer/src/layout.rs` | `collection_order` by graph name: the order shows where two names are one file (a file system that ignores case) |
@@ -122,11 +122,11 @@ order.
 | Scala site | Operation | Why the order does not reach the output |
 | --- | --- | --- |
 | `Component.scala:54`, `ComponentCppWriterUtils.scala:331` | `paramMap.values.exists` | a Boolean |
-| `Type.scala:296`, `:374`, `:446` | `members.values.forall` | a Boolean |
+| `Type.scala:298`, `:376`, `:604` | `members.values.forall` | a Boolean |
 | `Topology.scala:350` | `cs.foldLeft` into a `Set[Int]` of used port numbers | the set is looked up only (`GeneralPortNumbering.scala:30`) |
 | `ComputeFrameworkDependencies.scala:24` | `s ++ d` on the `Set[FrameworkDependency]` | `fpp-depend.scala:65` sorts the set (`FrameworkDependency.sort`) |
-| `DictionaryEntries.scala:10`, `DictionaryJsonEncoder.scala:616` | `componentInstanceMap.keys.toSet` into `componentInstanceSet`, and its `toList` | the list is sorted at once by base identifier and name, and no two instances have one name: `component_instances_as_json` sorts by the same pair |
-| `DictionaryJsonEncoder.scala:659` | `optionals.foldLeft` | every caller passes a literal `Map` of at most three entries: insertion order, which `dictionary_json_encoder.rs` follows |
+| `DictionaryEntries.scala:10`, `DictionaryJsonEncoder.scala:617` | `componentInstanceMap.keys.toSet` into `componentInstanceSet`, and its `toList` | the list is sorted at once by base identifier and name, and no two instances have one name: `component_instances_as_json` sorts by the same pair |
+| `DictionaryJsonEncoder.scala:660` | `optionals.foldLeft` | every caller passes a literal `Map` of at most three entries: insertion order, which `dictionary_json_encoder.rs` follows |
 
 ## Hashes that depend on finalization
 

@@ -1,6 +1,7 @@
 use crate::semantics::StringSize;
 use crate::semantics::{
-    AbsType, AliasType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
+    AbsType, AliasType, AnonArrayType, AnonStructType, AnonVectorType, ArrayType, EnumType,
+    RangeType, StructType, Type, VectorType,
 };
 use fpp_ast::{FloatKind, IntegerKind};
 use std::sync::Arc;
@@ -33,6 +34,10 @@ pub(crate) trait TypeVisitor {
         self.default(input, &Type::AnonStruct(t.clone()))
     }
 
+    fn anon_vector(&self, input: Self::In<'_>, t: &AnonVectorType) -> Self::Out {
+        self.default(input, &Type::AnonVector(t.clone()))
+    }
+
     fn array(&self, input: Self::In<'_>, t: &Arc<ArrayType>) -> Self::Out {
         self.default(input, &Type::Array(t.clone()))
     }
@@ -55,6 +60,10 @@ pub(crate) trait TypeVisitor {
         self.default(input, &Type::Integer)
     }
 
+    fn range(&self, input: Self::In<'_>, t: &Arc<RangeType>) -> Self::Out {
+        self.default(input, &Type::Range(t.clone()))
+    }
+
     fn primitive_int(&self, input: Self::In<'_>, kind: IntegerKind) -> Self::Out {
         self.default(input, &Type::PrimitiveInt(kind))
     }
@@ -65,6 +74,10 @@ pub(crate) trait TypeVisitor {
 
     fn struct_(&self, input: Self::In<'_>, t: &Arc<StructType>) -> Self::Out {
         self.default(input, &Type::Struct(t.clone()))
+    }
+
+    fn vector(&self, input: Self::In<'_>, t: &Arc<VectorType>) -> Self::Out {
+        self.default(input, &Type::Vector(t.clone()))
     }
 
     fn ty(&self, input: Self::In<'_>, t: &Type) -> Self::Out {
@@ -78,14 +91,17 @@ pub(crate) trait TypeVisitor {
             Type::Alias(t) => self.alias_type(input, t),
             Type::AnonArray(t) => self.anon_array(input, t),
             Type::AnonStruct(t) => self.anon_struct(input, t),
+            Type::AnonVector(t) => self.anon_vector(input, t),
             Type::Array(t) => self.array(input, t),
             Type::Boolean => self.boolean(input),
             Type::Enum(t) => self.enumeration(input, t),
             Type::Float(kind) => self.float(input, *kind),
             Type::Integer => self.integer(input),
             Type::PrimitiveInt(kind) => self.primitive_int(input, *kind),
+            Type::Range(t) => self.range(input, t),
             Type::String(size) => self.string(input, size),
             Type::Struct(t) => self.struct_(input, t),
+            Type::Vector(t) => self.vector(input, t),
         }
     }
 }

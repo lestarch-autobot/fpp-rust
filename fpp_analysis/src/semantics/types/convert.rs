@@ -1,6 +1,9 @@
 //! Type identity, conversion and common types, as `Type.scala` of the reference.
 
-use super::{AliasType, AnonArrayType, AnonStructType, ArrayType, StructMember, StructType, Type};
+use super::{
+    AliasType, AnonArrayType, AnonStructType, AnonVectorType, ArrayType, StructMember, StructType,
+    Type,
+};
 use fpp_ast::FloatKind;
 use fpp_core::Diagnostic;
 use fpp_scala::collections::Collection;
@@ -70,6 +73,20 @@ impl Type {
                 }),
                 _ => None,
             };
+            // The length of a vector is part of its value and not of its type: a
+            // value with too many elements does not convert
+            // (`AnonVectorValue::convert_to_vector`)
+            let vector = || {
+                let (vector1, vector2) = (t1.as_anon_vector()?, t2.as_anon_vector()?);
+                match (&vector1.elt_type, &vector2.elt_type) {
+                    (None, _) => Some(Ok(())),
+                    (Some(_), None) => None,
+                    (Some(elt_type1), Some(elt_type2)) => Some(
+                        Type::convert(elt_type1, elt_type2)
+                            .map_err(|err| TypeConversionError::VectorElement(Box::new(err))),
+                    ),
+                }
+            };
             let struct_ = || {
                 // A member of t1 exists in the members of t2, with a type that it
                 // converts to
@@ -121,10 +138,24 @@ impl Type {
             if Type::identical(t1, t2) {
                 return Ok(());
             }
+            // Replace each range type with its base type
+            let range = || match (t1, t2) {
+                (Type::Range(r1), _) => Some(Type::may_be_converted(
+                    Type::underlying_type(&r1.base_type).deref(),
+                    t2,
+                )),
+                (_, Type::Range(r2)) => Some(Type::may_be_converted(
+                    t1,
+                    Type::underlying_type(&r2.base_type).deref(),
+                )),
+                _ => None,
+            };
             numeric()
                 .or_else(string)
                 .or_else(array)
+                .or_else(vector)
                 .or_else(struct_)
+                .or_else(range)
                 .unwrap_or_else(|| {
                     Err(TypeConversionError::Mismatch {
                         from: Box::new(t1.clone()),
@@ -140,14 +171,16 @@ impl Type {
     pub fn common_type(t1_a: &Arc<Type>, t2_a: &Arc<Type>) -> Option<Arc<Type>> {
         fpp_core::stack::grow(|| {
             let (t1, t2) = (t1_a, t2_a);
-            let rules: [CommonTypeRule; 7] = [
+            let rules: [CommonTypeRule; 9] = [
                 Type::common_type_identical,
                 Type::common_type_alias,
                 Type::common_type_numeric,
                 Type::common_type_string,
                 Type::common_type_enumeration,
                 Type::common_type_array,
+                Type::common_type_vector,
                 Type::common_type_struct,
+                Type::common_type_range,
             ];
             rules.iter().find_map(|rule| rule(t1, t2))
         })
@@ -251,6 +284,26 @@ impl Type {
             }
             (_, Type::AnonArray(anon_array)) => single_anon_array(anon_array, t1),
             (Type::AnonArray(anon_array), _) => single_anon_array(anon_array, t2),
+            _ => None,
+        }
+    }
+
+    fn common_type_vector(t1: &Arc<Type>, t2: &Arc<Type>) -> Option<Arc<Type>> {
+        let elt_type = match (
+            &t1.as_anon_vector()?.elt_type,
+            &t2.as_anon_vector()?.elt_type,
+        ) {
+            (Some(elt_type1), Some(elt_type2)) => Some(Type::common_type(elt_type1, elt_type2)?),
+            (elt_type1, elt_type2) => elt_type1.clone().or_else(|| elt_type2.clone()),
+        };
+        Some(Arc::new(Type::AnonVector(AnonVectorType { elt_type })))
+    }
+
+    /// Replace each range type with its base type
+    fn common_type_range(t1: &Arc<Type>, t2: &Arc<Type>) -> Option<Arc<Type>> {
+        match (t1.deref(), t2.deref()) {
+            (Type::Range(range), _) => Type::common_type(&range.base_type, t2),
+            (_, Type::Range(range)) => Type::common_type(t1, &range.base_type),
             _ => None,
         }
     }
@@ -362,6 +415,8 @@ pub enum TypeConversionError {
     ArrayElementDuringPromotion(Box<TypeConversionError>),
     /// The element type of an array does not convert
     ArrayElement(Box<TypeConversionError>),
+    /// The element type of a vector does not convert
+    VectorElement(Box<TypeConversionError>),
     /// The type is not promotable to an array type
     NotPromotableToArray(Box<Type>),
     /// The type is not promotable to a struct type
@@ -379,6 +434,21 @@ pub enum TypeConversionError {
 }
 
 impl TypeConversionError {
+    /// Whether the conversion fails because of the size of an array
+    pub(crate) fn is_of_a_size(&self) -> bool {
+        match self {
+            TypeConversionError::ArraySizeMismatch { .. } => true,
+            TypeConversionError::ArrayElementDuringPromotion(err)
+            | TypeConversionError::ArrayElement(err)
+            | TypeConversionError::VectorElement(err)
+            | TypeConversionError::StructMember { err, .. } => err.is_of_a_size(),
+            TypeConversionError::NotPromotableToArray(_)
+            | TypeConversionError::NotPromotableToStruct(_)
+            | TypeConversionError::MissingStructMember(_)
+            | TypeConversionError::Mismatch { .. } => false,
+        }
+    }
+
     /// Adds the notes explaining this conversion failure to a diagnostic
     pub fn annotate(&self, diagnostic: Diagnostic) -> Diagnostic {
         match self {
@@ -387,6 +457,9 @@ impl TypeConversionError {
             }
             TypeConversionError::ArrayElement(err) => {
                 err.annotate(diagnostic.editor_note("array element type cannot be converted"))
+            }
+            TypeConversionError::VectorElement(err) => {
+                err.annotate(diagnostic.editor_note("vector element type cannot be converted"))
             }
             TypeConversionError::ArrayElementDuringPromotion(err) => err
                 .annotate(diagnostic.editor_note("single element could not be promoted to array")),

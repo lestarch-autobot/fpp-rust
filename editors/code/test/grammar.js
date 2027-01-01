@@ -110,7 +110,7 @@ async function main() {
         "action", "always", "array", "assert", "at", "base", "block", "bool", "change",
         "choice", "command", "component", "connections", "constant", "container", "cpu",
         "default", "do", "drop", "else", "enter", "entry", "enum", "event", "exit", "expand",
-        "format", "get", "group", "guard", "health", "hook", "id", "if", "import", "include",
+        "format", "get", "group", "guard", "health", "hook", "id", "if", "import", "in", "include",
         "initial", "input", "instance", "interface", "internal", "locate", "machine", "match",
         "module", "omit", "on", "opcode", "orange", "output", "packet", "packets", "param",
         "phase", "port", "priority", "private", "product", "queue", "record", "recv", "red",
@@ -121,6 +121,9 @@ async function main() {
     for (const keyword of KEYWORDS) {
         TOKENS.push([`${keyword} x`, keyword, "storage.type.class.fpp"]);
     }
+    // A name, except in a definition
+    TOKENS.push(["vector V = <3> U8", "vector", "storage.type.class.fpp"]);
+    TOKENS.push(["constant vector = 1", "constant", "storage.type.class.fpp"]);
     for (const [line, text, scope] of TOKENS) {
         const found = grammar
             .tokenizeLine(line, textmate.INITIAL)

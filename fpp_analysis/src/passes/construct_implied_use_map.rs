@@ -3,7 +3,7 @@ use crate::analyzers::analyzer::Analyzer;
 use crate::analyzers::type_expression_analyzer::TypeExpressionAnalyzer;
 use crate::semantics::{ImpliedUse, ImpliedUseKind, ImpliedUseSet, QualifiedName, Symbol};
 use fpp_ast::{
-    DefModuleTemplate, DefStateMachine, DefTopology, Node, SpecSpecialPortInstance,
+    DefModuleTemplate, DefStateMachine, DefTopology, DefVector, Node, SpecSpecialPortInstance,
     SpecialPortInstanceKind, TypeName, TypeNameKind, Visitable, Visitor,
 };
 use std::ops::ControlFlow;
@@ -121,6 +121,29 @@ impl<'ast> Visitor<'ast> for ConstructImpliedUseMap {
         }
         a.implied_use_map.insert(node.node_id, set);
         self.super_visit(a, Node::DefTopology(node))
+    }
+
+    /// A vector definition with no length representation type uses the
+    /// framework type `FwSizeStoreType`
+    fn visit_def_vector(
+        &self,
+        a: &mut Analysis,
+        node: &'ast DefVector,
+    ) -> ControlFlow<Self::Break> {
+        if node.length_rep_type.is_none() {
+            let mut set = ImpliedUseSet::default();
+            set.types.push(ImpliedUse::from_ident_list_and_id(
+                vec!["FwSizeStoreType".to_string()],
+                ImpliedUse::replicate_id(node.node_id),
+                vec![
+                    "use of a vector type without a length representation type requires this \
+                     definition"
+                        .to_string(),
+                ],
+            ));
+            a.implied_use_map.insert(node.node_id, set);
+        }
+        self.super_visit(a, Node::DefVector(node))
     }
 
     fn visit_type_name(&self, a: &mut Analysis, node: &'ast TypeName) -> ControlFlow<Self::Break> {

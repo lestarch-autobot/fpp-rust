@@ -118,7 +118,7 @@ impl<'a> PortCppWriterUtils<'a> {
 
     pub fn is_string_param(&self, param: &FormalParam) -> bool {
         matches!(
-            &*FppType::underlying_type(self.param_type(param)),
+            &*crate::cpp_writer_state::representation_type(self.param_type(param)),
             FppType::String(_)
         )
     }

@@ -336,6 +336,7 @@ fn kind(symbol: &fpp_analysis::semantics::Symbol) -> &'static str {
         AbsType(_) => "AbsType",
         AliasType(_) => "AliasType",
         ArrayType(_) => "ArrayType",
+        VectorType(_) => "VectorType",
         Component(_) => "Component",
         ComponentInstance(_) => "ComponentInstance",
         Constant(_) => "Constant",
@@ -2977,6 +2978,8 @@ fn a_definition_with_a_missing_name_is_read() {
             "k",
         ),
         ("module M { constant a9 = (|\n constant z = 1 }", "", "k"),
+        ("module M { type Z = U8 in [|\n constant z = 1 }", "", "k"),
+        ("module M { type Z = U8 in (|\n constant z = 1 }", "", "z"),
         (
             "module M { passive component D { sync input port pin: [|\n} }",
             "",

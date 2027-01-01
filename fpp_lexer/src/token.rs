@@ -58,6 +58,7 @@ pub enum KeywordKind {
     If,
     Implements,
     Import,
+    In,
     Include,
     Initial,
     Input,
@@ -119,13 +120,16 @@ pub enum KeywordKind {
     U8,
     Unmatched,
     Update,
+    /// `vector`, a keyword only where a vector definition starts: the lexer
+    /// reads the word as an identifier, and the parser's cursor makes it this
+    Vector,
     Warning,
     With,
     Yellow,
 }
 
 /// The keywords and their spellings, sorted by spelling
-pub(crate) const KEYWORDS: [(&str, KeywordKind); 118] = [
+pub(crate) const KEYWORDS: [(&str, KeywordKind); 119] = [
     ("F32", KeywordKind::F32),
     ("F64", KeywordKind::F64),
     ("I16", KeywordKind::I16),
@@ -184,6 +188,7 @@ pub(crate) const KEYWORDS: [(&str, KeywordKind); 118] = [
     ("if", KeywordKind::If),
     ("implements", KeywordKind::Implements),
     ("import", KeywordKind::Import),
+    ("in", KeywordKind::In),
     ("include", KeywordKind::Include),
     ("initial", KeywordKind::Initial),
     ("input", KeywordKind::Input),
@@ -249,6 +254,9 @@ pub(crate) const KEYWORDS: [(&str, KeywordKind); 118] = [
 impl KeywordKind {
     /// The source spelling of the keyword
     pub fn as_str(&self) -> &'static str {
+        if *self == KeywordKind::Vector {
+            return "vector";
+        }
         KEYWORDS
             .iter()
             .find(|(_, kind)| kind == self)
@@ -327,12 +335,15 @@ pub enum TokenKind {
     LeftCurly,
     LeftSquare,
     LeftParen,
+    LeftAngle,
     Minus,
+    MinusMinus,
     Plus,
     RightArrow,
     RightCurly,
     RightSquare,
     RightParen,
+    RightAngle,
     Semi,
     Slash,
     Star,
@@ -363,12 +374,15 @@ impl std::fmt::Display for TokenKind {
             TokenKind::LeftCurly => "{",
             TokenKind::LeftSquare => "[",
             TokenKind::LeftParen => "(",
+            TokenKind::LeftAngle => "<",
             TokenKind::Minus => "-",
+            TokenKind::MinusMinus => "--",
             TokenKind::Plus => "+",
             TokenKind::RightArrow => "->",
             TokenKind::RightCurly => "}",
             TokenKind::RightSquare => "]",
             TokenKind::RightParen => ")",
+            TokenKind::RightAngle => ">",
             TokenKind::Semi => ";",
             TokenKind::Slash => "/",
             TokenKind::Star => "*",

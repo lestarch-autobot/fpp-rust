@@ -70,7 +70,7 @@ follows: it is accepted at any length (up to the file limit).
 | `topology_import_chain` | 1 | no bound | n + 2 | 99998 | 4 | no bound |
 | `interface_import_chain` | 1 | no bound | 1 | no bound | 1 | no bound |
 | `annotations` | 2 | no bound | 2 | no bound | 3 | no bound |
-| `enum_const_chain` | 3 | no bound | n + 2 | 99998 | 8 | no bound |
+| `enum_const_chain` | 3 | no bound | n + 5 | 99995 | 8 | no bound |
 | `array_size_chain` | 2 | no bound | 3 | no bound | 4 | no bound |
 | `sm_state_transitions_up` | n + 2 | 99998 | n + 5 | 99995 | 2 n + 7 | 49996 |
 | `component_in_modules` | n + 1 | 99999 | n + 4 | 99996 | 2 n + 7 | 49996 |

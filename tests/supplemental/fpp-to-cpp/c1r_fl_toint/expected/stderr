@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.28
+array A1 = [3] U32 default [1.5, -1.5, 2.999]
+                           ^
+error: cannot convert value [ 1.5: F64, -1.5: F64, 2.999: F64 ] to type array A1

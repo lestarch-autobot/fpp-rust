@@ -592,7 +592,7 @@ impl<'a> EnumCppWriter<'a> {
         let Some(type_name) = &self.def.type_name else {
             return IntegerKind::I32;
         };
-        match &*FppType::underlying_type(&self.s.a.type_map[&type_name.id()]) {
+        match &*crate::cpp_writer_state::representation_type(&self.s.a.type_map[&type_name.id()]) {
             FppType::PrimitiveInt(kind) => *kind,
             _ => panic!("internal error: the representation type of an enum is an integer type"),
         }

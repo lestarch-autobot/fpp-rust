@@ -1,5 +1,5 @@
 fpp-check
-[ local path prefix ]/m.fpp:1154.30
-  event connections instance target
-                             ^
-error: ambiguous pattern: instance target has event input ports e0, e1
+[ local path prefix ]/m.fpp:1111.10
+instance in: C32 base id 33000
+         ^
+error: identifier expected

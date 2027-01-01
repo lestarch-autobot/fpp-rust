@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:23.25
+  param p2: AS2 default [ { a = 9, b = "", c = E.B, d = true, f = -0.0 }, { a = 2, b = "é", c = E.A, d = false, f = 1e39 } ]
+                        ^
+error: cannot convert value [ { f = -0.0: F64, a = 9, b = "", c = (B,1): E, d = true }, { f = 1.0E39: F64, a = 2, b = "é", c = (A,0): E, d = false } ] to type array AS2

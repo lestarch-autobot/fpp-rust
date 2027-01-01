@@ -155,6 +155,7 @@ module M {
     }
   }
   array A = [4] U8            # AArrayAc.hpp -- module M is not part of the name
+  vector V = <4> U8           # VVectorAc.hpp
   deployment topology T { }   # TTopologyAc.hpp
 }
 ```

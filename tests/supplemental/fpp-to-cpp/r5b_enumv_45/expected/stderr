@@ -1,2 +1,5 @@
 fpp-to-cpp
-error: cannot open file out/EEnumAc.hpp
+[ local path prefix ]/a.fpp:1.14
+enum E { A = 123456789012345678901234567890 }
+             ^
+error: cannot convert value 123456789012345678901234567890 to type I32

@@ -361,15 +361,27 @@ impl<'a> Parser<'a> {
 
     /// Whether the next token ends any sequence: a closing token or the end
     /// of the input
-    fn at_sequence_end(&self) -> bool {
-        matches!(self.peek(), EOF | RightCurly | RightParen | RightSquare)
+    fn at_sequence_end(&mut self) -> bool {
+        match self.peek() {
+            EOF | RightCurly => true,
+            RightParen | RightSquare | RightAngle => self.is_paired(),
+            _ => false,
+        }
+    }
+
+    /// Whether the next token, `<` or a closing token other than `}`, has the
+    /// other one. One that has not is no bracket: a text without vectors may
+    /// have `1 < 2`, and a `]` that nothing opens does not end a module.
+    fn is_paired(&mut self) -> bool {
+        let pos = self.pos;
+        self.closers()[pos] as usize != self.tokens.len()
     }
 
     /// Whether the next token ends a sequence of elements without
     /// annotations. Such a sequence may have nothing around it (`implements
     /// A, B {`): it ends where the members of the definition begin, so that
     /// these are read.
-    fn at_plain_sequence_end(&self) -> bool {
+    fn at_plain_sequence_end(&mut self) -> bool {
         self.at_sequence_end() || self.peek() == LeftCurly
     }
 
@@ -396,15 +408,28 @@ impl<'a> Parser<'a> {
         loop {
             let kind = self.peek();
             match kind {
-                EOF | RightCurly | RightParen | RightSquare => return false,
-                LeftCurly | LeftParen | LeftSquare => {
+                EOF | RightCurly => return false,
+                RightParen | RightSquare | RightAngle if self.is_paired() => return false,
+                LeftAngle if !self.is_paired() => self.pos += 1,
+                LeftCurly | LeftParen | LeftSquare | LeftAngle => {
                     let opener = self.pos;
                     let closer = self.closers()[opener] as usize;
                     if closer == self.tokens.len() {
                         self.pos = closer;
                         return false;
                     }
-                    self.pos = closer + 1;
+                    match self.tokens[closer].kind {
+                        // Not closed: its line is the rest of the element
+                        Eol => {
+                            self.pos = closer + 1;
+                            return true;
+                        }
+                        RightCurly if kind != LeftCurly => {
+                            self.pos = closer;
+                            return false;
+                        }
+                        _ => self.pos = closer + 1,
+                    }
                 }
                 _ => {
                     self.pos += 1;
@@ -416,20 +441,64 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// For each token that opens an enclosure (the kinds are not matched:
-    /// any closing token closes the innermost), the index of the token that
-    /// closes it, or the number of tokens
+    /// For each token that opens an enclosure, the index of the token that
+    /// closes it, or the number of tokens. `}` closes the innermost `{`, `]`
+    /// and `)` the innermost `[` or `(` (a range has one of each) that no `{`
+    /// encloses, and `>` closes `<` and nothing else. A `]`, `)` or `>` that
+    /// closes has its own index.
+    ///
+    /// A `[` or `(` that a `}` or the end of the text leaves open is one that
+    /// is not written to its end yet: it has the index of the next end of
+    /// line outside what it encloses, or of that `}`.
     fn closers(&mut self) -> &[u32] {
         let tokens = self.tokens;
         self.closers.get_or_insert_with(|| {
             let mut closers = vec![tokens.len() as u32; tokens.len()];
-            let mut open = Vec::new();
+            let mut open: Vec<usize> = Vec::new();
             for (i, token) in tokens.iter().enumerate() {
                 match token.kind {
-                    LeftCurly | LeftParen | LeftSquare => open.push(i),
-                    RightCurly | RightParen | RightSquare => {
-                        if let Some(opener) = open.pop() {
+                    LeftCurly | LeftParen | LeftSquare | LeftAngle => open.push(i),
+                    // (one that has an end of line already, and so have those
+                    // around it)
+                    Eol => {
+                        for &opener in open.iter().rev() {
+                            match tokens[opener].kind {
+                                LeftCurly => break,
+                                LeftAngle => {}
+                                _ if closers[opener] as usize != tokens.len() => break,
+                                _ => closers[opener] = i as u32,
+                            }
+                        }
+                    }
+                    RightAngle => {
+                        if let Some(opener) =
+                            open.pop_if(|opener| tokens[*opener].kind == LeftAngle)
+                        {
                             closers[opener] = i as u32;
+                            closers[i] = i as u32;
+                        }
+                    }
+                    RightParen | RightSquare => {
+                        while (open.pop_if(|opener| tokens[*opener].kind == LeftAngle)).is_some() {}
+                        if let Some(opener) =
+                            open.pop_if(|opener| tokens[*opener].kind != LeftCurly)
+                        {
+                            closers[opener] = i as u32;
+                            closers[i] = i as u32;
+                        }
+                    }
+                    RightCurly => {
+                        while let Some(opener) = open.pop() {
+                            let kind = tokens[opener].kind;
+                            if kind == LeftCurly || closers[opener] as usize == tokens.len() {
+                                // (`<` is not closed by it)
+                                if kind != LeftAngle {
+                                    closers[opener] = i as u32;
+                                }
+                            }
+                            if kind == LeftCurly {
+                                break;
+                            }
                         }
                     }
                     _ => {}

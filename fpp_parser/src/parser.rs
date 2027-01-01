@@ -68,6 +68,12 @@ pub const MISSING_NAME: &str = "<missing>";
 /// tries a name: each costs a few parses of the text
 pub const MISSING_NAMES_TRIED: usize = 16;
 
+/// The most tokens that [`parse_with_missing_name`] reads again before it
+/// tries the next error: a large text that is broken all over (thousands of
+/// lines `vector Z = <(1`) costs each of them some forty parses. Counted in
+/// tokens, not in seconds, so that the result does not depend on the machine.
+const TOKENS_READ_AGAIN: usize = 2_000_000;
+
 /// The most enclosures that [`parse_with_missing_name`] closes at one place
 const ENCLOSURES_CLOSED: usize = 3;
 
@@ -110,7 +116,8 @@ pub struct TextNotRead {
 /// (`typeDemo` when `type` is written). The other errors of the text (lexer errors, elements that do not
 /// parse with a name either) are skipped as [`parse`] skips them, but an
 /// identifier next to a character of a lexer error is read as [`MISSING_NAME`]; a name is
-/// tried at the first [`MISSING_NAMES_TRIED`] errors. The diagnostics are
+/// tried at the first [`MISSING_NAMES_TRIED`] errors, and at fewer in a large
+/// text where that takes more than a fixed amount of work. The diagnostics are
 /// those of [`parse`]. The places of the names are returned with the result,
 /// and then the text that is not read as it is written: from the bracket
 /// of each enclosure that is closed here and not in the text, or that is
@@ -176,7 +183,9 @@ pub fn parse_with_missing_name<T>(
         return (result, names, to_the_end(unread, Vec::new(), goes_on));
     }
     // The errors of the text, in the way they are counted below
+    let tokens_read = std::cell::Cell::new(0);
     let silent = |tokens: &[Token]| {
+        tokens_read.set(tokens_read.get() + tokens.len());
         let mut parser = Parser::new(tokens, source_file, include_span, content.len());
         parser.silent = true;
         parser.recovery = Some(Recovery::default());
@@ -268,7 +277,10 @@ pub fn parse_with_missing_name<T>(
         hidden = true;
     }
     let mut nth = 0;
-    for _ in 0..MISSING_NAMES_TRIED {
+    for tried in 0..MISSING_NAMES_TRIED {
+        if tried > 0 && tokens_read.get() > TOKENS_READ_AGAIN {
+            break;
+        }
         let Some(at) = errors.get(nth) else {
             break;
         };
@@ -319,8 +331,15 @@ pub fn parse_with_missing_name<T>(
             // An enclosure that is not closed yet (`struct S { z:`,
             // `port P(a:`): the tokens that close the innermost ones are
             // read there too, after the name or without one (`z: T`)
+            // (not the ones that the text closes itself: the token that does
+            // would then close another one)
             let open = open_enclosures(&tokens[..place]);
-            for closed in 1..=open.len().min(ENCLOSURES_CLOSED) {
+            let closed_by_text = closed_later(&tokens, place, &content);
+            let to_close = (open.iter().rev())
+                .take_while(|(_, from)| !closed_by_text.contains(from))
+                .take(ENCLOSURES_CLOSED)
+                .count();
+            for closed in 1..=to_close {
                 let closers = || {
                     open.iter()
                         .rev()
@@ -339,12 +358,32 @@ pub fn parse_with_missing_name<T>(
                 ));
                 attempts.push((false, from, closers().chain(eol()).collect()));
                 // (`array A = [` and `port p: [`: the size, then the type)
-                if closed == 1 {
+                if closed <= 2 {
                     let both = [name()].into_iter().chain(closers()).chain([name()]);
                     attempts.push((true, from, both.chain(eol()).collect()));
                     // (`port p: [2`: the size is written, the type is not)
                     let after = closers().chain([name()]);
                     attempts.push((true, from, after.chain(eol()).collect()));
+                    // (`U8 in [` and `U8 in [1`: a range without the bounds
+                    // that are not written)
+                    let bound = || {
+                        [TokenKind::Comma, TokenKind::MinusMinus]
+                            .into_iter()
+                            .map(|kind| token(kind, None))
+                            .chain(closers())
+                            .chain(eol())
+                    };
+                    attempts.push((true, from, [name()].into_iter().chain(bound()).collect()));
+                    attempts.push((false, from, bound().collect()));
+                    // (`array A = [(` and `vector V = <2: U8 in [`)
+                    if closed == 2 {
+                        let typed = [name(), token(TokenKind::Comma, None)]
+                            .into_iter()
+                            .chain([token(TokenKind::MinusMinus, None)])
+                            .chain(closers())
+                            .chain([name()]);
+                        attempts.push((true, from, typed.chain(eol()).collect()));
+                    }
                 }
             }
             for (named, closed_from, attempt) in attempts {
@@ -445,6 +484,81 @@ struct Closed<T> {
     from: BytePos,
 }
 
+/// The places of the brackets before the token `place` that the text closes
+/// after it: each `[` and `(`, which has its closing token in the definition
+/// that it is in, and each `{` with its `}` on the line of `place`. Another `}`
+/// may be that of a definition around it (`module M { struct S { a:`).
+///
+/// Not a bracket closed by the other kind of closing token (which is right in
+/// a range) when one around it is never closed (`U8 in [lo, (5]`): the token
+/// is that of the one around it.
+fn closed_later(tokens: &[Token], place: usize, content: &str) -> Vec<BytePos> {
+    let mut open: Vec<usize> = Vec::new();
+    let mut closed = Vec::new();
+    // The brackets closed by the other kind of token
+    let mut mixed: Vec<usize> = Vec::new();
+    // The ones of these around which a bracket is never closed
+    let mut of_another: Vec<BytePos> = Vec::new();
+    let mut leave_open = |outer: usize, mixed: &mut Vec<usize>| {
+        while let Some(opener) = mixed.pop_if(|opener| *opener > outer) {
+            of_another.push(tokens[opener].start);
+        }
+    };
+    let line = (place.checked_sub(1).map_or(0, |last| tokens[last].end)) as usize;
+    for (i, token) in tokens.iter().enumerate() {
+        let is_curly = |opener: &mut usize| tokens[*opener].kind == TokenKind::LeftCurly;
+        let is_angle = |opener: &mut usize| tokens[*opener].kind == TokenKind::LeftAngle;
+        let opener = match token.kind {
+            TokenKind::LeftCurly
+            | TokenKind::LeftParen
+            | TokenKind::LeftSquare
+            | TokenKind::LeftAngle => {
+                open.push(i);
+                None
+            }
+            TokenKind::RightAngle => open.pop_if(|opener| is_angle(opener)),
+            TokenKind::RightParen | TokenKind::RightSquare => {
+                while open.pop_if(|opener| is_angle(opener)).is_some() {}
+                let opener = open.pop_if(|opener| !is_curly(opener));
+                mixed.extend(opener.filter(|opener| {
+                    (tokens[*opener].kind == TokenKind::LeftParen)
+                        != (token.kind == TokenKind::RightParen)
+                }));
+                opener
+            }
+            TokenKind::RightCurly => {
+                while let Some(outer) = open.pop_if(|opener| !is_curly(opener)) {
+                    if tokens[outer].kind != TokenKind::LeftAngle {
+                        leave_open(outer, &mut mixed);
+                    }
+                }
+                (open.pop()).filter(|_| {
+                    !content
+                        .get(line..token.start as usize)
+                        .is_some_and(|between| between.contains('\n'))
+                })
+            }
+            _ => None,
+        };
+        if let Some(opener) = opener
+            && opener < place
+            && i >= place
+        {
+            closed.push(tokens[opener].start);
+        }
+    }
+    for outer in open {
+        if matches!(
+            tokens[outer].kind,
+            TokenKind::LeftParen | TokenKind::LeftSquare
+        ) {
+            leave_open(outer, &mut mixed);
+        }
+    }
+    closed.retain(|opener| !of_another.contains(opener));
+    closed
+}
+
 /// The tokens that close the enclosures that are open after `tokens`,
 /// innermost last, each with the place of the bracket that opens it
 fn open_enclosures(tokens: &[Token]) -> Vec<(TokenKind, BytePos)> {
@@ -454,8 +568,17 @@ fn open_enclosures(tokens: &[Token]) -> Vec<(TokenKind, BytePos)> {
             TokenKind::LeftCurly => open.push((TokenKind::RightCurly, token.start)),
             TokenKind::LeftParen => open.push((TokenKind::RightParen, token.start)),
             TokenKind::LeftSquare => open.push((TokenKind::RightSquare, token.start)),
-            TokenKind::RightCurly | TokenKind::RightParen | TokenKind::RightSquare => {
-                open.pop();
+            TokenKind::LeftAngle => open.push((TokenKind::RightAngle, token.start)),
+            TokenKind::RightAngle => {
+                open.pop_if(|(closer, _)| *closer == TokenKind::RightAngle);
+            }
+            TokenKind::RightCurly => {
+                while (open.pop()).is_some_and(|(closer, _)| closer != TokenKind::RightCurly) {}
+            }
+            // (a range has one of each)
+            TokenKind::RightParen | TokenKind::RightSquare => {
+                while (open.pop_if(|(closer, _)| *closer == TokenKind::RightAngle)).is_some() {}
+                open.pop_if(|(closer, _)| *closer != TokenKind::RightCurly);
             }
             _ => {}
         }

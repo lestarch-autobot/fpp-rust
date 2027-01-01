@@ -20,6 +20,7 @@ fpp_python_macros::fpp_ast_bindings! {
         InputPortKind { Async, Guarded, Sync },
         IntegerKind { U8, I8, U16, I16, U32, I32, U64, I64 },
         QueueFull { Assert, Block, Drop, Hook },
+        RangeBoundKind { Inclusive, Exclusive },
         SpecLocKind { Component, Instance, Constant, Port, StateMachine, Template, System, Type, Interface },
         SpecialPortInstanceKind { CommandRecv, CommandReg, CommandResp, Event, ParamGet, ParamSet, ProductGet, ProductRecv, ProductRequest, ProductSend, Telemetry, TextEvent, TimeGet },
         TlmChannelLimitKind { Red, Orange, Yellow },
@@ -163,6 +164,16 @@ fpp_python_macros::fpp_ast_bindings! {
         name: str(data),
         members: [TopologyMember],
         implements: [QualIdent],
+    }
+
+    node DefVector {
+        name: str(data),
+        size: Expr,
+        length_rep_type: TypeName?,
+        elt_type: TypeName,
+        default: Expr?,
+        format: str(data)?,
+        is_dictionary_def: bool,
     }
 
     node DoExpr {
@@ -429,6 +440,7 @@ fpp_python_macros::fpp_ast_bindings! {
         DefEnum(DefEnum),
         DefStateMachine(DefStateMachine),
         DefStruct(DefStruct),
+        DefVector(DefVector),
         SpecCommand(SpecCommand),
         SpecContainer(SpecContainer),
         SpecEvent(SpecEvent),
@@ -464,6 +476,7 @@ fpp_python_macros::fpp_ast_bindings! {
         DefStruct(DefStruct),
         DefSystem(DefSystem),
         DefTopology(DefTopology),
+        DefVector(DefVector),
         SpecInclude(SpecInclude),
         SpecLoc(SpecLoc),
         SpecTemplateExpand(SpecTemplateExpand),
@@ -491,6 +504,7 @@ fpp_python_macros::fpp_ast_bindings! {
         DefSignal(DefSignal),
         DefState(DefState),
         DefStruct(DefStruct),
+        DefVector(DefVector),
         SpecInclude(SpecInclude),
         SpecInitialTransition(SpecInitialTransition),
     }
@@ -544,6 +558,7 @@ fpp_python_macros::fpp_ast_bindings! {
         SizeOf(TypeName),
         Struct([StructExprMember]),
         Unop { op: Unop, e: Expr },
+        Vector([Expr]),
     }
 
     kind TemplateArgKind {
@@ -562,6 +577,7 @@ fpp_python_macros::fpp_ast_bindings! {
         Floating(FloatKind),
         Integer(IntegerKind),
         QualIdent(QualIdent),
+        Range { type_name: TypeName, lower_kind: RangeBoundKind, lower: Expr?, upper: Expr?, upper_kind: RangeBoundKind },
         String(Expr?),
     }
 

@@ -1,5 +1,5 @@
 fpp-check
-[ local path prefix ]/model.fpp:2.27
-struct S { x: string size "y" }
-                          ^
-error: cannot convert string to a numeric type
+[ local path prefix ]/model.fpp:1.22
+type T = string size true
+                     ^
+error: cannot convert bool to a numeric type

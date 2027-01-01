@@ -82,6 +82,44 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// `opt(dictionary) ~ (vector ~>! ident <~! equals) ~! (langle ~>! exprNode)
+    /// ~! opt(colon ~>! node(typeName)) ~! (rangle ~>! node(typeName)) ~!
+    /// opt(default ~>! exprNode) ~! opt(format ~>! node(literalString))`
+    pub(super) fn def_vector(&mut self) -> ParseResult<DefVector> {
+        self.syntax_scope(DEF_VECTOR, |p| {
+            let start = p.pos;
+            let dictionary = p.opt(|p| p.keyword(Dictionary))?;
+            p.keyword(Vector)?;
+            let name = p.name().commit(p)?;
+            p.accept(Equals).commit(p)?;
+            let (size, length_rep_type) = p
+                .syntax_scope(INDEX_OR_SIZE, |p| {
+                    p.accept(LeftAngle)?;
+                    let size = p.expr_node().commit(p)?;
+                    let length_rep_type = p.opt(|p| {
+                        p.accept(Colon)?;
+                        p.type_name().commit(p)
+                    })?;
+                    p.accept(RightAngle).commit(p)?;
+                    Ok((size, length_rep_type))
+                })
+                .commit(p)?;
+            let elt_type = p.type_name().commit(p)?;
+            let default = p.opt_clause(DEFAULT, Default, P::expr_node)?;
+            let format = p.opt_clause(FORMAT, Format, P::literal_string)?;
+            Ok(DefVector {
+                node_id: p.node(start),
+                name,
+                size,
+                length_rep_type,
+                elt_type,
+                default,
+                format,
+                is_dictionary_def: dictionary.is_some(),
+            })
+        })
+    }
+
     pub(super) fn interface_member_node(&mut self) -> ParseResult<InterfaceMember> {
         self.scope(|p| {
             alt!(
@@ -294,6 +332,8 @@ impl<'a> Parser<'a> {
                 p.def_module().map(DefModule),
                 p.def_port().map(DefPort),
                 p.def_state_machine().map(DefStateMachine),
+                // Before the others that `dictionary` can start: the error names the last
+                p.def_vector().map(DefVector),
                 p.def_struct().map(DefStruct),
                 p.def_system().map(DefSystem),
                 p.def_topology().map(DefTopology),
@@ -496,7 +536,63 @@ impl<'a> Parser<'a> {
                 })
             }
 
+            /// `minusMinus | exprNode`
+            fn range_bound(p: &mut P) -> ParseResult<Option<Expr>> {
+                p.scope(|p| {
+                    alt!(
+                        p,
+                        p.accept(MinusMinus).map(|_| None),
+                        p.expr_node().map(Some)
+                    )
+                })
+            }
+
+            /// `open | closed | failure(expected)`
+            fn bound_kind(
+                p: &mut P,
+                inclusive: fpp_lexer::TokenKind,
+                exclusive: fpp_lexer::TokenKind,
+                expected: &'static str,
+            ) -> ParseResult<RangeBoundKind> {
+                p.scope(|p| {
+                    alt!(
+                        p,
+                        p.accept(inclusive).map(|_| RangeBoundKind::Inclusive),
+                        p.accept(exclusive).map(|_| RangeBoundKind::Exclusive),
+                        p.failure(expected),
+                    )
+                })
+            }
+
+            /// `lowerBoundKind ~! rangeBound ~! (comma ~>! rangeBound) ~! upperBoundKind`
+            fn range(p: &mut P) -> ParseResult<Range> {
+                let lower_kind = bound_kind(p, LeftSquare, LeftParen, "[ or ( expected")?;
+                let lower = range_bound(p).commit(p)?;
+                let upper = p
+                    .group(|p| {
+                        p.accept(Comma)?;
+                        range_bound(p).commit(p)
+                    })
+                    .commit(p)?;
+                let upper_kind =
+                    bound_kind(p, RightSquare, RightParen, "] or ) expected").commit(p)?;
+                Ok(Range {
+                    lower_kind,
+                    lower,
+                    upper,
+                    upper_kind,
+                })
+            }
+
+            struct Range {
+                lower_kind: RangeBoundKind,
+                lower: Option<Expr>,
+                upper: Option<Expr>,
+                upper_kind: RangeBoundKind,
+            }
+
             let start = p.pos;
+            let mark = p.syntax_mark();
             let kind = alt!(
                 p,
                 p.keyword(Bool).map(|_| TypeNameKind::Bool),
@@ -506,6 +602,33 @@ impl<'a> Parser<'a> {
                 p.qual_ident().map(TypeNameKind::QualIdent),
                 p.failure("type name expected"),
             )?;
+            // `rep(inToken ~>! range)`: each range wraps the type name on its
+            // left in a node, which the Scala parser creates after it parsed
+            // all the ranges
+            let mut inner = vec![];
+            let ranges = p.rep(|p| {
+                let node_id = p.plain_node(start);
+                p.keyword(In)?;
+                let range = range(p).commit(p)?;
+                p.syntax_wrap(TYPE_NAME_RANGE, mark, start);
+                inner.push(node_id);
+                // The tree is as deep as the chain is long
+                fpp_core::stack::chain(inner.len());
+                Ok(range)
+            })?;
+            let kind = ranges
+                .into_iter()
+                .zip(inner)
+                .fold(kind, |kind, (range, node_id)| {
+                    fpp_core::Node::number(&node_id);
+                    TypeNameKind::Range {
+                        type_name: Box::new(TypeName { node_id, kind }),
+                        lower_kind: range.lower_kind,
+                        lower: range.lower,
+                        upper: range.upper,
+                        upper_kind: range.upper_kind,
+                    }
+                });
             Ok(TypeName {
                 node_id: p.node(start),
                 kind,

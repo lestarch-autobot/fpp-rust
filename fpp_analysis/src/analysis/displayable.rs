@@ -40,6 +40,7 @@ impl Analysis {
         match self.type_map.get(&node).map(|t| t.as_ref()) {
             Some(Type::Alias(ty)) => element_reason(ty.node.type_name.node_id),
             Some(Type::Array(ty)) => element_reason(ty.node.elt_type.node_id),
+            Some(Type::Vector(ty)) => element_reason(ty.node.elt_type.node_id),
             Some(Type::Struct(ty)) => {
                 match ty.node.members.iter().find(|m| {
                     !self

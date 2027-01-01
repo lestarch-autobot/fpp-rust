@@ -1,6 +1,5 @@
 fpp-check
-[ local path prefix ]/a.fpp:3.16
-struct S { x: [4294967299] U8 }
-               ^
-error: invalid integer value 4294967299
-value out of range
+[ local path prefix ]/a.fpp:2.26
+array A = [3] U8 default [a, a, a]
+                         ^
+error: cannot convert value [ 4294967297, 4294967297, 4294967297 ] to type array A

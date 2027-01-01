@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_enum_dupval2.fpp:1.14
+enum E { A = 0x100000000, B = 0 }
+             ^
+error: cannot convert value 4294967296 to type I32

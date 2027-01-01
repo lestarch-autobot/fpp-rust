@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.23
+port P(a: string size 4294967295.5)
+                      ^
+error: cannot convert value 4.2949672955E9: F64 to type U16

@@ -6,25 +6,25 @@
 
 #include "[ local path prefix ]/FppConstantsAc.hpp"
 
-const F64 a1 = 1.100000023841858;
+const F64 a1 = 1.1;
 
 const F64 a2 = 1.1;
 
-const F64 a3 = 0.8999999761581421;
+const F64 a3 = 0.9;
 
 const F64 a4 = -0.9;
 
-const F64 a5 = 0.30000001192092896;
+const F64 a5 = 0.30000000000000004;
 
 const F64 a6 = 0.30000000000000004;
 
-const F64 a7 = 0.3333333432674408;
+const F64 a7 = 0.3333333333333333;
 
 const F64 a8 = 0.3333333333333333;
 
-const F64 a9 = -0.3333333432674408;
+const F64 a9 = -0.3333333333333333;
 
-const F64 b1 = 1.6777216E7;
+const F64 b1 = 1.6777217E7;
 
 const F64 b2 = 1.6777217E7;
 
@@ -32,29 +32,29 @@ const F64 b3 = 9.007199254740992E15;
 
 const F64 b4 = 9.007199254740992E15;
 
-const F64 b7 = Infinity;
+const F64 b7 = 3.402823669209385E38;
 
 const F64 b8 = 3.402823669209385E38;
 
-const F64 b9 = Infinity;
+const F64 b9 = 6.80564733841877E38;
 
 const F64 c1 = 2.0E300;
 
-const F64 c2 = Infinity;
+const F64 c2 = 2.0E300;
 
 const F64 c3 = 2.0E-300;
 
-const F64 c4 = 0.0;
+const F64 c4 = 2.0E-300;
 
 const F64 c5 = 1.0E-46;
 
-const F64 c6 = 0.0;
+const F64 c6 = 1.0E-46;
 
-const F64 c7 = 1.401298464324817E-45;
+const F64 c7 = 1.4E-45;
 
-const F64 c8 = 0.0;
+const F64 c8 = 7.0E-46;
 
-const F64 c9 = 1.401298464324817E-45;
+const F64 c9 = 7.1E-46;
 
 const F64 d1 = -0.0;
 
@@ -74,33 +74,33 @@ const F64 d8 = -0.0;
 
 const F64 d9 = -0.0;
 
-const F64 e1 = 2.0;
+const F64 e1 = 2.0000000596046448;
 
-const F64 e2 = 1.0;
+const F64 e2 = 1.0000000596046448;
 
-const F64 e3 = 1.000000238418579;
+const F64 e3 = 1.0000001788139343;
 
-const F64 e4 = Infinity;
+const F64 e4 = 3.4028235677973366E38;
 
-const F64 e5 = 3.4028234663852886E38;
+const F64 e5 = 3.4028235677973362E38;
 
-const F64 e6 = Infinity;
+const F64 e6 = 3.5E38;
 
-const F64 e8 = 1.0000002153053333E-39;
+const F64 e8 = 1.0000000000000001E-39;
 
 const F64 e9 = 0.6000000000000001;
 
-const F64 f1 = 3.3000000715255737;
+const F64 f1 = 3.3000000000000003;
 
 const F64 f2 = 3.3000000000000003;
 
 const F64 f3 = 2.1;
 
-const F64 f4 = 2.0999999046325684;
+const F64 f4 = 2.1;
 
 const F64 f5 = 1.000015;
 
-const F64 f6 = 1.23456792E8;
+const F64 f6 = 1.23456789E8;
 
 const F64 f7 = 1.23456789E8;
 

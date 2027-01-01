@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/z_tmpl_param_conv2.fpp:3.30
+module M { expand T(constant 300) }
+                             ^
+error: cannot convert value 300 to type U8

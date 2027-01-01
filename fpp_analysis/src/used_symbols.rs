@@ -252,6 +252,7 @@ impl<'ast> UsedSymbols<'ast> {
             Symbol::AbsType(node) => node.visit(a, self),
             Symbol::AliasType(node) => node.visit(a, self),
             Symbol::ArrayType(node) => node.visit(a, self),
+            Symbol::VectorType(node) => node.visit(a, self),
             Symbol::Component(node) => node.visit(a, self),
             Symbol::ComponentInstance(node) => node.visit(a, self),
             Symbol::Constant(node) => node.visit(a, self),

@@ -186,6 +186,11 @@ impl EnterTemplateExpansionSymbols {
             }
         }
 
+        // (a trial expansion defines nothing outside itself: `CheckUses`)
+        if a.trial_expansions.contains(&node.node_id) {
+            return Ok(());
+        }
+
         // Duplicate the symbols entries into the outer scope
         let owner = a.nested_scope.inner_scope().clone();
         let mut dest = a.open_scope(&owner).clone();
@@ -251,6 +256,31 @@ impl EnterTemplateExpansionSymbols {
                 },
             )
             .collect()
+    }
+
+    /// Enter the definitions of a trial expansion that are not defined
+    /// otherwise into the scope around the template. Returns that scope as it
+    /// was, for [`Analysis::get_scope_mut`].
+    pub(crate) fn merge_trial(
+        a: &mut Analysis,
+        node: fpp_core::Node,
+    ) -> Option<(ScopeOwner, Scope)> {
+        let expansion = a.expanded(node);
+        let (def, scope) = (expansion.def_node.clone(), expansion.scope.clone());
+        let enclosing = a.parent_symbol_map.get(&Symbol::Template(def)).cloned();
+        let owner: ScopeOwner = enclosing.into();
+        let before = a.get_scope(&owner)?.clone();
+        let mut merged = before.clone();
+        for (group, names) in scope.iter() {
+            for (_, symbol) in names.iter() {
+                // (a conflict is not one of the checks of a template)
+                if merged.get(group, &symbol.name().data).is_none() {
+                    let _ = merged.put(group, symbol.clone());
+                }
+            }
+        }
+        *a.get_scope_mut(&owner) = merged;
+        Some((owner, before))
     }
 
     /// The scopes of the modules defined in an expansion, keyed by their symbols.

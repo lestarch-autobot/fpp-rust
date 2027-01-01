@@ -189,18 +189,26 @@ fn place_text(
             SyntaxKind::LEFT_CURLY if before => open.push('}'),
             SyntaxKind::LEFT_PAREN if before => open.push(')'),
             SyntaxKind::LEFT_SQUARE if before => open.push(']'),
-            SyntaxKind::RIGHT_CURLY | SyntaxKind::RIGHT_PAREN | SyntaxKind::RIGHT_SQUARE
+            SyntaxKind::LEFT_ANGLE if before => open.push('>'),
+            SyntaxKind::RIGHT_CURLY
+            | SyntaxKind::RIGHT_PAREN
+            | SyntaxKind::RIGHT_SQUARE
+            | SyntaxKind::RIGHT_ANGLE
                 if before =>
             {
                 open.pop();
             }
-            SyntaxKind::LEFT_CURLY | SyntaxKind::LEFT_PAREN | SyntaxKind::LEFT_SQUARE => after += 1,
-            SyntaxKind::RIGHT_CURLY | SyntaxKind::RIGHT_PAREN | SyntaxKind::RIGHT_SQUARE => {
-                match after {
-                    0 => closed_later += 1,
-                    _ => after -= 1,
-                }
-            }
+            SyntaxKind::LEFT_CURLY
+            | SyntaxKind::LEFT_PAREN
+            | SyntaxKind::LEFT_SQUARE
+            | SyntaxKind::LEFT_ANGLE => after += 1,
+            SyntaxKind::RIGHT_CURLY
+            | SyntaxKind::RIGHT_PAREN
+            | SyntaxKind::RIGHT_SQUARE
+            | SyntaxKind::RIGHT_ANGLE => match after {
+                0 => closed_later += 1,
+                _ => after -= 1,
+            },
             _ => {}
         }
     }
@@ -222,7 +230,25 @@ fn place_text(
         let root = parse.syntax_node();
         match root.token_at_offset(replaced.start()) {
             TokenAtOffset::Single(token) | TokenAtOffset::Between(_, token) => {
-                token.text() == PLACEHOLDER && token.parent().is_some_and(|rule| rule != root)
+                token.text() == PLACEHOLDER
+                    && token.parent().is_some_and(|rule| {
+                        // (right in one of these it is of a member that is
+                        // skipped)
+                        !matches!(
+                            rule.kind(),
+                            SyntaxKind::ROOT
+                                | SyntaxKind::MODULE_MEMBER_LIST
+                                | SyntaxKind::COMPONENT_MEMBER_LIST
+                                | SyntaxKind::INTERFACE_MEMBER_LIST
+                                | SyntaxKind::TOPOLOGY_MEMBER_LIST
+                                | SyntaxKind::STATE_MACHINE_MEMBER_LIST
+                                | SyntaxKind::STATE_MEMBER_LIST
+                                | SyntaxKind::STRUCT_MEMBER_LIST
+                                | SyntaxKind::ENUM_MEMBER_LIST
+                                | SyntaxKind::TLM_PACKET_MEMBER_LIST
+                                | SyntaxKind::TLM_PACKET_SET_MEMBER_LIST
+                        )
+                    })
             }
             TokenAtOffset::None => false,
         }
@@ -265,7 +291,7 @@ fn name_group_of(rule: SyntaxKind) -> Option<NameGroup> {
         // Likewise, the only qualified identifier in a template parameter is
         // the port interface an instance parameter declares.
         SyntaxKind::TEMPLATE_PARAM => Some(NameGroup::PortInterface),
-        SyntaxKind::TYPE_NAME => Some(NameGroup::Type),
+        SyntaxKind::TYPE_NAME | SyntaxKind::TYPE_NAME_RANGE => Some(NameGroup::Type),
         _ => None,
     }
 }
@@ -477,7 +503,8 @@ pub(crate) fn definitions_around(place: &SyntaxToken) -> Vec<fpp_lsp_parser::Tex
             | SyntaxKind::DEF_INTERFACE
             | SyntaxKind::DEF_MODULE_TEMPLATE
             | SyntaxKind::DEF_STRUCT
-            | SyntaxKind::DEF_TOPOLOGY => true,
+            | SyntaxKind::DEF_TOPOLOGY
+            | SyntaxKind::DEF_VECTOR => true,
             SyntaxKind::DEF_ENUM => in_type_name(rule),
             _ => false,
         })

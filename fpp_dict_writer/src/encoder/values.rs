@@ -11,19 +11,21 @@ impl DictionaryJsonEncoder<'_> {
         match value {
             Value::PrimitiveInteger(v) => Json::int(v.value.clone()),
             Value::Integer(v) => Json::int(v.0.clone()),
-            Value::Float(v) => Json::double(v.value),
+            Value::Float(v) => Json::double(v.decimal_value()),
             Value::Boolean(v) => Json::Bool(v.0),
             Value::String(v) => Json::string(&*v.0),
             Value::Array(v) => self.array_value_as_json(&v.anon_array),
+            Value::Vector(v) => self.array_value_as_json(&v.elements),
             Value::EnumConstant(v) => {
                 let symbol = Symbol::EnumType(v.ty.node.clone());
                 let qualified_name = self.a.get_qualified_name(&symbol);
                 Json::string(format!("{qualified_name}.{}", v.value.0))
             }
             Value::Struct(v) => self.struct_value_as_json(v),
-            Value::AbsType(_) | Value::AnonArray(_) | Value::AnonStruct(_) => {
-                Json::string(value.to_string())
-            }
+            Value::AbsType(_)
+            | Value::AnonArray(_)
+            | Value::AnonStruct(_)
+            | Value::AnonVector(_) => Json::string(value.to_string()),
         }
     }
 

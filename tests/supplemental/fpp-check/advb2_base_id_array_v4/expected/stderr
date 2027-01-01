@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:3.23
+instance c: C base id [1,2]
+                      ^
+error: cannot convert value [ 1, 2 ] to type Integer

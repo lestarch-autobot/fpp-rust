@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.29
+dictionary enum G: U8 { A = 256 }
+                            ^
+error: cannot convert value 256 to type U8

@@ -5,7 +5,7 @@ use crate::analyzers::use_analyzer::UseAnalyzer;
 use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{AnonStructType, QualifiedName, Symbol, Type};
 use fpp_ast::{
-    DefAliasType, DefArray, DefConstant, DefEnum, DefEnumConstant, DefStruct, EventThrottle, Expr,
+    DefArray, DefConstant, DefEnum, DefEnumConstant, DefStruct, DefVector, EventThrottle, Expr,
     ExprKind, IntegerKind, Node, SpecCommand, SpecContainer, SpecEvent, SpecGeneralPortInstance,
     SpecInit, SpecInternalPort, SpecParam, SpecRecord, SpecSpecialPortInstance,
     SpecStateMachineInstance, SpecTlmChannel, SpecTlmPacket, StructTypeMember, TypeName,
@@ -89,6 +89,12 @@ impl<'ast> UseAnalysisPass<'ast> for CheckExprTypes<'ast> {
 
         // Visit the literal value
         visit_template_arg(self, a, arg)?;
+        if a.placeholders.contains(&value.node_id) {
+            if let Some(ty) = a.type_map.get(&param_def.type_name.node_id).cloned() {
+                a.assign_type(value.node_id, ty);
+            }
+            return ControlFlow::Continue(());
+        }
 
         // Make sure the value can be converted into the type in the template
         let (Some(value_ty), Some(param_ty)) = (
@@ -136,12 +142,35 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
         self.super_.visit(self, a, node)
     }
 
+    fn visit_trans_units(
+        &self,
+        a: &mut Self::State,
+        i: impl Iterator<Item = &'ast fpp_ast::TransUnit>,
+    ) -> ControlFlow<Self::Break> {
+        let mut i = i;
+        let result = i.try_for_each(|tu| self.visit_trans_unit(a, tu));
+        crate::errors::types_are_checked();
+        result
+    }
+
     fn visit_def_array(
         &self,
         a: &mut Self::State,
         node: &'ast DefArray,
     ) -> ControlFlow<Self::Break> {
         self.super_visit(a, Node::DefArray(node))?;
+        Self::emit_error(Self::convert_node_to_numeric(a, &node.size));
+        Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
+
+        ControlFlow::Continue(())
+    }
+
+    fn visit_def_vector(
+        &self,
+        a: &mut Self::State,
+        node: &'ast DefVector,
+    ) -> ControlFlow<Self::Break> {
+        self.super_visit(a, Node::DefVector(node))?;
         Self::emit_error(Self::convert_node_to_numeric(a, &node.size));
         Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
 
@@ -161,24 +190,6 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
 
         self.super_visit(a, Node::DefConstant(node))?;
         if let Some(t) = a.type_map.get(&node.value.node_id).cloned() {
-            a.assign_type(node.node_id, t);
-        }
-
-        ControlFlow::Continue(())
-    }
-
-    fn visit_def_alias_type(
-        &self,
-        a: &mut Self::State,
-        node: &'ast DefAliasType,
-    ) -> ControlFlow<Self::Break> {
-        // `CheckTypeUses` has given the definition its type. As in the
-        // reference, the type name is not visited: the size expression of
-        // `string size e` has no type, `EvalConstantExprs` evaluates it as
-        // it is, and `FinalizeTypeDefs` converts the value to an integer.
-        if !a.type_map.contains_key(&node.node_id)
-            && let Some(t) = a.type_map.get(&node.type_name.node_id).cloned()
-        {
             a.assign_type(node.node_id, t);
         }
 
@@ -233,6 +244,7 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
             ExprKind::SizeOf(type_name) => self.expr_size_of_node(a, node, type_name),
             ExprKind::Struct(members) => self.expr_struct_node(a, node, members),
             ExprKind::Unop { e, .. } => self.expr_unop_node(a, node, e),
+            ExprKind::Vector(elts) => self.expr_vector_node(a, node, elts),
         }
     }
 
@@ -409,12 +421,48 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
         if let TypeNameKind::String(size) = &node.kind {
             Self::emit_error(Self::convert_node_to_numeric_opt(a, size));
         }
+        if let TypeNameKind::Range {
+            type_name,
+            lower,
+            upper,
+            ..
+        } = &node.kind
+        {
+            Self::emit_error(Self::check_range(a, type_name, [lower, upper]));
+        }
 
         ControlFlow::Continue(())
     }
 }
 
 impl<'ast> CheckExprTypes<'ast> {
+    /// Check the base type of a range type and the types of its bounds
+    fn check_range(a: &Analysis, base: &TypeName, bounds: [&Option<Expr>; 2]) -> SemanticResult {
+        let Some(base_type) = a.type_map.get(&base.node_id) else {
+            return Ok(());
+        };
+        if a.is_unknown_type(base_type) {
+            return Ok(());
+        }
+        // In particular, the base type may not be a range type
+        if !matches!(
+            Type::underlying_type(base_type).deref(),
+            Type::PrimitiveInt(_) | Type::Float(_)
+        ) {
+            return Err(SemanticError::InvalidType {
+                loc: base.span(),
+                msg: format!("{base_type} is not a primitive numeric type"),
+                notes: vec![],
+            });
+        }
+        for bound in bounds.into_iter().flatten() {
+            if let Some(t) = a.type_map.get(&bound.node_id) {
+                Analysis::convert_types(bound.span(), t, base_type)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Check that the type of a default value may be converted to the type
     /// of the node that it is the default for
     fn convert_default(
@@ -427,7 +475,14 @@ impl<'ast> CheckExprTypes<'ast> {
                 match (a.type_map.get(&default_node.node_id), a.type_map.get(&node)) {
                     (Some(default_type), Some(t)) => {
                         let loc = default_node.span();
-                        Analysis::convert_types(loc, default_type, t).map(|_| ())
+                        match Analysis::convert_types(loc, default_type, t) {
+                            // (the size may be an argument of the template)
+                            Err(SemanticError::TypeMismatch {
+                                reason: Some(reason),
+                                ..
+                            }) if !a.trial_expansions.is_empty() && reason.is_of_a_size() => Ok(()),
+                            result => result.map(|_| ()),
+                        }
                     }
                     // A default with no type failed to type check
                     _ => Ok(()),
@@ -506,10 +561,10 @@ impl<'ast> CheckExprTypes<'ast> {
         }
     }
 
-    /// The numeric type that a type converts to: the type itself if it is
-    /// numeric, otherwise Integer if the type may be converted to Integer
+    /// The numeric type that a type converts to: the type itself if it is a
+    /// floating-point type, otherwise Integer if the type may be converted to Integer
     fn convert_to_numeric(loc: Span, t: &Arc<Type>) -> SemanticResult<Arc<Type>> {
-        if t.is_numeric() {
+        if Type::underlying_type(t).is_float() {
             Ok(t.clone())
         } else if Type::convert(t, &Arc::new(Type::Integer)).is_ok() {
             Ok(Arc::new(Type::Integer))

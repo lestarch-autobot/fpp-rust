@@ -2,5 +2,4 @@ fpp-check
 [ local path prefix ]/e_float_lit_big.fpp:4.12
 array B = [c] U8
            ^
-error: invalid array size 0
-note: size must be greater than zero
+error: cannot convert value NaN: F64 to type Integer

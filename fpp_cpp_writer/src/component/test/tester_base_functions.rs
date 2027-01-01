@@ -107,7 +107,7 @@ fn write_cmd_send_func(c: &ComponentCppWriterUtils, cmd: &Command) -> ClassMembe
                 .map(|param| {
                     let t = &c.s.a.type_map[&param.type_name.id()];
                     let var_name = &param.name.data;
-                    write_checked(&match &*Type::underlying_type(t) {
+                    write_checked(&match &*crate::cpp_writer_state::representation_type(t) {
                         Type::String(_) => format!(
                             "_status = {var_name}.serializeTo(buf, FW_CMD_STRING_MAX_SIZE);"
                         ),

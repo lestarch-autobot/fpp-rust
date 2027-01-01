@@ -508,14 +508,12 @@ fn nested_array_default_shares_its_repeated_element() {
     });
 }
 
-/// Narrowing a float to an integer element type goes through the width of an
-/// `i32`, so a float beyond that range saturates at `i32::MAX` rather than
-/// keeping more of the value. That holds for an `I64` element type too: its
-/// default also saturates at `i32::MAX`, keeping the `I64` kind.
+/// Narrowing a float to an integer element type truncates it toward zero in
+/// the full width of the element type.
 #[test]
-fn float_array_default_narrows_through_i32() {
+fn float_array_default_narrows_to_the_element_type() {
     let src = r#"
-array Wide = [1] I32 default [1.0e300]
+array Small = [1] I32 default [-2.9]
 array Big = [1] I64 default [1.0e18]
 "#;
     with_analysis(src, |a| {
@@ -542,14 +540,14 @@ array Big = [1] I64 default [1.0e18]
         };
 
         assert!(
-            matches!(element_of("Wide"), Value::PrimitiveInteger(v)
-                if v.value == 2147483647.into() && v.kind == fpp_ast::IntegerKind::I32),
+            matches!(element_of("Small"), Value::PrimitiveInteger(v)
+                if v.value == (-2).into() && v.kind == fpp_ast::IntegerKind::I32),
             "got {:?}",
-            element_of("Wide")
+            element_of("Small")
         );
         assert!(
             matches!(element_of("Big"), Value::PrimitiveInteger(v)
-                if v.value == 2147483647.into() && v.kind == fpp_ast::IntegerKind::I64),
+                if v.value == 1_000_000_000_000_000_000i64.into() && v.kind == fpp_ast::IntegerKind::I64),
             "got {:?}",
             element_of("Big")
         );
@@ -671,16 +669,14 @@ fn symbol_get_loc_is_the_definition_span() {
     });
 }
 
-/// A shift preserves the primitive-integer kind of its left operand when the shift
-/// amount is also a primitive integer, and yields an unsized integer when the
-/// amount is an unsized integer.
+/// A shift yields an unsized integer, whatever the kinds of its operands.
 #[test]
-fn shift_preserves_the_left_operand_integer_kind() {
+fn shift_yields_an_unsized_integer() {
     let src = "\
 enum E: U8 { X = 3 }
 enum F: U16 { Y = 2 }
-constant kindPreserved = E.X << F.Y
-constant kindDropped = E.X << 2
+constant twoKinds = E.X << F.Y
+constant oneKind = E.X << 2
 constant plainInteger = 1 << 2
 ";
     with_analysis(src, |a| {
@@ -698,18 +694,15 @@ constant plainInteger = 1 << 2
                 .unwrap_or_else(|| panic!("a value for {name}"))
         };
 
-        // U8 (the representation type of `E`) survives a U16 shift amount
         assert!(
-            matches!(value_of("kindPreserved"), Value::PrimitiveInteger(v)
-                if v.value == 12.into() && v.kind == fpp_ast::IntegerKind::U8),
+            matches!(value_of("twoKinds"), Value::Integer(v) if v.0 == 12.into()),
             "got {:?}",
-            value_of("kindPreserved")
+            value_of("twoKinds")
         );
-        // An unsized shift amount drops the kind
         assert!(
-            matches!(value_of("kindDropped"), Value::Integer(v) if v.0 == 12.into()),
+            matches!(value_of("oneKind"), Value::Integer(v) if v.0 == 12.into()),
             "got {:?}",
-            value_of("kindDropped")
+            value_of("oneKind")
         );
         assert!(
             matches!(value_of("plainInteger"), Value::Integer(v) if v.0 == 4.into()),

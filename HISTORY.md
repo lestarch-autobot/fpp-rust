@@ -3120,3 +3120,104 @@ so two counts differ from the review's (183 and 31).
 | Supplemental `fpp-check` tests that a tool doing nothing passes | 475 of 2,852 | `target/conformance/vacuous.txt` | They are valid models: empty output, status 0. Give each a second run of a tool with output (`fpp-locate-defs` or `fpp-to-dict`), expected from Scala, or delete those whose model another test already runs. | About half a session, plus a regeneration of `expected/` from the reference. |
 
 None of the three is started; they wait for an answer.
+
+## FPP v4.0.0 beyond the pin: vector types and the C++ of range types
+
+What was measured for [docs/V4.md](docs/V4.md).
+
+- **Vector syntax** against the Scala tools of `vector-types-anon-vector`
+  (`5ba851623`): 86 models through two tools, 146 of 172 results equal. The
+  26 others are the error text for a stray `<` or `>`, models that use
+  `vector` as a name, and range types, which that branch does not have. Both
+  accept the same vectors.
+- **Vector C++** against `vector-types-codegen` (`7a772f991`), with the same
+  model written in the syntax of that branch: 30 files, byte for byte.
+- **Run time**: generated arrays, structs, a component and vectors with and
+  without range types were compiled with the headers of nasa/fprime at the
+  pinned commit and run: default values, serialization both ways, a length
+  over the maximum. `scripts/fprime/v4-types.sh` does it, in the workflow
+  `F Prime` too.
+- **Range types, first version** (`bb8730d84`): `fpp-to-cpp` wrote what the
+  Scala tools write, byte for byte, which is not valid C++ for an array or a
+  struct (`U8::SERIALIZED_SIZE`). No comparison with Scala can find that; the
+  compiler did.
+- **Review of range types and of the check of templates** (a separate
+  session): 296 models gave the output of Scala apart from what
+  docs/DEVIATIONS.md lists. Two major findings on the check of templates that
+  are never expanded: errors for valid uses of a type parameter
+  (`enum E: D`), and no error for a default value that no argument makes
+  valid. Both are fixed (`unexpanded_template_tests.rs`).
+- **Second look at those two**: the first is fixed. An error in a default
+  value was still missed in a model without `FwSizeStoreType`, and in a
+  template with type parameters only when the value does not fit. Both are
+  reported now.
+- **Review of vector types and of the C++ of range types** (`d8dc69b20`, a
+  separate session): no blocker, three major findings, all fixed.
+  A `[` or `(` that is not closed yet took the `}` of its module, and the
+  language server lost the rest of the file (`typing_tests.rs`; a `{` that is
+  not closed still takes it, for that text is ambiguous). `< 1, 2 >[1.0]` was
+  an internal error. A stray `<`, as in `array A = <3> U8`, did not keep the
+  error of the pin (`fpp/tests/vectors.rs`).
+- **Second look at those three** (`ba465531e`): the models of the findings
+  worked, and the fixes had broken others. A bracket closed on a later line
+  after an error lost most of the file; `< 1, 2 >[1e400]` was still an
+  internal error; a vector on the line after `a = true` was rejected in a file
+  with no vector definition. All are fixed, each with a test that fails
+  without its fix. Measured after that: of 416 ways to have a wrong bracket in
+  a definition, the definitions after it lose an answer of the language server
+  in 2 (`type Z = U8 in [[1`, and the same for an array); in 66 at
+  `ba465531e`, in 129 at `d8dc69b20`. 2,968 models with `<` and `>` put in
+  between their tokens: no vector that #1211 accepts is rejected, and the
+  error is the one of the pin or of #1211, except in 18 models that have
+  both a range type and a vector; neither Scala version has both.
+- **Third look** (`4d45fe3bd`): the three are fixed, with no blocker and no
+  major finding, and five minor ones, all in the language server while the
+  text is invalid. Fixed: an invalid token at the end of a line, after a token
+  that takes newlines (`constant v = < lo, <`), took the end of the line, and
+  the next definition had no answers. The other four are fixed below.
+  The cause, a change of `4d45fe3bd`, was worse than the review saw: the
+  lossless tree of 170 of 19,393 files did not hold such a token (`corpus.rs`,
+  which only CI runs). It is redone in `cursor.rs`.
+- **The other four minor findings are fixed.** Three had one cause: a bracket
+  closed by the other kind of closing token counted as closed by the text,
+  also when that left the bracket around it open (`U8 in [lo, (5]`, `(lo +
+  [2)` in a size, `[0, lo` before the `)` of a port), so the missing token was
+  not tried. The fourth, the time of a text that is broken all over, is
+  bounded by the tokens that are read again: from opening the file to the
+  first answer, 20,000 lines `vector Z = <(1` took 11.0 s and take 1.2 s,
+  5,000 took 2.6 s and take 0.9 s. `a_bracket_closed_by_that_of_the_one_around_it_silences_nothing_else`
+  and `a_range_not_closed_in_a_port_keeps_the_other_parameters` fail without
+  the first fix.
+- **Checks of CI that the local checks do not run** (`ba465531e`, 33 red):
+  most could not download the jar of the new pin, which is no asset of a
+  release. The others were defects of the branch: a stub of the Python
+  bindings and a typing test without vectors, a plant of the highlighting
+  grammar with the old keywords, recursive deletes not in the list, four
+  models in which the server reports what `fpp-check` accepts (a template that
+  is never expanded, now `conformance/lsp-unexpanded-templates.txt`), and a
+  member not offered in `array D = [C.] U8`, which the second look at the
+  recovery fixed too.
+- **Comparisons with Scala that CI cannot run on the branch** (no jar to
+  download), run by hand with the jar of the pin. One defect of the tools:
+  after an annotation, `dictionary` before something that is no type gave
+  `vector expected`, not the `struct expected` of the pin, in models with no
+  vector too (2 of 15,108 mutated sources; fixed, `v4pin_dictionary_*`). Seven
+  checks of the repository were out of date. `test-differential.sh` used a
+  model on which the new pin no longer dies, `scripts/README.md` did not name
+  `fprime/v4-types.sh`, a Python test had unused imports, and the coverage of
+  the grammar had no vectors (`tests/corpus/syntax-productions-vectors`) and
+  did not list the commits inside a range. Five reference
+  models with range types are now known to have other C++
+  (`conformance/differential-cpp-known.txt`): each line that differs is the
+  one deviation of `docs/DEVIATIONS.md`. The line numbers of the audit of the
+  Scala collections were those of the old pin (`--static --rekey`: 265 lines
+  carried over, none to read). The largest accepted values of seven numbers
+  (`tests/model-sizes/accepted.txt`) are smaller, as in Scala: a number must
+  fit its type, and the size of a string the `FwSizeStoreType` of the model.
+  The mutants of that vector source
+  against the Scala of #1211: 2,287 of 2,543 files identical; each kind of
+  difference is one that `docs/V4.md` names (`vector` can be a name here, and
+  a stray `<` has the error of the pin).
+- **Found by that review in the Scala code generator**, and the same here: the
+  C++ of the smallest `I64` value does not compile with `-Werror`; a vector
+  has changed when its deserialization fails after the length.

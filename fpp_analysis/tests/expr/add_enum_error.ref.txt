@@ -1,8 +1,8 @@
  --> [ local path prefix ]/expr/add_enum_error.fpp:5:25
   |
 5 | array X = [2] E default d
-  |                         ^ cannot convert I32 to array X
+  |                         ^ cannot convert Integer to array X
   |
   = note: single element could not be promoted to array
-  = note: I32 cannot be converted to enum E
+  = note: Integer cannot be converted to enum E
 

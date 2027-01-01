@@ -4,13 +4,14 @@ use crate::analyzers::basic_use_analyzer::{UseAnalysisPass, visit_template_arg};
 use crate::analyzers::use_analyzer::UseAnalyzer;
 use crate::errors::SemanticError;
 use crate::semantics::{
-    AnonArrayType, AnonArrayValue, AnonStructType, AnonStructValue, ArrayValue, IntegerValue,
-    PrimitiveIntegerValue, QualifiedName, StructValue, Symbol, SymbolInterface, Type, Value,
+    AnonArrayType, AnonArrayValue, AnonStructType, AnonStructValue, AnonVectorType,
+    AnonVectorValue, ArrayValue, IntegerValue, PrimitiveIntegerValue, QualifiedName, StructValue,
+    Symbol, SymbolInterface, Type, Value,
 };
 use fpp_ast::{DefConstant, Expr, ExprKind, Node, Visitable, Visitor};
 use fpp_core::Spanned;
 use num_traits::{Signed, ToPrimitive};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::ops::{ControlFlow, Deref};
 use std::sync::Arc;
@@ -26,12 +27,6 @@ pub struct FinalizeConstantExprs<'ast> {
     /// visits its definition; without this set a chain of constants that
     /// each use the previous one takes quadratic time.
     finalized_constants: RefCell<HashSet<fpp_core::Node>>,
-    /// Set while visiting an alias type definition. The size expression of
-    /// `string size e` there is not checked for its type (see
-    /// `CheckExprTypes::visit_def_alias_type`), so its parts have a type only
-    /// where this pass assigns one, and the reference throws where it reads
-    /// the type of a part that has none.
-    in_alias: Cell<bool>,
 }
 
 impl<'ast> Default for FinalizeConstantExprs<'ast> {
@@ -45,29 +40,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         Self {
             super_: UseAnalyzer::new(),
             finalized_constants: RefCell::default(),
-            in_alias: Cell::new(false),
         }
-    }
-
-    /// `a.typeMap(node.id)` of the reference for a part of the size
-    /// expression of an alias type that has no type: the exception that
-    /// `Map.apply` throws
-    fn check_alias_type(&self, a: &Analysis, node: &Expr) -> ControlFlow<()> {
-        if !self.in_alias.get() || a.type_map.contains_key(&node.node_id) {
-            a.early();
-            return ControlFlow::Continue(());
-        }
-        SemanticError::InvalidType {
-            loc: node.span(),
-            msg: "expression has no type".to_string(),
-            notes: vec![],
-        }
-        .reference_exception(format!(
-            "java.util.NoSuchElementException: key not found: {}",
-            fpp_ast::scala_hash::reference_id(node.node_id)
-        ))
-        .emit();
-        ControlFlow::Break(())
     }
 
     /// Recompute the type and value of an array expression
@@ -77,6 +50,53 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         node: &'ast Expr,
         elts: &'ast [Expr],
     ) -> ControlFlow<()> {
+        let Some((elt_type, values)) = self.elements(a, node, elts, "array")? else {
+            return ControlFlow::Continue(());
+        };
+        a.assign_type(
+            node.node_id,
+            Arc::new(Type::AnonArray(AnonArrayType {
+                size: Some(elts.len()),
+                elt_type,
+            })),
+        );
+        a.assign_value(node.node_id, Value::AnonArray(AnonArrayValue::new(values)));
+        ControlFlow::Continue(())
+    }
+
+    /// Recompute the type and value of a vector expression
+    fn expr_vector_node(
+        &self,
+        a: &mut Analysis,
+        node: &'ast Expr,
+        elts: &'ast [Expr],
+    ) -> ControlFlow<()> {
+        // `< >` keeps its type and value
+        if elts.is_empty() {
+            return ControlFlow::Continue(());
+        }
+        let Some((elt_type, values)) = self.elements(a, node, elts, "vector")? else {
+            return ControlFlow::Continue(());
+        };
+        let elt_type = Some(elt_type);
+        let vector = AnonVectorValue::new(values, elt_type.clone());
+        let ty = Arc::new(Type::AnonVector(AnonVectorType { elt_type }));
+        a.assign_type(node.node_id, ty);
+        a.assign_value(node.node_id, Value::AnonVector(vector));
+        ControlFlow::Continue(())
+    }
+
+    /// The common type of the elements of an array or vector expression
+    /// (`kind`), and their values converted to it. `None` if an element has
+    /// no value.
+    #[allow(clippy::type_complexity)]
+    fn elements(
+        &self,
+        a: &mut Analysis,
+        node: &'ast Expr,
+        elts: &'ast [Expr],
+        kind: &str,
+    ) -> ControlFlow<(), Option<(Arc<Type>, Vec<Value>)>> {
         let empty_list_error = SemanticError::EmptyArray { loc: node.span() };
         let ids: Vec<fpp_core::Node> = elts.iter().map(|e| e.node_id).collect();
         let elt_type = match a.common_type_of_nodes(&ids, empty_list_error) {
@@ -98,7 +118,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             SemanticError::TypeMismatch {
                 loc: node.span(),
                 msg: format!(
-                    "cannot compute common type of array value with elements: {}",
+                    "cannot compute common type of {kind} value with elements: {}",
                     type_names.join(", ")
                 ),
                 reason: None,
@@ -107,15 +127,17 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             return ControlFlow::Break(());
         }
 
+        // As in the reference, an element that does not convert is reported at
+        // the array
         let mut values = Vec::with_capacity(elts.len());
         let mut shared = crate::semantics::SharedConversions::default();
         for elt in elts {
             let Some(v) = a.value_map.get(&elt.node_id) else {
                 a.skip("the value of an array element");
-                return ControlFlow::Continue(());
+                return ControlFlow::Continue(None);
             };
             match shared.convert(v, &elt_type).map_or_else(
-                || Analysis::convert_value_to_type(elt.span(), v, &elt_type),
+                || Analysis::convert_value_to_type(node.span(), v, &elt_type),
                 Ok,
             ) {
                 Ok(v) => values.push(v),
@@ -126,15 +148,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             }
         }
 
-        a.assign_type(
-            node.node_id,
-            Arc::new(Type::AnonArray(AnonArrayType {
-                size: Some(elts.len()),
-                elt_type,
-            })),
-        );
-        a.assign_value(node.node_id, Value::AnonArray(AnonArrayValue::new(values)));
-        ControlFlow::Continue(())
+        ControlFlow::Continue(Some((elt_type, values)))
     }
 
     /// Recompute the type and value of an array subscript expression
@@ -148,6 +162,8 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         let anon_array = match a.value_map.get(&e1.node_id) {
             Some(Value::AnonArray(anon_array))
             | Some(Value::Array(ArrayValue { anon_array, .. })) => anon_array.clone(),
+            Some(Value::AnonVector(vector)) => vector.elements.clone(),
+            Some(Value::Vector(vector)) => vector.elements.clone(),
             _ => {
                 a.skip("the value of a subscripted array");
                 return ControlFlow::Continue(());
@@ -155,9 +171,9 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         };
 
         // `EvalConstantExprs` has reported an index that is not an integer
-        let index = match a.value_map.get(&e2.node_id) {
+        let index = match &a.index_value(e1, e2) {
             Some(Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }))
-            | Some(Value::Integer(IntegerValue(value))) => value,
+            | Some(Value::Integer(IntegerValue(value))) => &value.clone(),
             _ => {
                 a.skip("the value of an array index");
                 return ControlFlow::Continue(());
@@ -178,26 +194,17 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             return ControlFlow::Break(());
         }
         let Some(element) = index.to_usize().and_then(|index| anon_array.get(index)) else {
-            SemanticError::InvalidIntValue {
-                loc: e2.span(),
-                v: Some(index.clone()),
-                msg: format!(
-                    "index value is not in the range [0, {}]",
-                    anon_array.len().saturating_sub(1)
-                ),
-            }
-            .emit();
+            Analysis::index_out_of_bounds(e2, index, anon_array.len()).emit();
             return ControlFlow::Break(());
         };
         let element = element.clone();
 
-        self.check_alias_type(a, e1)?;
         // Update the element type, in case the type of the array was finalized
         let elt_type = match a.type_map.get(&e1.node_id).map(Type::underlying_type) {
             Some(ty) => match ty.deref() {
                 Type::AnonArray(anon) => Some(anon.elt_type.clone()),
                 Type::Array(arr) => Some(arr.anon_array.elt_type.clone()),
-                _ => None,
+                ty => ty.as_anon_vector().and_then(|v| v.elt_type.clone()),
             },
             None => None,
         };
@@ -223,7 +230,6 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             a.early();
             return ControlFlow::Continue(());
         }
-        self.check_alias_type(a, e)?;
         let member_ty = a
             .type_map
             .get(&e.node_id)
@@ -234,10 +240,8 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             | Some(Value::AnonStruct(anon_struct)) => anon_struct.members.get(id).cloned(),
             _ => None,
         };
-        match member_ty {
-            Some(ty) => a.assign_type(node.node_id, ty),
-            // `tOpt.getOrElse(a.typeMap(node.id))`
-            None => self.check_alias_type(a, node)?,
+        if let Some(ty) = member_ty {
+            a.assign_type(node.node_id, ty);
         }
         if let Some(v) = member_value {
             a.assign_value(node.node_id, v);
@@ -254,9 +258,6 @@ impl<'ast> FinalizeConstantExprs<'ast> {
     ) -> ControlFlow<()> {
         let mut type_members = Vec::with_capacity(members.len());
         let mut value_members = indexmap::IndexMap::new();
-        for member in members {
-            self.check_alias_type(a, &member.value)?;
-        }
         for member in members {
             if let Some(ty) = a.type_map.get(&member.value.node_id) {
                 type_members.push((member.name.data.clone(), ty.clone()));
@@ -344,22 +345,12 @@ impl<'ast> Visitor<'ast> for FinalizeConstantExprs<'ast> {
             ExprKind::ArraySubscript { e1, e2 } => self.expr_array_subscript_node(a, node, e1, e2),
             ExprKind::Dot { e, id } => self.expr_dot_node(a, node, e, &id.data),
             ExprKind::Struct(members) => self.expr_struct_node(a, node, members),
+            ExprKind::Vector(elts) => self.expr_vector_node(a, node, elts),
             // An identifier use was updated by constant_use during super_visit,
             // and every other kind of expression keeps the type and value it had
             // before the type definitions were finalized
             _ => ControlFlow::Continue(()),
         }
-    }
-
-    fn visit_def_alias_type(
-        &self,
-        a: &mut Analysis,
-        node: &'ast fpp_ast::DefAliasType,
-    ) -> ControlFlow<Self::Break> {
-        let in_alias = self.in_alias.replace(true);
-        let result = self.super_visit(a, Node::DefAliasType(node));
-        self.in_alias.set(in_alias);
-        result
     }
 
     fn visit_def_constant(
@@ -371,12 +362,7 @@ impl<'ast> Visitor<'ast> for FinalizeConstantExprs<'ast> {
             a.early();
             return ControlFlow::Continue(());
         }
-        // The expression of a constant is checked for its type, also where
-        // the size of an alias type uses the constant
-        let in_alias = self.in_alias.replace(false);
-        let result = self.super_visit(a, Node::DefConstant(node));
-        self.in_alias.set(in_alias);
-        result?;
+        self.super_visit(a, Node::DefConstant(node))?;
         if let Some(ty) = a.type_map.get(&node.value.node_id).cloned() {
             a.assign_type(node.node_id, ty);
         }
@@ -414,6 +400,13 @@ impl<'ast> UseAnalysisPass<'ast> for FinalizeConstantExprs<'ast> {
             a.skip("the type of a template parameter");
             return ControlFlow::Continue(());
         };
+        if a.placeholders.contains(&value.node_id) {
+            if let Some(v) = crate::unexpanded_templates::placeholder_value(&ty) {
+                a.assign_type(value.node_id, ty);
+                a.assign_value(value.node_id, v);
+            }
+            return ControlFlow::Continue(());
+        }
         let Some(v) = a.value_map.get(&value.node_id).cloned() else {
             a.skip("the value of a template argument");
             return ControlFlow::Continue(());

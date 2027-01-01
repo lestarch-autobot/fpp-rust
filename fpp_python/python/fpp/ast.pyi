@@ -32,6 +32,7 @@ __all__ = [
     "DefStruct",
     "DefSystem",
     "DefTopology",
+    "DefVector",
     "DoExpr",
     "EventSeverity",
     "EventThrottle",
@@ -50,6 +51,7 @@ __all__ = [
     "Qualified",
     "QueueFull",
     "QueueFullSpecifier",
+    "RangeBoundKind",
     "SpecCommand",
     "SpecContainer",
     "SpecDirectConnectionGraph",
@@ -213,7 +215,7 @@ class DefComponent(AstNode):
     @property
     def name(self) -> builtins.str: ...
     @property
-    def members(self) -> builtins.list[DefAbsType | DefAliasType | DefArray | DefConstant | DefEnum | DefStateMachine | DefStruct | SpecCommand | SpecContainer | SpecEvent | SpecGeneralPortInstance | SpecInclude | SpecInterfaceImport | SpecInternalPort | SpecParam | SpecPortMatching | SpecRecord | SpecSpecialPortInstance | SpecStateMachineInstance | SpecTlmChannel]: ...
+    def members(self) -> builtins.list[DefAbsType | DefAliasType | DefArray | DefConstant | DefEnum | DefStateMachine | DefStruct | DefVector | SpecCommand | SpecContainer | SpecEvent | SpecGeneralPortInstance | SpecInclude | SpecInterfaceImport | SpecInternalPort | SpecParam | SpecPortMatching | SpecRecord | SpecSpecialPortInstance | SpecStateMachineInstance | SpecTlmChannel]: ...
     def __repr__(self) -> builtins.str: ...
 
 @typing.final
@@ -293,7 +295,7 @@ class DefModule(AstNode):
     @property
     def name(self) -> builtins.str: ...
     @property
-    def members(self) -> builtins.list[DefAbsType | DefAliasType | DefArray | DefComponent | DefComponentInstance | DefConstant | DefEnum | DefInterface | DefModule | DefModuleTemplate | DefPort | DefStateMachine | DefStruct | DefSystem | DefTopology | SpecInclude | SpecLoc | SpecTemplateExpand]: ...
+    def members(self) -> builtins.list[DefAbsType | DefAliasType | DefArray | DefComponent | DefComponentInstance | DefConstant | DefEnum | DefInterface | DefModule | DefModuleTemplate | DefPort | DefStateMachine | DefStruct | DefSystem | DefTopology | DefVector | SpecInclude | SpecLoc | SpecTemplateExpand]: ...
     def __repr__(self) -> builtins.str: ...
 
 @typing.final
@@ -303,7 +305,7 @@ class DefModuleTemplate(AstNode):
     @property
     def params(self) -> builtins.list[TemplateParamConstant | TemplateParamInterface | TemplateParamType]: ...
     @property
-    def members(self) -> builtins.list[DefAbsType | DefAliasType | DefArray | DefComponent | DefComponentInstance | DefConstant | DefEnum | DefInterface | DefModule | DefModuleTemplate | DefPort | DefStateMachine | DefStruct | DefSystem | DefTopology | SpecInclude | SpecLoc | SpecTemplateExpand]: ...
+    def members(self) -> builtins.list[DefAbsType | DefAliasType | DefArray | DefComponent | DefComponentInstance | DefConstant | DefEnum | DefInterface | DefModule | DefModuleTemplate | DefPort | DefStateMachine | DefStruct | DefSystem | DefTopology | DefVector | SpecInclude | SpecLoc | SpecTemplateExpand]: ...
     def __repr__(self) -> builtins.str: ...
 
 @typing.final
@@ -337,7 +339,7 @@ class DefStateMachine(AstNode):
     @property
     def name(self) -> builtins.str: ...
     @property
-    def members(self) -> typing.Optional[builtins.list[DefAbsType | DefAction | DefAliasType | DefArray | DefChoice | DefConstant | DefEnum | DefGuard | DefSignal | DefState | DefStruct | SpecInclude | SpecInitialTransition]]: ...
+    def members(self) -> typing.Optional[builtins.list[DefAbsType | DefAction | DefAliasType | DefArray | DefChoice | DefConstant | DefEnum | DefGuard | DefSignal | DefState | DefStruct | DefVector | SpecInclude | SpecInitialTransition]]: ...
     def __repr__(self) -> builtins.str: ...
 
 @typing.final
@@ -373,6 +375,24 @@ class DefTopology(AstNode):
     def __repr__(self) -> builtins.str: ...
 
 @typing.final
+class DefVector(AstNode):
+    @property
+    def name(self) -> builtins.str: ...
+    @property
+    def size(self) -> Expr: ...
+    @property
+    def length_rep_type(self) -> typing.Optional[TypeName]: ...
+    @property
+    def elt_type(self) -> TypeName: ...
+    @property
+    def default(self) -> typing.Optional[Expr]: ...
+    @property
+    def format(self) -> typing.Optional[builtins.str]: ...
+    @property
+    def is_dictionary_def(self) -> builtins.bool: ...
+    def __repr__(self) -> builtins.str: ...
+
+@typing.final
 class DoExpr(AstNode):
     @property
     def actions(self) -> builtins.list[Ident]: ...
@@ -393,7 +413,7 @@ class Expr(AstNode):
     def __repr__(self) -> builtins.str: ...
 
 class ExprKind:
-    Variant: typing.TypeAlias = ExprKind.Array | ExprKind.ArraySubscript | ExprKind.Binop | ExprKind.Dot | ExprKind.Ident | ExprKind.LiteralBool | ExprKind.LiteralInt | ExprKind.LiteralFloat | ExprKind.LiteralString | ExprKind.Paren | ExprKind.SizeOf | ExprKind.Struct | ExprKind.Unop
+    Variant: typing.TypeAlias = ExprKind.Array | ExprKind.ArraySubscript | ExprKind.Binop | ExprKind.Dot | ExprKind.Ident | ExprKind.LiteralBool | ExprKind.LiteralInt | ExprKind.LiteralFloat | ExprKind.LiteralString | ExprKind.Paren | ExprKind.SizeOf | ExprKind.Struct | ExprKind.Unop | ExprKind.Vector
     @typing.final
     class Array(ExprKind):
         @property
@@ -470,6 +490,11 @@ class ExprKind:
         def op(self) -> fpp.ast.Unop: ...
         @property
         def e(self) -> Expr: ...
+
+    @typing.final
+    class Vector(ExprKind):
+        @property
+        def elements(self) -> builtins.list[Expr]: ...
 
 
 @typing.final
@@ -741,7 +766,7 @@ class SpecTemplateExpand(AstNode):
     @property
     def args(self) -> builtins.list[TemplateArg]: ...
     @property
-    def members(self) -> typing.Optional[builtins.list[DefAbsType | DefAliasType | DefArray | DefComponent | DefComponentInstance | DefConstant | DefEnum | DefInterface | DefModule | DefModuleTemplate | DefPort | DefStateMachine | DefStruct | DefSystem | DefTopology | SpecInclude | SpecLoc | SpecTemplateExpand]]: ...
+    def members(self) -> typing.Optional[builtins.list[DefAbsType | DefAliasType | DefArray | DefComponent | DefComponentInstance | DefConstant | DefEnum | DefInterface | DefModule | DefModuleTemplate | DefPort | DefStateMachine | DefStruct | DefSystem | DefTopology | DefVector | SpecInclude | SpecLoc | SpecTemplateExpand]]: ...
     def __repr__(self) -> builtins.str: ...
 
 @typing.final
@@ -902,7 +927,7 @@ class TypeName(AstNode):
     def __repr__(self) -> builtins.str: ...
 
 class TypeNameKind:
-    Variant: typing.TypeAlias = TypeNameKind.Bool | TypeNameKind.Floating | TypeNameKind.Integer | TypeNameKind.QualIdent | TypeNameKind.String
+    Variant: typing.TypeAlias = TypeNameKind.Bool | TypeNameKind.Floating | TypeNameKind.Integer | TypeNameKind.QualIdent | TypeNameKind.Range | TypeNameKind.String
     @typing.final
     class Bool(TypeNameKind):
         ...
@@ -921,6 +946,19 @@ class TypeNameKind:
     class QualIdent(TypeNameKind):
         @property
         def value(self) -> Qualified | Unqualified: ...
+
+    @typing.final
+    class Range(TypeNameKind):
+        @property
+        def type_name(self) -> TypeName: ...
+        @property
+        def lower_kind(self) -> RangeBoundKind: ...
+        @property
+        def lower(self) -> typing.Optional[Expr]: ...
+        @property
+        def upper(self) -> typing.Optional[Expr]: ...
+        @property
+        def upper_kind(self) -> RangeBoundKind: ...
 
     @typing.final
     class String(TypeNameKind):
@@ -1138,6 +1176,25 @@ class QueueFull:
     Block: typing.ClassVar[QueueFull]
     Drop: typing.ClassVar[QueueFull]
     Hook: typing.ClassVar[QueueFull]
+
+    @property
+    def name(self) -> builtins.str:
+        r"""
+        Get enum variant name as a string
+        """
+    @property
+    def value(self) -> builtins.str:
+        r"""
+        The same string as `name` (`enum.StrEnum`).
+        """
+
+@typing.final
+class RangeBoundKind:
+    r"""
+    A closed set of `RangeBoundKind` kinds.
+    """
+    Inclusive: typing.ClassVar[RangeBoundKind]
+    Exclusive: typing.ClassVar[RangeBoundKind]
 
     @property
     def name(self) -> builtins.str:

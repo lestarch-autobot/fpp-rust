@@ -142,6 +142,29 @@ fn type_name(tn: &TypeName) -> Vec<Line> {
         TypeNameKind::Floating(kind) => lines(&format!("type name {kind}")),
         TypeNameKind::Integer(kind) => lines(&format!("type name {kind}")),
         TypeNameKind::QualIdent(qid) => add_prefix("type name", qual_ident(qid)),
+        TypeNameKind::Range {
+            type_name: base,
+            lower_kind,
+            lower,
+            upper,
+            upper_kind,
+        } => {
+            let bound = |position: &str, kind: &RangeBoundKind, value: &Option<Expr>| {
+                let prefix = format!("{kind} {position} bound");
+                match value {
+                    Some(e) => add_prefix(&prefix, expr(e)),
+                    None => lines(&format!("{prefix} --")),
+                }
+            };
+            node(
+                "type name range",
+                concat([
+                    type_name(base),
+                    bound("lower", lower_kind, lower),
+                    bound("upper", upper_kind, upper),
+                ]),
+            )
+        }
         TypeNameKind::String(size) => node("type name string", opt_expr("size", size)),
     }
 }
@@ -149,6 +172,7 @@ fn type_name(tn: &TypeName) -> Vec<Line> {
 fn expr(e: &Expr) -> Vec<Line> {
     fpp_core::stack::grow(|| match &e.kind {
         ExprKind::Array(elts) => node("expr array", elts.iter().flat_map(expr).collect()),
+        ExprKind::Vector(elts) => node("expr vector", elts.iter().flat_map(expr).collect()),
         ExprKind::ArraySubscript { e1, e2 } => {
             node("expr array subscript", concat([expr(e1), expr(e2)]))
         }
@@ -233,6 +257,7 @@ fn module_member(member: &ModuleMember) -> Vec<Line> {
             ModuleMember::DefAbsType(d) => def_abs_type(d),
             ModuleMember::DefAliasType(d) => def_alias_type(d),
             ModuleMember::DefArray(d) => def_array(d),
+            ModuleMember::DefVector(d) => def_vector(d),
             ModuleMember::DefComponent(d) => def_component(d),
             ModuleMember::DefComponentInstance(d) => def_component_instance(d),
             ModuleMember::DefConstant(d) => def_constant(d),
@@ -307,6 +332,22 @@ fn def_array(d: &DefArray) -> Vec<Line> {
         concat([
             ident(&d.name.data),
             add_prefix("size", expr(&d.size)),
+            type_name(&d.elt_type),
+            opt_expr("default", &d.default),
+            opt_format(&d.format),
+        ]),
+    )
+}
+
+fn def_vector(d: &DefVector) -> Vec<Line> {
+    node(
+        &with_dictionary("def vector", d.is_dictionary_def),
+        concat([
+            ident(&d.name.data),
+            add_prefix("size", expr(&d.size)),
+            (d.length_rep_type.as_ref())
+                .map(|t| add_prefix("length representation type", type_name(t)))
+                .unwrap_or_default(),
             type_name(&d.elt_type),
             opt_expr("default", &d.default),
             opt_format(&d.format),
@@ -427,6 +468,7 @@ fn component_member(member: &ComponentMember) -> Vec<Line> {
         ComponentMember::DefAbsType(d) => def_abs_type(d),
         ComponentMember::DefAliasType(d) => def_alias_type(d),
         ComponentMember::DefArray(d) => def_array(d),
+        ComponentMember::DefVector(d) => def_vector(d),
         ComponentMember::DefConstant(d) => def_constant(d),
         ComponentMember::DefEnum(d) => def_enum(d),
         ComponentMember::DefStateMachine(d) => def_state_machine(d),
@@ -612,6 +654,7 @@ fn state_machine_member(member: &StateMachineMember) -> Vec<Line> {
         StateMachineMember::DefAbsType(d) => def_abs_type(d),
         StateMachineMember::DefAliasType(d) => def_alias_type(d),
         StateMachineMember::DefArray(d) => def_array(d),
+        StateMachineMember::DefVector(d) => def_vector(d),
         StateMachineMember::DefAction(d) => typed("def action", &d.name, &d.type_name),
         StateMachineMember::DefChoice(d) => def_choice(d),
         StateMachineMember::DefConstant(d) => def_constant(d),

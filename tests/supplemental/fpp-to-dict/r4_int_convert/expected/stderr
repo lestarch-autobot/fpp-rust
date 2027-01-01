@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.37
+dictionary array A = [3] U8 default 300
+                                    ^
+error: cannot convert value 300 to type array A

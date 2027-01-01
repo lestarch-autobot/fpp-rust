@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:12.76
+struct S { a: string size E.B, b: [2] string size F, c: T2, d: string size 2147483647 } default { a = "é" }
+                                                                           ^
+error: cannot convert value 2147483647 to type U16

@@ -302,16 +302,37 @@ fn a_port_of_a_component_that_is_left_out_keeps_its_kind() {
     }
 }
 
-/// 3.X1: a parameter of a template has one token type, where it is declared
-/// and where it is used
+/// Vector and range types (docs/V4.md)
 #[test]
-fn a_template_parameter_has_one_token_type() {
-    use crate::lsp::semantic_tokens::SemanticTokenKind;
-    let (mut state, file) = workspace_of("tokens", &[("a.fpp", NAMES)]);
+fn vectors_and_ranges_are_described() {
+    let text = "type FwSizeStoreType = U16\nconstant least = 1\n\
+                vector V = <least + 2> U8 in [least, 9] default < 2 >\n\
+                type R = F32 in (--, 2.5)\nstruct S { v: V, r: R }\n\
+                constant c = < 1, 2 >\n";
+    let (state, file) = workspace_of("vectors", &[("a.fpp", text)]);
+    assert_eq!(state.diagnostics.all(), Default::default());
+    for (at, wanted) in [
+        ("V = <", "(Vector) V"),
+        ("V, r", "(Vector) V"),
+        ("R = F32", "(Type Alias) R"),
+        ("c = <", "(Constant) c = < 1, 2 >"),
+        ("least + 2", "(Constant) least = 1"),
+        ("least, 9", "(Constant) least = 1"),
+    ] {
+        let at = text.find(at).unwrap();
+        assert_eq!(hover(&state, &file, position(text, at)), wanted);
+    }
+}
+
+/// The type of each semantic token of a file, by its line and character
+fn token_types(
+    state: &mut GlobalState,
+    file: &Path,
+) -> std::collections::BTreeMap<(u32, u32), u32> {
     let answer = crate::handlers::handle_semantic_tokens_full(
-        &mut state,
+        state,
         SemanticTokensParams {
-            text_document: document(&file),
+            text_document: document(file),
             work_done_progress_params: Default::default(),
             partial_result_params: Default::default(),
         },
@@ -329,6 +350,16 @@ fn a_template_parameter_has_one_token_type() {
         start += token.delta_start;
         kinds.insert((line, start), token.token_type);
     }
+    kinds
+}
+
+/// 3.X1: a parameter of a template has one token type, where it is declared
+/// and where it is used
+#[test]
+fn a_template_parameter_has_one_token_type() {
+    use crate::lsp::semantic_tokens::SemanticTokenKind;
+    let (mut state, file) = workspace_of("tokens", &[("a.fpp", NAMES)]);
+    let kinds = token_types(&mut state, &file);
     for (name, places, kind) in [
         ("n", 2, SemanticTokenKind::Constant),
         ("Ty", 2, SemanticTokenKind::TypeTemplateArg),
@@ -339,5 +370,24 @@ fn a_template_parameter_has_one_token_type() {
             .map(|at| kinds.get(&(at.line, at.character)).copied())
             .collect();
         assert_eq!(found, vec![Some(kind as u32); places], "{name}");
+    }
+}
+
+/// The name of a vector has the token type of an array's, where it is defined
+/// and where it is used
+#[test]
+fn a_vector_has_one_token_type() {
+    use crate::lsp::semantic_tokens::SemanticTokenKind;
+    let text = "type FwSizeStoreType = U16\nvector V = <3> U8\nstruct S { v: V }\n";
+    let (mut state, file) = workspace_of("vector_tokens", &[("a.fpp", text)]);
+    let kinds = token_types(&mut state, &file);
+    for (at, kind) in [
+        ("V = <", SemanticTokenKind::ArrayType),
+        ("3>", SemanticTokenKind::Number),
+        ("V }", SemanticTokenKind::ArrayType),
+    ] {
+        let place = position(text, text.find(at).unwrap());
+        let found = kinds.get(&(place.line, place.character)).copied();
+        assert_eq!(found, Some(kind as u32), "{at}");
     }
 }

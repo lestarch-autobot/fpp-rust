@@ -33,7 +33,7 @@ passive component Src {
 }
 
 active component Sink {
-    async input port in: P
+    async input port $in: P
     sync input port in2: P
     output port back: P
 }
@@ -47,7 +47,7 @@ module Sub {
         instance src
         instance inner
 
-        port dataIn = inner.in
+        port dataIn = inner.$in
         port dataOut = src.out2
         port spare = inner.in2
 
@@ -68,7 +68,7 @@ topology Top {
 
     connections C {
         outer.out -> Sub.Subtopology.dataIn
-        Sub.Subtopology.dataOut -> hub.in
+        Sub.Subtopology.dataOut -> hub.$in
         outer.out2 -> Sub.inner.in2
         Sub.inner.back -> hub.in2
     }
@@ -453,7 +453,7 @@ passive component Src {
 }
 
 passive component Sink {
-    sync input port in: P
+    sync input port $in: P
     sync input port in2: P
 }
 
@@ -465,7 +465,7 @@ module Sub {
         instance src
         instance inner
 
-        port dataIn = inner.in
+        port dataIn = inner.$in
 
         connections Internal {
             src.out -> inner.in2
@@ -520,7 +520,7 @@ passive component Src {
 }
 
 passive component Sink {
-    sync input port in: P
+    sync input port $in: P
 }
 
 instance shared: Sink base id 0x100
@@ -533,14 +533,14 @@ instance top: Src base id 0x600
 topology A {
     instance a
     instance shared
-    port sharedIn = shared.in
-    connections A { a.out -> shared.in }
+    port sharedIn = shared.$in
+    connections A { a.out -> shared.$in }
 }
 
 topology B {
     instance b
     instance shared
-    connections B { b.out -> shared.in }
+    connections B { b.out -> shared.$in }
 }
 
 topology Inner {
@@ -550,8 +550,8 @@ topology Inner {
 topology Mid {
     instance mid
     import Inner
-    port deepIn = deep.in
-    connections M { mid.out -> deep.in }
+    port deepIn = deep.$in
+    connections M { mid.out -> deep.$in }
 }
 
 topology Parent {
@@ -561,7 +561,7 @@ topology Parent {
     import Mid
     import Inner
     connections C {
-        top.out -> deep.in
+        top.out -> deep.$in
         top.out -> A.sharedIn
     }
 }
@@ -630,7 +630,7 @@ passive component Src {
 }
 
 passive component Sink {
-    sync input port in: P
+    sync input port $in: P
 }
 
 instance shared: Sink base id 0x100
@@ -639,12 +639,12 @@ instance other: Src base id 0x300
 
 topology B {
     instance shared
-    port in = shared.in
+    port $in = shared.$in
 }
 
 topology A {
     import B
-    port in = B.in
+    port $in = B.$in
 }
 
 topology Parent {
@@ -653,8 +653,8 @@ topology Parent {
     instance shared
     import A
     import B
-    connections C { source.out -> A.in }
-    connections D { other.out -> shared.in }
+    connections C { source.out -> A.$in }
+    connections D { other.out -> shared.$in }
 }
 "#;
 

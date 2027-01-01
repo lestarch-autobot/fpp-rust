@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:1413.5
+    iAa.outAa[1] -> ialpha.inAaBB
+    ^
+error: duplicate connection at output port 1
+previous occurrence is here:
+[ local path prefix ]/m.fpp:810.5
+    iAa.outAa[1] -> iEEe.int1
+    ^

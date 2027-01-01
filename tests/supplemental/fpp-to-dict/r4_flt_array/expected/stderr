@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.38
+dictionary array A = [5] F32 default [0.1, 1e39, 16777217.0, -0.0, 1e-46]
+                                     ^
+error: cannot convert value [ 0.1: F64, 1.0E39: F64, 1.6777217E7: F64, -0.0: F64, 1.0E-46: F64 ] to type array A

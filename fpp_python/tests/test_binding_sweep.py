@@ -88,6 +88,8 @@ module M {
   constant t = { x = 1, y = [ 2.0, 3.0 ] }
   constant d = t.x + a[0]
   enum E : U8 { A = 1, B = 2 } default A
+  vector V = <3> U8 in [1, 9] default < 1, 2 > format "{}"
+  constant v = [ < 1 >, < > ]
   array R = [3] E default [ E.A, E.A, E.B ] format "{}"
   struct S { x: R, s: string size 4, @ member
     y: [2] F32 format "{.2f}" } default { s = "ab" }

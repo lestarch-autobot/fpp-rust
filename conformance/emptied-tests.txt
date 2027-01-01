@@ -1,0 +1,5 @@
+# Supplemental tests that became vacuous because the reference accepts their
+# model and prints nothing since the pin moved: `test-id commit new-id`. The
+# new test keeps what the old one showed. Rules: AGENTS.md, "Conformance".
+supplemental/fpp-check/c1_float_arith 6bad79fb99ee5ffa432bcd2df2404a53e35cda5c supplemental/fpp-check/v4pin_float_arith
+supplemental/fpp-check/r5b_site_n16 6bad79fb99ee5ffa432bcd2df2404a53e35cda5c supplemental/fpp-check/v4pin_division_small

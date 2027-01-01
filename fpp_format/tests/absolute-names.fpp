@@ -10,7 +10,7 @@ module M {
   topology T implements .I {
     instance   .M.i
     port p =   .M.i.out
-    connections C { .M.i.out -> .M.j.in }
+    connections C { .M.i.out -> .M.j.$in }
     telemetry packets P { packet A group 0 { .M.i.ch } } omit { .M.i.ch2 }
   }
   state machine S {

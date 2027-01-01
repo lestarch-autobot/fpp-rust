@@ -13,7 +13,7 @@ is open and what was not run. Three other documents hold the rest:
 
 | What | Pin | Where |
 | --- | --- | --- |
-| Reference: nasa/fpp | `8677d76b3ae48669e0c698349f4e3f838b1e9595` (`v4.0.0a3`) | `reference/fpp` (submodule), `scripts/reference.sh` |
+| Reference: nasa/fpp | `6bad79fb99ee5ffa432bcd2df2404a53e35cda5c` (branch `range-types-default`, not merged upstream; [docs/V4.md](docs/V4.md)) | `reference/fpp` (submodule), `scripts/reference.sh` |
 | Native reference | `fprime-fpp==4.0.0a3`, and the native image built from the pin | `scripts/build-reference-native.sh`, `scripts/native-options.py` |
 | Java runtime of the reference | JDK 25.0.5.1 | `scripts/reference.sh`, `scripts/check-reference-jdk.sh` |
 | nasa/fprime (builds, per-directory differential, developer-tool tests, benchmarks) | `93b672bac7ebe329a6776f6053aedeb52f9cdd70` | `scripts/fprime/pins.sh`, the only pin of nasa/fprime |
@@ -134,6 +134,11 @@ it. The behaviour is in [docs/lsp-navigation.md](docs/lsp-navigation.md) and
   the definition in error (the ports of an instance whose definition
   holds the cut, those of a topology whose import is cut) (`docs/lsp-navigation.md`, "What a name that is half
   typed takes away").
+- **Two brackets that are not closed on one line lose more answers than they
+  have to**: `constant z = lo[(` and `type Z = U8 in [[1` take answers of the
+  definitions around them, until one of the brackets is closed. In a large
+  text with many errors (thousands of broken lines) fewer of them are
+  repaired: the work is bounded (`TOKENS_READ_AGAIN` in `parser.rs`).
 - **A file included at n places answers for each inclusion**: references
   at a definition in it are those of every inclusion, hover names each.
 - **One syntax error for each file and one analysis error are published**,

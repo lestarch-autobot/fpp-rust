@@ -5,9 +5,10 @@ port array and of a string, identifiers, priorities, queue and stack sizes,
 port indices, the operands of constant expressions. This file lists every
 place of the developer tools and of the analysis they share where such a
 number decides how much is allocated or how often a loop runs, with its
-bound. `fpp-check` accepts a size up to 2^31 - 1 and most other numbers up
-to 2^64 (`tests/model-sizes/accepted.txt` has the largest accepted value of
-each).
+bound. `fpp-check` accepts the size of an array up to 2^31 - 1, the size of
+a string up to the largest `FwSizeStoreType` (a `U16` in these models), and
+most other numbers up to 2^64 (`tests/model-sizes/accepted.txt` has the
+largest of the tried values that it accepts for each).
 
 The compiler tools are not bounded here: they follow the reference, which
 writes out what it is asked for (`HISTORY.md`, "Resource exhaustion").

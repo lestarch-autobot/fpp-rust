@@ -3,3 +3,8 @@
 5 |   async input port p: [ "abc" ] P
   |                         ^^^^^ cannot convert string to a numeric type
 
+ --> [ local path prefix ]/port_instance/bad_array_size.fpp:5:25
+  |
+5 |   async input port p: [ "abc" ] P
+  |                         ^^^^^ cannot convert value "abc" to type Integer
+

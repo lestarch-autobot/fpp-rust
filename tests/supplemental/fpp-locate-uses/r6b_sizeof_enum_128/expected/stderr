@@ -1,0 +1,5 @@
+fpp-locate-uses
+[ local path prefix ]/a.fpp:129.14
+enum E { A = sizeof(A127) }
+             ^
+error: cannot convert value 340282366920938463463374607431768211456 to type I32

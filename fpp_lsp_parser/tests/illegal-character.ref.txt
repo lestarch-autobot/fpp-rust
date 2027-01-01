@@ -9,11 +9,11 @@ ROOT@0..37
   IDENT@15..19 "tok2"
   WHITESPACE@19..20 " "
   WHITESPACE@20..30 "\\ illegal\n"
-  UNKNOWN@30..31 ">"
+  RIGHT_ANGLE@30..31 ">"
   WHITESPACE@31..32 " "
-  UNKNOWN@32..33 "<"
+  LEFT_ANGLE@32..33 "<"
   WHITESPACE@33..34 " "
-  UNKNOWN@34..35 ">"
+  RIGHT_ANGLE@34..35 ">"
   EOL@35..37 "\n\n"
 error 0..1: invalid token: unicode value 37, hex 0x25
 error 2..3: invalid token: unicode value 9, hex 0x9

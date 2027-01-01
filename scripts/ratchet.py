@@ -22,6 +22,11 @@ tests start with `supplemental/`.
                       tool with the reference there, live, on the inputs of
                       the test (`check_platforms`)
 
+  emptied-tests.txt   `test-id commit new-id` per line: on the inputs of the
+                      supplemental test, the reference prints nothing since
+                      the pin moved to that commit, and the new test keeps
+                      what the old one showed (`excused_as_emptied`)
+
 A test that passes or is a deviation on the base branch keeps its inputs:
 with other inputs it is another test (`changed_tests`).
 
@@ -47,6 +52,7 @@ MANIFEST = DIRECTORY / "manifest.txt"
 KNOWN_FAILURES = DIRECTORY / "known-failures.txt"
 DEVIATIONS = DIRECTORY / "jvm-stack-traces.txt"
 RENAMES = DIRECTORY / "renamed-tests.txt"
+EMPTIED = DIRECTORY / "emptied-tests.txt"
 PLATFORM_DIFFERENTIALS = DIRECTORY / "platform-differentials.txt"
 VACUITY_FLOOR = DIRECTORY / "vacuity-floor.txt"
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
@@ -478,6 +484,75 @@ def reference_pin(git_ref):
     if pinned.returncode != 0:
         sys.exit(f"error: cannot read the reference pin of {git_ref}: {pinned.stderr.strip()}")
     return pinned.stdout.strip() if pinned.stdout != checked_out.stdout else None
+
+
+def emptied_lines(text):
+    """{test: (commit, new test)} of the text of `emptied-tests.txt`."""
+    lines = [line.split() for line in content_lines(text)]
+    malformed = [" ".join(line) for line in lines if len(line) != 3]
+    tests = [line[0] for line in lines]
+    if malformed or len(set(tests)) != len(tests):
+        sys.exit(f"error: {EMPTIED.relative_to(ROOT)}: expected one line `test-id commit new-id` "
+                 "for each test" + "".join(f"; not {line}" for line in malformed))
+    return {test: (commit, new) for test, commit, new in lines}
+
+
+def excused_as_emptied(became_vacuous, listed, pins, real_passes, base_tests, silent):
+    """(tests, problems): the tests of `became_vacuous` that may be vacuous,
+    because the reference prints nothing for them since the pin moved, and
+    what is wrong with the lines `listed` ({test: (commit, new test)}).
+
+    `pins` are the nasa/fpp commits that the base pins, that `reference/fpp`
+    has, and whose tools wrote `expected/`. A test is excused only if the base
+    pins another commit than the other two, which are the one of its line; if
+    `silent(test)`: its expected output, which the Differential check compares
+    with the reference, is empty; and if the new test is one of `real_passes`,
+    of the same tool, and not one of `base_tests`."""
+    base_pin, checked_out, generated = pins
+    excused, problems = set(), []
+    for test, (commit, new) in sorted(listed.items()):
+        wrong = []
+        if base_pin == checked_out:
+            wrong.append("the reference pin did not move")
+        if not commit == checked_out == generated:
+            wrong.append(f"{commit} is not the commit of the reference and of the expected output")
+        if test not in became_vacuous:
+            wrong.append("it is not a test that became vacuous")
+        elif not test.startswith(SUPPLEMENTAL) or not silent(test):
+            wrong.append("it is not a supplemental test with empty expected output")
+        if new not in real_passes or new in base_tests or tool_of(new) != tool_of(test):
+            wrong.append(f"{new} is not a new test of the same tool that passes for real")
+        if wrong:
+            problems.append(f"{test}: {'; '.join(wrong)}")
+        else:
+            excused.add(test)
+    return excused, problems
+
+
+def is_silent(test):
+    """Whether the reference accepts the supplemental test `test` and prints
+    nothing, by its expected output."""
+    expected = ROOT / test_path(test) / "expected"
+    return ((expected / "status").read_text().strip() == "0"
+            and not any((expected / name).read_bytes() for name in ("stdout", "stderr")))
+
+
+def check_emptied(base, became_vacuous, real_passes, tools):
+    """`excused_as_emptied` for the lines of `emptied-tests.txt` that the
+    commit `base` does not have: those that it has are history."""
+    path = EMPTIED.relative_to(ROOT).as_posix()
+    shown = git("show", f"{base}:{path}")
+    known = emptied_lines(shown.stdout) if shown.returncode == 0 else {}
+    listed = {test: line for test, line in
+              emptied_lines(EMPTIED.read_text() if EMPTIED.exists() else "").items()
+              if known.get(test) != line and (not tools or tool_of(test) in tools)}
+    if not listed:
+        return set(), []
+    checked_out = git("-C", "reference/fpp", "rev-parse", "HEAD").stdout.strip()
+    generated = content_lines((supplemental.TESTS / "REFERENCE_COMMIT").read_text())
+    pins = (reference_pin(base) or checked_out, checked_out, "".join(generated))
+    return excused_as_emptied(became_vacuous, listed, pins, real_passes,
+                              supplemental_tests_at(base), is_silent)
 
 
 def default_base():

@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.27
+array A = [2] I64 default -9.3e18
+                          ^
+error: cannot convert value -9.3E18: F64 to type array A

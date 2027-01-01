@@ -254,6 +254,12 @@ pub struct Analysis {
     /// written in the source (`expand T { ... }`). A symbol of the reference
     /// holds the node of its definition before the expansion.
     pub generated_expansions: HashSet<fpp_core::Node>,
+    /// The expansions that only check a template that the model never
+    /// expands (`check_unexpanded_templates`). A compiler tool has none.
+    pub(crate) trial_expansions: HashSet<fpp_core::Node>,
+    /// The constant arguments of those: each has the type of its parameter
+    /// and a value of it
+    pub(crate) placeholders: HashSet<fpp_core::Node>,
     /// The set of symbols defined with a dictionary specifier
     pub dictionary_symbol_set: HashSet<Symbol>,
     /// The mapping from system symbols to systems
@@ -1023,6 +1029,8 @@ impl Analysis {
             template_expansion_id: None,
             template_expansion_map: Default::default(),
             generated_expansions: Default::default(),
+            trial_expansions: Default::default(),
+            placeholders: Default::default(),
             dictionary_symbol_set: Default::default(),
             system_map: Default::default(),
             unknown_type: None,

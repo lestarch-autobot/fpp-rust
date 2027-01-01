@@ -1,0 +1,7 @@
+# Models that fpp-check accepts, as the reference does, and in which the
+# language server reports an error: one in a module template that is never
+# expanded (docs/V4.md). Read by scripts/lsp-diagnostics-vs-check.py.
+tests/supplemental/fpp-check/advb3_z_tmpl_unused_err/z_tmpl_unused_err.fpp
+tests/supplemental/fpp-check/advb3_z_tmpl_unused_err2/z_tmpl_unused_err2.fpp
+tests/supplemental/fpp-check/advb3_z_tmpl_unused_err3/z_tmpl_unused_err3.fpp
+tests/supplemental/fpp-check/advb3_z_tmpl_unused_err4/z_tmpl_unused_err4.fpp

@@ -90,6 +90,10 @@ impl CheckComponentInstanceDefs {
     /// Ensure that ID ranges do not overlap: the error is of the instance
     /// whose location is reported
     pub fn check_id_ranges(a: &mut Analysis) -> ControlFlow<()> {
+        // (the identifiers of a trial expansion are placeholders)
+        if !a.trial_expansions.is_empty() {
+            return ControlFlow::Continue(());
+        }
         let overlap = Self::overlapping_id_ranges(a);
         a.report_of_members(overlap.into_iter().collect())
     }

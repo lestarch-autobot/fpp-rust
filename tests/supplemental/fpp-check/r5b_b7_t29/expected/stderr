@@ -1,6 +1,5 @@
 fpp-check
-[ local path prefix ]/a.fpp:2.44
- event Ev severity warning low id a format "{}" throttle a } 
-                                           ^
-  expanded at [ local path prefix ]/a.fpp:4.12
-error: invalid format string: too many replacement fields
+[ local path prefix ]/a.fpp:5.30
+module N { expand T(constant 4294967296) }
+                             ^
+error: cannot convert value 4294967296 to type U32

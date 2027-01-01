@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:3.30
+dictionary enum F: U64 { X = 0x1FFFFFFFFFFFFFFFFFFFFFFFF }
+                             ^
+error: cannot convert value 158456325028528675187087900671 to type U64

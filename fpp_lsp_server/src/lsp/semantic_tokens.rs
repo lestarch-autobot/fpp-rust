@@ -310,6 +310,8 @@ impl fpp_lsp_parser::Visitor for SemanticTokenVisitor {
                         SyntaxKind::DEF_ABSTRACT_TYPE => SemanticTokenKind::AbstractType,
                         SyntaxKind::DEF_ALIAS_TYPE => SemanticTokenKind::AliasType,
                         SyntaxKind::DEF_ARRAY => SemanticTokenKind::ArrayType,
+                        // An editor theme has no color for vectors
+                        SyntaxKind::DEF_VECTOR => SemanticTokenKind::ArrayType,
                         SyntaxKind::DEF_ENUM => SemanticTokenKind::EnumType,
                         SyntaxKind::DEF_STRUCT => SemanticTokenKind::StructType,
                         SyntaxKind::FORMAL_PARAM => SemanticTokenKind::FormalParameter,
@@ -438,7 +440,7 @@ impl<'ast> SemanticUses<'ast> {
             let semantic_kind = match symbol {
                 Symbol::AbsType(_) => SemanticTokenKind::AbstractType,
                 Symbol::AliasType(_) => SemanticTokenKind::AliasType,
-                Symbol::ArrayType(_) => SemanticTokenKind::ArrayType,
+                Symbol::ArrayType(_) | Symbol::VectorType(_) => SemanticTokenKind::ArrayType,
                 Symbol::Component(_) => SemanticTokenKind::Component,
                 Symbol::ComponentInstance(_) => SemanticTokenKind::ComponentInstance,
                 Symbol::Constant(_) => SemanticTokenKind::Constant,

@@ -502,8 +502,8 @@ fn a_name_half_typed_silences_nothing_else() {
 
 /// The answers at the identifiers `names` of the file `asked`, in a
 /// workspace of `files` and in the same workspace with `valid` written
-/// where `typed` is in the first file: `typed` is on one line, and no
-/// name asked is on it
+/// where `typed` is in the first file: no name asked is in `typed`, which
+/// has as many lines as `valid`
 fn while_typed_and_after(
     model: &str,
     files: &[(&str, &str)],
@@ -551,6 +551,159 @@ fn while_typed_and_after(
     (typed_answers.into_iter().zip(valid_answers))
         .map(|((place, is), (_, was))| (place, is, was))
         .collect()
+}
+
+/// Review of vector types, M1: a bracket that is not closed yet took the `}`
+/// of its module, and the rest of the file with it
+#[test]
+fn a_bracket_that_is_not_closed_silences_nothing_else() {
+    assert_silences_nothing(
+        "open",
+        &[
+            ("type Z = U8 in [lo", "type Z = U8 in [lo, 5]"),
+            ("type Z = U8 in (lo", "type Z = U8 in (lo, 5)"),
+            ("type Z = U8 in (1, 2 default", "type Z = U8 in (1, 2]"),
+            ("struct Z { x: U8 in [lo }", "struct Z { x: U8 in [lo, 5] }"),
+            ("array Z = [2] U8 in [", "array Z = [2] U8 in [0, 5]"),
+            ("vector Z = <(1", "vector Z = <(1)> U8"),
+            ("array Z = [(1", "array Z = [(1)] U8"),
+            ("constant z = < [ 1, <", "constant z = < [ 1 ] >"),
+            ("vector Z = <2: U8 in [", "vector Z = <2: U8> U8"),
+            ("port Z(a: U8 in [", "port Z(a: U8 in [0, 5])"),
+            ("array Z = [(", "array Z = [(1)] U8"),
+            (
+                "struct Z { x: U8 in (1, 2 default 3 }",
+                "struct Z { x: U8 in (1, 2) }",
+            ),
+            // An invalid token on its own line
+            ("type Z = U8 in <1\n>", "type Z = U8\n"),
+            // Not opened
+            ("array Z = 2] U8", "array Z = [2] U8"),
+            ("constant z = 2)", "constant z = (2)"),
+        ],
+    );
+}
+
+/// The second look at M1: a bracket that the text closes itself, after an
+/// error in it
+#[test]
+fn an_error_in_a_bracket_closed_on_a_later_line_silences_nothing_else() {
+    assert_silences_nothing(
+        "closed",
+        &[
+            ("type Z = U8 in [lo\n  5]", "type Z = U8 in [lo,\n  5]"),
+            ("constant z = (lo\n  + 1)", "constant z = (lo +\n  1)"),
+            ("array Z = [ 1\n  2\n  ] U8", "array Z = [ 1 +\n  2\n  ] U8"),
+            (
+                "port Z(a: U8 in [lo\n  5]\n)",
+                "port Z(a: U8 in [lo,\n  5]\n)",
+            ),
+        ],
+    );
+}
+
+/// An invalid token after a token that takes the newlines after it
+#[test]
+fn an_invalid_token_at_the_end_of_a_line_silences_nothing_else() {
+    assert_silences_nothing(
+        "invalid_at_end",
+        &[
+            ("constant v = < lo, <", "constant v = < lo, 1 >"),
+            ("constant v = lo, ?", "constant v = lo"),
+            ("array Z = <", "array Z = [1] U8"),
+        ],
+    );
+}
+
+/// A bracket closed by the closing token of the one around it, of the other
+/// kind: that token may close either (a range has one of each), and the one
+/// around it stayed open and took what follows
+#[test]
+fn a_bracket_closed_by_that_of_the_one_around_it_silences_nothing_else() {
+    for (index, (definition, typed, valid)) in [
+        (
+            "array D = [\n(lo + [2)\n] U8 default [\n1\n2\n]",
+            "[2)",
+            "1)",
+        ),
+        (
+            "passive component K {\nevent Ev(x: B) severity activity high format \"{}\"\n\
+             param R: U8 in [lo, (5] default 3\nparam Q: B\n}",
+            "(5]",
+            "(5)]",
+        ),
+        (
+            "passive component K {\nevent Ev(x: B) severity activity high format \"{}\"\n\
+             telemetry T: U8 in [lo, (5] id 2\ntelemetry Q: B\n}",
+            "(5]",
+            "(5)]",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let text = format!(
+            "module M {{\nconstant lo = 1\narray B = [2] U8\n{definition}\narray C = [2] B\n}}\n\
+             module N {{\narray Q = [2] M.B\narray P = [2] M.C\n}}\n"
+        );
+        let answers = while_typed_and_after(
+            &format!("other_closer_{index}"),
+            &[("m.fpp", &text)],
+            (typed, valid),
+            "m.fpp",
+            &["B", "C"],
+        );
+        for (place, is, was) in answers {
+            assert!(was.hover.is_some(), "{definition}: {place}");
+            assert_eq!(is.hover, was.hover, "{definition}: {place}");
+            assert_eq!(is.definition, was.definition, "{definition}: {place}");
+            assert_eq!(is.references, was.references, "{definition}: {place}");
+        }
+    }
+}
+
+/// The same in a port: its parameters keep their hover, and the names around
+/// it their answers (the types of the port itself are no references yet)
+#[test]
+fn a_range_not_closed_in_a_port_keeps_the_other_parameters() {
+    let text = "module M {\nconstant lo = 1\narray B = [2] U8\n\
+                port Z(\nb: U8 in [0, lo\nref c: B\nd: B\n)\narray C = [2] B\n}\n\
+                module N {\narray P = [2] M.C\n}\n";
+    let answers = while_typed_and_after(
+        "other_closer_port",
+        &[("m.fpp", text)],
+        ("[0, lo", "[0, lo]"),
+        "m.fpp",
+        &["c", "d", "C"],
+    );
+    for (place, is, was) in answers {
+        assert!(was.hover.is_some(), "{place}");
+        assert_eq!(is.hover, was.hover, "{place}");
+        assert_eq!(is.definition, was.definition, "{place}");
+    }
+}
+
+/// What is around the definition `typed` is answered as with `valid`
+fn assert_silences_nothing(model: &str, definitions: &[(&str, &str)]) {
+    for (index, (typed, valid)) in definitions.iter().enumerate() {
+        let text = format!(
+            "module M {{\nconstant lo = 1\narray B = [2] U8\n{typed}\narray C = [2] B\n}}\n\
+             module N {{\narray Q = [2] M.B\narray P = [2] M.C\n}}\n"
+        );
+        let answers = while_typed_and_after(
+            &format!("bracket_{model}_{index}"),
+            &[("m.fpp", &text)],
+            (typed, valid),
+            "m.fpp",
+            &["B", "C"],
+        );
+        assert_eq!(answers.len(), 5, "{typed}");
+        for (place, is, was) in answers {
+            assert!(!was.definition.is_empty(), "{typed}: {place}");
+            assert_eq!(is.definition, was.definition, "{typed}: {place}");
+            assert_eq!(is.references, was.references, "{typed}: {place}");
+        }
+    }
 }
 
 /// The port names are answered while typed as in the valid text: go to

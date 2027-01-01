@@ -24,7 +24,7 @@ fn pri_format(conversion: char, kind: IntegerKind) -> String {
 
 /// Write a format field for a value of type `t` as a C++ format.
 pub fn write_field(field: &FormatReplacementKind, t: &Arc<Type>) -> String {
-    let underlying = Type::underlying_type(t);
+    let underlying = crate::cpp_writer_state::representation_type(t);
     let default = || match &*underlying {
         Type::Float(_) => "%f".to_string(),
         Type::PrimitiveInt(kind) => get_decimal_format(*kind),

@@ -1,4 +1,4 @@
-fpp-to-cpp v4.0.0a3
+fpp-to-cpp v4.0.0a3-107-g6bad79fb9
 Usage: fpp-to-cpp [options] [file ...]
 
   -h, --help               print this message and exit

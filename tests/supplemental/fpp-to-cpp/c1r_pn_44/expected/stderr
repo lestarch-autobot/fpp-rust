@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.26
+array A = [2] U8 default 1e300
+                         ^
+error: cannot convert value 1.0E300: F64 to type array A

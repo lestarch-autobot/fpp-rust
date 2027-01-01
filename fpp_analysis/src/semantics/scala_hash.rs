@@ -18,7 +18,7 @@ use fpp_scala::hash::{
 use crate::Analysis;
 use std::collections::HashMap;
 
-use crate::semantics::AnonArrayValue;
+use crate::semantics::VectorValue;
 use crate::semantics::command::{Command, NonParamKind, ParamKind};
 use crate::semantics::component::{Component, PortMatching};
 use crate::semantics::component_instance::ComponentInstance;
@@ -37,9 +37,11 @@ use crate::semantics::state_machine::StateMachineInstance;
 use crate::semantics::symbol::Symbol;
 use crate::semantics::tlm_channel::{Limits, TlmChannel};
 use crate::semantics::types::{
-    AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
+    AnonArrayType, AnonStructType, AnonVectorType, ArrayType, EnumType, StructType, Type,
+    VectorType,
 };
 use crate::semantics::value::{AnonStructValue, ArrayValue, EnumConstantValue, StructValue, Value};
+use crate::semantics::{AnonArrayValue, RangeBound};
 use crate::semantics::{GeneralKind, GeneralPortInstance, SpecialPortInstance};
 
 /// The hash of a `scala.math.BigInt` of any width
@@ -142,6 +144,7 @@ mod memo {
     pub(super) enum Kind {
         Array,
         Struct,
+        Vector,
         Enum,
         Value,
         Members,
@@ -484,8 +487,34 @@ impl Analysis {
             Type::Array(ty) => self.array_type_hash(ty),
             Type::AnonArray(ty) => self.anon_array_type_hash(ty, None),
             Type::Enum(ty) => self.enum_type_hash(ty),
+            Type::Range(ty) => {
+                let base_name = match name.map(|name| &name.kind) {
+                    Some(TypeNameKind::Range { type_name, .. }) => Some(&**type_name),
+                    _ => None,
+                };
+                let bound = |bound: &RangeBound| {
+                    product_hash(
+                        "Bound",
+                        &[
+                            bound.kind.scala_hash(),
+                            node(&*bound.node),
+                            option(bound.value.as_ref(), |v| self.value_hash(v)),
+                        ],
+                    )
+                };
+                product_hash(
+                    "Range",
+                    &[
+                        self.type_hash(&ty.base_type, base_name),
+                        option(ty.lower.as_ref(), bound),
+                        option(ty.upper.as_ref(), bound),
+                    ],
+                )
+            }
             Type::Struct(ty) => self.struct_type_hash(ty),
             Type::AnonStruct(ty) => self.anon_struct_type_hash(ty, &[]),
+            Type::Vector(ty) => self.vector_type_hash(ty),
+            Type::AnonVector(ty) => self.anon_vector_type_hash(ty, None),
         })
     }
 
@@ -514,6 +543,32 @@ impl Analysis {
                 self.type_hash(&ty.elt_type, elt_type),
             ],
         )
+    }
+
+    /// The hash of a vector type. The pinned reference has no vector types, so
+    /// these hashes order the vectors among themselves and stand for no hash
+    /// of the reference.
+    fn vector_type_hash(&self, ty: &VectorType) -> i32 {
+        memo::once(memo::Kind::Vector, ty, || {
+            product_hash(
+                "Vector",
+                &[
+                    annotated_node(&*ty.node),
+                    self.anon_vector_type_hash(&ty.anon_vector, Some(&ty.node.elt_type)),
+                    option_hash(ty.max_size.map(|size| size as i32)),
+                    option(ty.length_rep_type.as_ref(), |length_type| {
+                        self.type_hash(length_type, ty.node.length_rep_type.as_ref())
+                    }),
+                    option(ty.default.as_ref(), |value| self.vector_value_hash(value)),
+                    option(ty.format.as_ref(), format_hash),
+                ],
+            )
+        })
+    }
+
+    fn anon_vector_type_hash(&self, ty: &AnonVectorType, elt_type: Option<&TypeName>) -> i32 {
+        let elt_type_hash = option(ty.elt_type.as_ref(), |ty| self.type_hash(ty, elt_type));
+        product_hash("AnonVector", &[elt_type_hash])
     }
 
     /// The hash of a `Type.Enum`
@@ -588,6 +643,10 @@ impl Analysis {
             Value::EnumConstant(v) => self.enum_constant_hash(v),
             Value::AnonStruct(v) => self.anon_struct_value_hash(v),
             Value::Struct(v) => self.struct_value_hash(v),
+            Value::AnonVector(v) => {
+                product_hash("AnonVector", &[self.anon_array_value_hash(&v.elements)])
+            }
+            Value::Vector(v) => self.vector_value_hash(v),
         })
     }
 
@@ -641,6 +700,17 @@ impl Analysis {
             &[
                 self.anon_array_value_hash(&value.anon_array),
                 self.array_type_hash(&value.ty),
+            ],
+        )
+    }
+
+    /// The hash of a vector value (see [`Self::vector_type_hash`])
+    fn vector_value_hash(&self, value: &VectorValue) -> i32 {
+        product_hash(
+            "Vector",
+            &[
+                self.anon_array_value_hash(&value.elements),
+                self.vector_type_hash(&value.ty),
             ],
         )
     }

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:1154.30
+  event connections instance target
+                             ^
+error: ambiguous pattern: instance target has event input ports e0, e1

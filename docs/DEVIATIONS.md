@@ -22,6 +22,7 @@ a resource of the Java runtime, or is driven through that runtime.
 
 | Area | Deviation in one line |
 | --- | --- |
+| [v4.0.0](#beyond-the-pin-fpp-v400) | vector types, the C++ of range types |
 | [Stack traces](#stack-traces-of-the-jvm) | the exception line is printed, the frames are not |
 | [Stack overflow](#stack-overflow-deep-nesting) | input that overflows the stack of the reference is accepted |
 | [Heap](#heap-exhaustion-and-huge-arrays) | the outcome is that of a reference with enough heap |
@@ -36,6 +37,14 @@ a resource of the Java runtime, or is driven through that runtime.
 | [Package](#the-fprime-fpp-package) | version label, launchers, `fprime-util` warning |
 | [Developer tools](#developer-tools) | a bound of 100,000 levels that the compiler tools do not have |
 
+## Beyond the pin: FPP v4.0.0
+
+| Condition | Reference | fpp-rust | Where |
+| --- | --- | --- | --- |
+| A model with a [vector type or a vector expression](V4.md#vector-types) | a syntax error | accepted by every tool | [V4.md](V4.md#vector-types) |
+| A syntax error in a file with a definition `vector NAME = ...`, or in a `< ... >` where the grammar has an expression | at the first `<`, `>` or at `vector` | where the vector syntax is broken | [V4.md](V4.md#vector-types) |
+| `fpp-to-cpp` of an array or a struct with an element of a [range type](V4.md#range-types), or a port, a command, an event, a channel or a parameter with one | C++ that treats the type as a class and does not compile (arrays, structs), passes it by reference and prints it through a string (the rest) | the C++ of the base type, with the default value of the range type | [V4.md](V4.md#range-types) |
+
 ## Stack traces of the JVM
 
 | Condition | Reference | fpp-rust | Where |
@@ -44,6 +53,8 @@ a resource of the Java runtime, or is driven through that runtime.
 | The same inputs in the language server and the Python bindings | no such tools | a diagnostic with a location, the exception line as its child | ARCHITECTURE.md, "Errors and locations" |
 | `fpp-to-layout` where the file system makes the reference die (a layout directory that cannot be listed, a file in the place of a directory, a directory that cannot be created) | the exception line and frames | the exception line, status 1, the same effects on the file system; the message of an operating-system error is that of Linux | "Known deviations of `fpp-to-dict` and `fpp-to-layout`" |
 | An unterminated `"""` at the end of the input | `java.lang.NegativeArraySizeException: -2147483648` and frames, after about 8 s and 4.3 GB | that line, status 1, at once | "Known deviations of unit A" |
+| `sizeof` of a string whose size is infinity or NaN (`sizeof(string size 1.0e309)`) | `internal error: cannot convert value Infinity: F64 to type Integer` with a stack trace, status 1 | the error that the reference reports for that size elsewhere, at the size expression, status 1 | [V4.md](V4.md) |
+| `fpp-to-dict` of a model whose dictionary has a [range type](V4.md#range-types) | `internal error: type not supported in JSON dictionary spec`, status 1 | the dictionary, with the encoding of the schema of nasa/fpp `vector-range-types-dictionary` | [V4.md](V4.md#range-types) |
 | A lookup that a pass of the analysis leaves out without reporting an error (no input known) | cannot happen, or an exception | `internal error: the analysis left out ... and reported no error. This is a bug in fpp-rust.`, status 1 | "Analysis (unit B)" |
 | A broken invariant in fpp-rust (a Rust panic; no input known) | | the tool name, `internal error: <cause>`, `This is a bug in fpp-rust. Please report it with the input that caused it.`, status 1 | [CRASH-REACHABILITY.md](CRASH-REACHABILITY.md) |
 

@@ -481,6 +481,16 @@
     },
     {
       "kind" : "constant",
+      "qualifiedName" : "cz",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : -0.0
+    },
+    {
+      "kind" : "constant",
       "qualifiedName" : "cfdiv",
       "type" : {
         "name" : "F64",
@@ -544,17 +554,6 @@
     },
     {
       "kind" : "constant",
-      "qualifiedName" : "cn",
-      "type" : {
-        "name" : "U64",
-        "kind" : "integer",
-        "size" : 64,
-        "signed" : false
-      },
-      "value" : 0
-    },
-    {
-      "kind" : "constant",
       "qualifiedName" : "cdiv",
       "type" : {
         "name" : "U64",
@@ -576,26 +575,6 @@
     },
     {
       "kind" : "constant",
-      "qualifiedName" : "cz",
-      "type" : {
-        "name" : "F64",
-        "kind" : "float",
-        "size" : 64
-      },
-      "value" : -0.0
-    },
-    {
-      "kind" : "constant",
-      "qualifiedName" : "cmix",
-      "type" : {
-        "name" : "F64",
-        "kind" : "float",
-        "size" : 64
-      },
-      "value" : 1.6777216E7
-    },
-    {
-      "kind" : "constant",
       "qualifiedName" : "cbig",
       "type" : {
         "name" : "I64",
@@ -613,6 +592,27 @@
         "kind" : "qualifiedIdentifier"
       },
       "value" : "enum.type"
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "cmix",
+      "type" : {
+        "name" : "F64",
+        "kind" : "float",
+        "size" : 64
+      },
+      "value" : 1.6777217E7
+    },
+    {
+      "kind" : "constant",
+      "qualifiedName" : "cn",
+      "type" : {
+        "name" : "U64",
+        "kind" : "integer",
+        "size" : 64,
+        "signed" : false
+      },
+      "value" : 0
     }
   ],
   "componentInstances" : [

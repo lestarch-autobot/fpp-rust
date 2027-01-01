@@ -68,7 +68,7 @@ and by its true name (where `xref' goes) is in one project, with one server."
     "choice" "command" "component" "connections" "constant" "container"
     "cpu" "default" "do" "drop" "else" "enter" "entry" "enum" "event"
     "exit" "expand" "format" "get" "group" "guard" "health" "hook" "id"
-    "if" "import" "include" "initial" "input" "instance" "interface"
+    "if" "import" "in" "include" "initial" "input" "instance" "interface"
     "internal" "locate" "machine" "match" "module" "omit" "on" "opcode"
     "orange" "output" "packet" "packets" "param" "phase" "port" "priority"
     "private" "product" "queue" "record" "recv" "red" "ref" "reg"
@@ -101,7 +101,10 @@ and by its true name (where `xref' goes) is in one project, with one server."
     (,(regexp-opt fpp--constants 'symbols) . font-lock-constant-face)
     (,(regexp-opt (append fpp--modifiers fpp--severities) 'symbols)
      . font-lock-builtin-face)
-    (,(regexp-opt fpp--keywords 'symbols) . font-lock-keyword-face))
+    (,(regexp-opt fpp--keywords 'symbols) . font-lock-keyword-face)
+    ;; A name, except in a definition
+    ("\\_<\\(vector\\)\\_>[ \t]+\\$?[A-Za-z_][A-Za-z0-9_]*[ \t]*="
+     (1 font-lock-keyword-face)))
   "What `font-lock-mode' highlights in `fpp-mode', apart from strings and comments.")
 
 (defvar fpp-mode-syntax-table

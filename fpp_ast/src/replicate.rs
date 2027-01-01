@@ -131,6 +131,7 @@ replicate_leaves! {
     crate::InputPortKind,
     crate::IntegerKind,
     crate::QueueFull,
+    crate::RangeBoundKind,
     crate::SpecLocKind,
     crate::SpecialPortInstanceKind,
     crate::TlmChannelLimitKind,

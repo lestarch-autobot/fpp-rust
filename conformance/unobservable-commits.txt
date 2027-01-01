@@ -43,6 +43,24 @@ topology.rs:spec_tlm_packet p.expr_node().commit(p)
 component.rs:spec_tlm_channel p.keyword(Change).commit(p)
 definition.rs:spec_loc p.keyword(Machine).commit(p)
 
+# The commits between the parts of a range. Nothing in the range is a choice
+# that holds more than one token, and its caller commits to the whole range
+# after `in`: the failure of a part becomes the same error there.
+definition.rs:type_name let lower = range_bound(p).commit(p)?;
+definition.rs:type_name range_bound(p).commit(p)
+definition.rs:type_name .commit(p)?;
+definition.rs:type_name bound_kind(p, RightSquare, RightParen, "] or ) expected").commit(p)?;
+
+# The size of a vector. The commit is in a group that holds no choice before
+# it and that the production commits to as a whole: as for a range.
+definition.rs:def_vector let size = p.expr_node().commit(p)?;
+
+# The commits never fail: `vector` is a keyword only where a name and `=`
+# follow it (fpp_parser/src/cursor/vectors.rs, docs/V4.md). In the Scala
+# parser of nasa/fpp#1211, where it always is one, they can.
+definition.rs:def_vector let name = p.name().commit(p)?;
+definition.rs:def_vector p.accept(Equals).commit(p)?;
+
 # The closing brace of a list of members. The members are a repetition, which
 # ends at the token that is not a member; the closing brace fails there, and
 # no alternative of the enclosing definitions reaches that token.

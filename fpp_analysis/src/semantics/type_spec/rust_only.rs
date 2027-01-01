@@ -88,9 +88,9 @@ fn type_predicates_and_helpers() {
         assert!(Type::underlying_type(&alias_bool).is_primitive());
         assert!(!Type::underlying_type(&alias_arr).is_primitive());
 
-        // is_convertible_to_numeric: numeric types and enums are convertible;
-        // an alias of an enum is not, though its underlying type is
-        assert!(!alias_enum.is_convertible_to_numeric());
+        // is_convertible_to_numeric: numeric types and enums are convertible,
+        // and so are their aliases
+        assert!(alias_enum.is_convertible_to_numeric());
         assert!(Type::underlying_type(&alias_enum).is_convertible_to_numeric());
         assert!(default_enum().is_convertible_to_numeric());
         assert!(!string(None).is_convertible_to_numeric());

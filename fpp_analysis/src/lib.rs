@@ -26,6 +26,8 @@
 
 mod analysis;
 mod errors;
+mod unexpanded_templates;
+pub use unexpanded_templates::check_unexpanded_templates;
 pub mod used_symbols;
 pub use used_symbols::UsedSymbols;
 
@@ -311,7 +313,9 @@ pub mod semantics {
     pub use value::*;
     mod anon_array_value;
     mod release;
+    mod vector_value;
     pub use anon_array_value::*;
+    pub use vector_value::{AnonVectorValue, VectorValue};
 
     mod format;
     pub use format::*;

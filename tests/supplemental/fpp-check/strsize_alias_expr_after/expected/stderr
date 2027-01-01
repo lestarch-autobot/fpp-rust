@@ -1,5 +1,5 @@
 fpp-check
-[ local path prefix ]/model.fpp:2.16
-constant c = 1 + "x"
-               ^
-error: cannot compute common type of Integer and string
+[ local path prefix ]/model.fpp:1.22
+type T = string size true
+                     ^
+error: cannot convert bool to a numeric type

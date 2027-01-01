@@ -1,0 +1,237 @@
+// ======================================================================
+// \title  VVVectorAc.cpp
+// \brief  cpp file for VV vector
+// ======================================================================
+
+#include "Fw/Types/Assert.hpp"
+#include "VVVectorAc.hpp"
+
+// ----------------------------------------------------------------------
+// Constructors
+// ----------------------------------------------------------------------
+
+VV ::
+  VV() :
+    Serializable(),
+    elements(),
+    length(0)
+{
+
+}
+
+VV ::
+  VV(const std::initializer_list<ElementType>& il) :
+    Serializable(),
+    elements(),
+    length(0)
+{
+  *this = il;
+}
+
+VV ::
+  VV(const VV& obj) :
+    Serializable(),
+    elements(),
+    length(0)
+{
+  *this = obj;
+}
+
+// ----------------------------------------------------------------------
+// Operators
+// ----------------------------------------------------------------------
+
+VV::ElementType& VV ::
+  operator[](const FwSizeType i)
+{
+  FW_ASSERT(i < this->length, static_cast<FwAssertArgType>(i), static_cast<FwAssertArgType>(this->length));
+  return this->elements[i];
+}
+
+const VV::ElementType& VV ::
+  operator[](const FwSizeType i) const
+{
+  FW_ASSERT(i < this->length, static_cast<FwAssertArgType>(i), static_cast<FwAssertArgType>(this->length));
+  return this->elements[i];
+}
+
+VV& VV ::
+  operator=(const VV& obj)
+{
+  if (this != &obj) {
+    this->length = obj.length;
+    for (FwSizeType index = 0; index < this->length; index++) {
+      this->elements[index] = obj.elements[index];
+    }
+  }
+  return *this;
+}
+
+VV& VV ::
+  operator=(const std::initializer_list<ElementType>& il)
+{
+  // Check that the initializer does not exceed the capacity
+  FW_ASSERT(il.size() <= CAPACITY, static_cast<FwAssertArgType>(il.size()), static_cast<FwAssertArgType>(CAPACITY));
+  this->length = static_cast<FwSizeType>(il.size());
+  FwSizeType i = 0;
+  for (const auto& e : il) {
+    this->elements[i] = e;
+    i++;
+  }
+  return *this;
+}
+
+bool VV ::
+  operator==(const VV& obj) const
+{
+  if (this->length != obj.length) {
+    return false;
+  }
+  for (FwSizeType index = 0; index < this->length; index++) {
+    if (!((*this)[index] == obj[index])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool VV ::
+  operator!=(const VV& obj) const
+{
+  return !(*this == obj);
+}
+
+#ifdef BUILD_UT
+
+std::ostream& operator<<(std::ostream& os, const VV& obj) {
+  Fw::String s;
+  obj.toString(s);
+  os << s;
+  return os;
+}
+
+#endif
+
+// ----------------------------------------------------------------------
+// Public member functions
+// ----------------------------------------------------------------------
+
+FwSizeType VV ::
+  getLength() const
+{
+  return this->length;
+}
+
+void VV ::
+  setLength(const FwSizeType len)
+{
+  FW_ASSERT(len <= CAPACITY, static_cast<FwAssertArgType>(len), static_cast<FwAssertArgType>(CAPACITY));
+  this->length = len;
+}
+
+Fw::Success VV ::
+  push(const ElementType& e)
+{
+  if (this->length >= CAPACITY) {
+    return Fw::Success::FAILURE;
+  }
+  this->elements[this->length] = e;
+  this->length++;
+  return Fw::Success::SUCCESS;
+}
+
+Fw::Success VV ::
+  pop(ElementType& e)
+{
+  if (this->length == 0) {
+    return Fw::Success::FAILURE;
+  }
+  this->length--;
+  e = this->elements[this->length];
+  return Fw::Success::SUCCESS;
+}
+
+Fw::SerializeStatus VV ::
+  serializeTo(
+      Fw::SerialBufferBase& buffer,
+      Fw::Endianness mode
+  ) const
+{
+  Fw::SerializeStatus status = Fw::FW_SERIALIZE_OK;
+  // Serialize the length as a prefix
+  status = buffer.serializeFrom(static_cast<U8>(this->length), mode);
+  if (status != Fw::FW_SERIALIZE_OK) {
+    return status;
+  }
+  for (FwSizeType index = 0; index < this->length; index++) {
+    status = buffer.serializeFrom((*this)[index], mode);
+    if (status != Fw::FW_SERIALIZE_OK) {
+      return status;
+    }
+  }
+  return status;
+}
+
+Fw::SerializeStatus VV ::
+  deserializeFrom(
+      Fw::SerialBufferBase& buffer,
+      Fw::Endianness mode
+  )
+{
+  Fw::SerializeStatus status = Fw::FW_SERIALIZE_OK;
+  // Deserialize the length prefix
+  U8 storedLength = 0;
+  status = buffer.deserializeTo(storedLength, mode);
+  if (status != Fw::FW_SERIALIZE_OK) {
+    return status;
+  }
+  if (static_cast<FwSizeType>(storedLength) > static_cast<FwSizeType>(CAPACITY)) {
+    return Fw::FW_DESERIALIZE_SIZE_MISMATCH;
+  }
+  this->length = static_cast<FwSizeType>(storedLength);
+  for (FwSizeType index = 0; index < this->length; index++) {
+    status = buffer.deserializeTo((*this)[index], mode);
+    if (status != Fw::FW_SERIALIZE_OK) {
+      return status;
+    }
+  }
+  return status;
+}
+
+FwSizeType VV ::
+  serializedSize() const
+{
+  FwSizeType size = SIZE_PREFIX_SERIALIZED_SIZE;
+  for (FwSizeType index = 0; index < this->length; index++) {
+    size += this->elements[index].serializedSize();
+  }
+  return size;
+}
+
+#if FW_SERIALIZABLE_TO_STRING
+
+void VV ::
+  toString(Fw::StringBase& sb) const
+{
+  // Clear the output string
+  sb = "";
+
+  // Vector prefix
+  sb += "[ ";
+
+  for (FwSizeType index = 0; index < this->length; index++) {
+    // Vector data
+    Fw::String tmp;
+    this->elements[index].toString(tmp);
+
+    if (index > 0) {
+      sb += ", ";
+    }
+    sb += tmp;
+  }
+
+  // Vector suffix
+  sb += " ]";
+}
+
+#endif

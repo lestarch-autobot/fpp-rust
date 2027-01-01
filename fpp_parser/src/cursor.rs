@@ -3,6 +3,8 @@ use fpp_core::{BytePos, Diagnostic, Level, SourceFile, Span};
 use fpp_lexer::{Lexer, LexerError, TokenKind};
 use std::collections::VecDeque;
 
+mod vectors;
+
 pub use fpp_core::INVALID_TOKEN_PREFIX;
 
 /// The cursor over the tokens of a file.
@@ -35,6 +37,9 @@ pub struct Cursor<'a> {
     /// Lexing lookahead which still needs to be pulled through the cursor
     lookahead: Option<fpp_lexer::Token>,
 
+    /// Whether the last token pulled has a newline at its end
+    after_newline: bool,
+
     /// Where the text of the last token pulled begins
     first: usize,
 }
@@ -63,8 +68,9 @@ impl<'a> Cursor<'a> {
         include_span: Option<Span>,
     ) -> Cursor<'a> {
         let mut lexer = Lexer::new(content);
-        let tokens = lexer.by_ref().collect();
+        let mut tokens: VecDeque<_> = lexer.by_ref().collect();
         let errors = lexer.errors().cloned().collect();
+        let errors = vectors::read(&mut tokens, content, errors);
 
         Cursor {
             tokens,
@@ -74,6 +80,7 @@ impl<'a> Cursor<'a> {
             file: source_file,
             include_span,
             lookahead: None,
+            after_newline: false,
             first: 0,
         }
     }
@@ -113,6 +120,7 @@ impl<'a> Cursor<'a> {
                 notes,
                 reference_exception,
                 reference_reports,
+                angle: _,
             } = err;
             let diagnostic = Diagnostic::new(
                 Span::new(self.file, pos as BytePos, len as BytePos, self.include_span),
@@ -148,6 +156,7 @@ impl<'a> Cursor<'a> {
                 // whitespace that ends the run)
                 TokenKind::Eol => {
                     self.pos += token.len;
+                    self.after_newline = true;
                 }
                 TokenKind::Whitespace if !self.content[self.pos..].starts_with(['\\', '\x0c']) => {
                     self.pos += token.len;
@@ -155,6 +164,7 @@ impl<'a> Cursor<'a> {
                 // Skip comments
                 TokenKind::Comment => {
                     self.pos += token.len;
+                    self.after_newline = true;
                 }
                 _ => return Some(token),
             }
@@ -185,6 +195,8 @@ impl<'a> Cursor<'a> {
     }
 
     fn next_internal(&mut self) -> Option<Token> {
+        let after_newline = std::mem::take(&mut self.after_newline);
+        let mut after_invalid = false;
         loop {
             let prev = self.pos;
             self.first = prev;
@@ -197,20 +209,29 @@ impl<'a> Cursor<'a> {
             match tok.kind {
                 TokenKind::EOF => unreachable!(),
                 // The lexer reported the invalid token
-                TokenKind::Unknown => {}
+                TokenKind::Unknown => after_invalid = true,
                 TokenKind::Whitespace => {}
+                // The line has invalid tokens only: its end is no second newline
+                TokenKind::Eol | TokenKind::Comment if after_newline && after_invalid => {
+                    self.lookahead = self.eat_newlines();
+                    self.after_newline = false;
+                }
                 // Newline (or line comment)
                 TokenKind::Eol | TokenKind::Comment => {
                     // Check the next token
                     // Some tokens eat newlines and others don't
-                    return match self.eat_newlines() {
+                    let next = self.eat_newlines();
+                    self.after_newline = true;
+                    return match next {
                         None => Some(self.eol_token(prev)),
                         Some(lookahead) => {
                             match lookahead.kind {
                                 TokenKind::RightParen
                                 | TokenKind::RightCurly
-                                | TokenKind::RightSquare => {
+                                | TokenKind::RightSquare
+                                | TokenKind::RightAngle => {
                                     // Fetch the next token to avoid this newline
+                                    self.after_newline = false;
                                     let lookahead_prev = self.pos;
                                     self.first = lookahead_prev;
                                     self.pos += lookahead.len;
@@ -337,7 +358,9 @@ impl<'a> Cursor<'a> {
                 | TokenKind::Dot
                 | TokenKind::RightParen
                 | TokenKind::RightCurly
+                | TokenKind::MinusMinus
                 | TokenKind::RightSquare
+                | TokenKind::RightAngle
                 | TokenKind::ShiftLeft
                 | TokenKind::ShiftRight => {
                     return Some(Token::new(
@@ -362,7 +385,8 @@ impl<'a> Cursor<'a> {
                 | TokenKind::Colon
                 | TokenKind::LeftParen
                 | TokenKind::LeftCurly
-                | TokenKind::LeftSquare => {
+                | TokenKind::LeftSquare
+                | TokenKind::LeftAngle => {
                     self.lookahead = self.eat_newlines();
                     return Some(Token::new(
                         tok.kind,

@@ -265,11 +265,13 @@ fn module_members(s: &mut CppWriterState, members: &[ModuleMember]) -> CppWriter
     members.iter().try_for_each(|member| match member {
         ModuleMember::DefAliasType(def) => crate::alias::write(s, def),
         ModuleMember::DefArray(def) => crate::array::write(s, def),
+        ModuleMember::DefVector(def) => crate::vector::write(s, def),
         ModuleMember::DefComponent(def) => {
             crate::component::write(s, def)?;
             def.members.iter().try_for_each(|member| match member {
                 ComponentMember::DefAliasType(def) => crate::alias::write(s, def),
                 ComponentMember::DefArray(def) => crate::array::write(s, def),
+                ComponentMember::DefVector(def) => crate::vector::write(s, def),
                 ComponentMember::DefEnum(def) => crate::enumeration::write(s, def),
                 ComponentMember::DefStateMachine(def) => state_machine(s, def),
                 ComponentMember::DefStruct(def) => crate::structure::write(s, def),
@@ -307,6 +309,7 @@ fn state_machine(s: &mut CppWriterState, def: &fpp_ast::DefStateMachine) -> CppW
     members.iter().try_for_each(|member| match member {
         StateMachineMember::DefAliasType(def) => crate::alias::write(s, def),
         StateMachineMember::DefArray(def) => crate::array::write(s, def),
+        StateMachineMember::DefVector(def) => crate::vector::write(s, def),
         StateMachineMember::DefEnum(def) => crate::enumeration::write(s, def),
         StateMachineMember::DefStruct(def) => crate::structure::write(s, def),
         _ => Ok(()),

@@ -219,6 +219,8 @@ impl<'a> Parser<'a> {
                 p.def_guard().map(DefGuard),
                 p.def_signal().map(DefSignal),
                 p.def_state().map(DefState),
+                // Before the others that `dictionary` can start: the error names the last
+                p.def_vector().map(DefVector),
                 p.def_struct().map(DefStruct),
                 p.spec_include().map(SpecInclude),
                 p.spec_initial_transition().map(SpecInitialTransition),

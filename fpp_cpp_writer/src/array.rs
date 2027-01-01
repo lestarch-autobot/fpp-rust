@@ -8,7 +8,9 @@ use crate::cpp_doc::{
     Class, ClassMember, Constructor, CppDoc, Function, LinesOutput, Member, Param, Type,
 };
 use crate::cpp_writer::{self, CppWriterResult, header_line, system_header_string};
-use crate::cpp_writer_state::{CppWriterState, header_string, is_primitive, is_string_type};
+use crate::cpp_writer_state::{
+    CppWriterState, header_string, is_primitive, is_string_type, value_initialized,
+};
 use crate::utils::{
     function, lines_class_member, lines_member, promote_f32_to_f64, serial_buffer_params,
     wrap_class_members_in_if_directive, wrap_in_enum, wrap_in_for_loop, wrap_in_if,
@@ -39,7 +41,6 @@ struct ArrayCppWriter<'a> {
     array_type: &'a ArrayType,
     elt_type: Arc<FppType>,
     elt_type_name: String,
-    has_primitive_elt_type: bool,
     has_string_elt_type: bool,
     /// The C++ format string of an element.
     format_str: String,
@@ -75,7 +76,6 @@ impl<'a> ArrayCppWriter<'a> {
                 &elt_type,
                 "Fw::ExternalString",
             ),
-            has_primitive_elt_type: is_primitive(&elt_type),
             has_string_elt_type: is_string_type(&elt_type),
             elt_type,
             format_str,
@@ -193,22 +193,7 @@ impl<'a> ArrayCppWriter<'a> {
     }
 
     fn get_constant_members(&self) -> Vec<ClassMember> {
-        let element_sizes = match &*FppType::underlying_type(&self.elt_type) {
-            FppType::String(size) => format!(
-                "//! The string size of each element
-                |ELEMENT_STRING_SIZE = {},
-                |//! The buffer size of each element
-                |ELEMENT_BUFFER_SIZE = Fw::StringBase::BUFFER_SIZE(ELEMENT_STRING_SIZE),
-                |//! The serialized size of each element
-                |ELEMENT_SERIALIZED_SIZE = Fw::StringBase::STATIC_SERIALIZED_SIZE(ELEMENT_STRING_SIZE),",
-                write_string_size(self.s, size)
-            ),
-            _ => format!(
-                "//! The serialized size of each element
-                |ELEMENT_SERIALIZED_SIZE = {},",
-                write_static_serialized_size_expr(self.s, &self.elt_type, &self.elt_type_name)
-            ),
-        };
+        let element_sizes = element_sizes(self.s, &self.elt_type, &self.elt_type_name);
         let array_size = self
             .array_type
             .anon_array
@@ -245,7 +230,8 @@ impl<'a> ArrayCppWriter<'a> {
         let Value::Array(default) = self.default_value() else {
             panic!("internal error: the default value of an array type is an array value")
         };
-        match (self.elt_type.default_value(), default.anon_array.get(0)) {
+        let elt_default = value_initialized(&self.elt_type);
+        match (elt_default, default.anon_array.get(0)) {
             (Some(elt_default), Some(head)) => {
                 value_cpp_writer::equal(head, &elt_default)
                     && value_cpp_writer::all_elements_equal(&default.anon_array)
@@ -467,27 +453,6 @@ impl<'a> ArrayCppWriter<'a> {
         members
     }
 
-    /// The statements that format the element at `index` into `tmp`.
-    fn fill_tmp_string(&self) -> String {
-        let format_str = &self.format_str;
-        if self.has_string_elt_type && format_str == "%s" {
-            "tmp = this->elements[index];".to_string()
-        } else if self.has_string_elt_type {
-            format!("tmp.format(\"{format_str}\", this->elements[index].toChar());")
-        } else if self.has_primitive_elt_type {
-            let element = promote_f32_to_f64(&self.elt_type, "this->elements[index]");
-            format!("tmp.format(\"{format_str}\", {element});")
-        } else if format_str == "%s" {
-            "this->elements[index].toString(tmp);".to_string()
-        } else {
-            // As in the reference, the format of the array is not applied to
-            // an element that is not a string or a primitive value
-            "this->elements[index].toString(tmp);
-            |tmp.format(\"%s\", tmp.toChar());"
-                .to_string()
-        }
-    }
-
     fn get_to_string_function(&self) -> Function {
         let format_loop = index_iterator(lines(&format!(
             "// Array data
@@ -498,7 +463,7 @@ impl<'a> ArrayCppWriter<'a> {
             |  sb += \", \";
             |}}
             |sb += tmp;",
-            self.fill_tmp_string()
+            fill_tmp_string(&self.elt_type, &self.format_str)
         )));
         let body = [
             lines(
@@ -534,8 +499,8 @@ impl<'a> ArrayCppWriter<'a> {
     }
 
     fn get_public_function_members(&self) -> Vec<ClassMember> {
-        let serialized_size = match &*FppType::underlying_type(&self.elt_type) {
-            FppType::String(_) | FppType::Array(_) | FppType::Struct(_) => [
+        let serialized_size = match &*crate::cpp_writer_state::representation_type(&self.elt_type) {
+            FppType::String(_) | FppType::Array(_) | FppType::Struct(_) | FppType::Vector(_) => [
                 lines("FwSizeType size = 0;"),
                 index_iterator(lines("size += this->elements[index].serializedSize();")),
                 lines("return size;"),
@@ -630,8 +595,53 @@ impl<'a> ArrayCppWriter<'a> {
     }
 }
 
+/// The constants for the sizes of an element of an array or a vector.
+pub(crate) fn element_sizes(
+    s: &CppWriterState,
+    elt_type: &Arc<FppType>,
+    elt_type_name: &str,
+) -> String {
+    match &*crate::cpp_writer_state::representation_type(elt_type) {
+            FppType::String(size) => format!(
+                "//! The string size of each element
+                |ELEMENT_STRING_SIZE = {},
+                |//! The buffer size of each element
+                |ELEMENT_BUFFER_SIZE = Fw::StringBase::BUFFER_SIZE(ELEMENT_STRING_SIZE),
+                |//! The serialized size of each element
+                |ELEMENT_SERIALIZED_SIZE = Fw::StringBase::STATIC_SERIALIZED_SIZE(ELEMENT_STRING_SIZE),",
+                write_string_size(s, size)
+            ),
+            _ => format!(
+                "//! The serialized size of each element
+                |ELEMENT_SERIALIZED_SIZE = {},",
+                write_static_serialized_size_expr(s, elt_type, elt_type_name)
+            ),
+    }
+}
+
+/// The statements that format the element at `index` of an array or a vector
+/// into `tmp`.
+pub(crate) fn fill_tmp_string(elt_type: &Arc<FppType>, format_str: &str) -> String {
+    if is_string_type(elt_type) && format_str == "%s" {
+        "tmp = this->elements[index];".to_string()
+    } else if is_string_type(elt_type) {
+        format!("tmp.format(\"{format_str}\", this->elements[index].toChar());")
+    } else if is_primitive(elt_type) {
+        let element = promote_f32_to_f64(elt_type, "this->elements[index]");
+        format!("tmp.format(\"{format_str}\", {element});")
+    } else if format_str == "%s" {
+        "this->elements[index].toString(tmp);".to_string()
+    } else {
+        // As in the reference, the format of the array is not applied to
+        // an element that is not a string or a primitive value
+        "this->elements[index].toString(tmp);
+        |tmp.format(\"%s\", tmp.toChar());"
+            .to_string()
+    }
+}
+
 /// An access tag in the hpp file and a banner comment in both files.
-fn section_header(access_tag: &str, comment: &str) -> Vec<ClassMember> {
+pub(crate) fn section_header(access_tag: &str, comment: &str) -> Vec<ClassMember> {
     vec![
         lines_class_member(write_access_tag(access_tag), LinesOutput::Hpp),
         lines_class_member(write_banner_comment(comment), LinesOutput::Both),
@@ -639,7 +649,7 @@ fn section_header(access_tag: &str, comment: &str) -> Vec<ClassMember> {
 }
 
 /// A parameter with a comment.
-fn param(type_name: &str, name: &str, comment: &str) -> Param {
+pub(crate) fn param(type_name: &str, name: &str, comment: &str) -> Param {
     Param::new(Type::new(type_name), name).with_comment(comment)
 }
 

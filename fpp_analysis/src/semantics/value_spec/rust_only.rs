@@ -11,20 +11,19 @@ use indexmap::IndexMap;
 // Rust-only
 // ---------------------------------------------------------------------------
 
-/// A primitive integer shifted by a primitive integer of another kind keeps its
-/// own kind
+/// A shift of primitive integers of different kinds gives an `Integer`
 #[test]
-fn value_shift_keeps_the_left_kind() {
+fn value_shift_of_primitive_integers_gives_an_integer() {
     with_test_ctx(|| {
         check_binop(
             "<<",
             |a, b| a.shl(b),
-            vec![(create_i8(1), create_i32(2), Some(create_i8(4)))],
+            vec![(create_i8(1), create_i32(2), Some(create_integer(4)))],
         );
         check_binop(
             ">>",
             |a, b| a.shr(b),
-            vec![(create_i8(16), create_i32(2), Some(create_i8(4)))],
+            vec![(create_i8(16), create_i32(2), Some(create_integer(4)))],
         );
     });
 }
@@ -50,7 +49,7 @@ fn value_rshift_saturates_past_the_value_width() {
                 create_integer(255),
                 Some(create_integer(0)),
             ),
-            (create_i32(-1), create_i32(255), Some(create_i32(-1))),
+            (create_i32(-1), create_i32(255), Some(create_integer(-1))),
         ];
         check_binop(">>", |a, b| a.shr(b), cases);
     });
@@ -117,8 +116,7 @@ fn value_float_arithmetic_saturates() {
 }
 
 /// A divisor is tested for zero before the operator is applied, using
-/// `Value::is_zero`, so a float nearer zero than `EPSILON` is a division by
-/// zero.
+/// `Value::is_zero`: exactly zero, of either sign.
 #[test]
 fn value_div_by_zero_uses_is_zero() {
     with_test_ctx(|| {
@@ -136,17 +134,14 @@ fn value_div_by_zero_uses_is_zero() {
                 Err(MathError::DivByZero)
             ));
         }
-        // Nearer zero than EPSILON = 1e-7
-        assert!(matches!(
-            create_f64(1.0).div(&create_f64(1e-8)),
-            Err(MathError::DivByZero)
-        ));
-        assert!(matches!(
-            create_integer(1).div(&create_f64(-1e-8)),
-            Err(MathError::DivByZero)
-        ));
-        // Just outside EPSILON: an ordinary division
-        assert!(create_f64(1.0).div(&create_f64(1e-6)).is_ok());
+        for zero in [0.0, -0.0] {
+            assert!(matches!(
+                create_integer(1).div(&create_f64(zero)),
+                Err(MathError::DivByZero)
+            ));
+        }
+        assert!(create_f64(1.0).div(&create_f64(1e-8)).is_ok());
+        assert!(create_integer(1).div(&create_f64(-1e-8)).is_ok());
     });
 }
 
@@ -202,59 +197,6 @@ fn value_convert_float_source() {
             &create_integer(2)
         ));
         assert!(create_f64(2.0).convert(&boolean()).is_none());
-    });
-}
-
-#[test]
-fn value_convert_float_narrows_to_i32_width() {
-    with_test_ctx(|| {
-        const I32_MAX: i128 = i32::MAX as i128;
-        const I32_MIN: i128 = i32::MIN as i128;
-
-        // Saturating, not wrapping: the low bits of a wider result would make
-        // `[1] I32 default [1.0e300]` come out as -1
-        assert!(values_eq(
-            &create_f64(1.0e300).convert(&i32()).unwrap(),
-            &create_i32(I32_MAX)
-        ));
-        assert!(values_eq(
-            &create_f64(-1.0e300).convert(&i32()).unwrap(),
-            &create_i32(I32_MIN)
-        ));
-
-        // A wider target kind does not widen the conversion
-        assert!(values_eq(
-            &create_f64(1.0e18).convert(&i64()).unwrap(),
-            &create_i64(I32_MAX)
-        ));
-        assert!(values_eq(
-            &create_f64(1.0e18).convert(&integer()).unwrap(),
-            &create_integer(I32_MAX)
-        ));
-
-        // NaN and the infinities land at zero and the ends of the range
-        assert!(values_eq(
-            &create_f64(f64::NAN).convert(&i32()).unwrap(),
-            &create_i32(0)
-        ));
-        assert!(values_eq(
-            &create_f64(f64::INFINITY).convert(&integer()).unwrap(),
-            &create_integer(I32_MAX)
-        ));
-        assert!(values_eq(
-            &create_f64(f64::NEG_INFINITY).convert(&integer()).unwrap(),
-            &create_integer(I32_MIN)
-        ));
-
-        // Values inside the range round towards zero
-        assert!(values_eq(
-            &create_f64(2.9).convert(&i32()).unwrap(),
-            &create_i32(2)
-        ));
-        assert!(values_eq(
-            &create_f64(-2.9).convert(&i32()).unwrap(),
-            &create_i32(-2)
-        ));
     });
 }
 
@@ -315,11 +257,11 @@ fn value_binop_integer_and_float_left() {
             (create_f64(1.0), create_integer(2), Some(create_f64(3.0))),
             (create_f32(1.0), create_f64(2.0), Some(create_f64(3.0))),
             (create_f64(1.0), create_string("x"), None),
-            // enum-left arm with matching rep type -> keeps the primitive kind
+            // enum-left arm with matching rep type
             (
                 create_enum_constant("X", 2),
                 create_i32(3),
-                Some(create_i32(5)),
+                Some(create_integer(5)),
             ),
         ];
         check_binop("+", |a, b| a.add(b), cases);

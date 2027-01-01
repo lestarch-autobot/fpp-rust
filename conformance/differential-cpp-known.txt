@@ -1,3 +1,12 @@
 # The cases of scripts/differential-cpp-corpus.py that are known to differ
 # from the reference, one path per line, relative to the repository (CI: the
-# differing cases must be exactly these). None at present.
+# differing cases must be exactly these).
+#
+# Arrays and structs with a range type: the C++ of the reference takes the
+# number for a class (`U8::SERIALIZED_SIZE`) and does not compile
+# (docs/DEVIATIONS.md; scripts/fprime/v4-types.sh compiles ours).
+reference/fpp/compiler/tools/fpp-check/test/array/default_range_ok.fpp
+reference/fpp/compiler/tools/fpp-check/test/array/format_range_ok.fpp
+reference/fpp/compiler/tools/fpp-check/test/struct/default_range_ok.fpp
+reference/fpp/compiler/tools/fpp-check/test/struct/format_range_numeric.fpp
+reference/fpp/compiler/tools/fpp-check/test/type/range_ok.fpp

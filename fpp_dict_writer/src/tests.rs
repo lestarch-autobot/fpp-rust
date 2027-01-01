@@ -392,3 +392,58 @@ fn a_guarantee_of_the_analysis_that_does_not_hold_is_an_error() {
         );
     });
 }
+
+/// Spec-derived: the schema is that of nasa/fpp
+/// `vector-range-types-dictionary` (docs/V4.md).
+#[test]
+fn a_vector_type_has_its_maximum_size_and_its_length_type() {
+    let json = dictionary(&format!(
+        "@ few
+         dictionary vector V = <3> U8 default < 1, 2 > format \"{{x}}\"
+         module M {{ dictionary vector W = <2: U32> V }}
+         {}",
+        deployment("param P: V default < 7 >")
+    ));
+    for part in [
+        r#"{"kind":"vector","qualifiedName":"V","maxSize":3,"elementType":{"name":"U8","kind":"integer","size":8,"signed":false},"lengthRepresentationType":{"name":"FwSizeStoreType","kind":"qualifiedIdentifier"},"default":[1,2],"format":"{x}","annotation":"few"}"#,
+        r#"{"kind":"vector","qualifiedName":"M.W","maxSize":2,"elementType":{"name":"V","kind":"qualifiedIdentifier"},"lengthRepresentationType":{"name":"U32","kind":"integer","size":32,"signed":false},"default":[]}"#,
+        r#""type":{"name":"V","kind":"qualifiedIdentifier"},"id":256,"default":[7]"#,
+    ] {
+        assert!(json.contains(part), "{part}\n{json}");
+    }
+}
+
+/// Spec-derived: the reference has no encoding of a range type. The schema is
+/// that of nasa/fpp `vector-range-types-dictionary` (docs/V4.md).
+#[test]
+fn a_range_type_has_its_base_type_and_its_bounds() {
+    let json = dictionary(&format!(
+        "module M {{ type B = F32 }}
+         dictionary type A = U8 in [2, 10)
+         dictionary array R = [2] M.B in (0.5, --)
+         {}",
+        deployment("param P: I16 in (--, -1] default -3")
+    ));
+    let u8_type = r#"{"name":"U8","kind":"integer","size":8,"signed":false}"#;
+    let range = format!(
+        r#"{{"name":"U8in[2,10)","kind":"range","baseType":{u8_type},"lowerBound":{{"value":2,"inclusive":true}},"upperBound":{{"value":10,"inclusive":false}}}}"#
+    );
+    assert!(
+        json.contains(&format!(
+            r#""qualifiedName":"A","type":{range},"underlyingType":{range}"#
+        )),
+        "{json}"
+    );
+    assert!(
+        json.contains(
+            r#""elementType":{"name":"M.Bin(0.5,--)","kind":"range","baseType":{"name":"M.B","kind":"qualifiedIdentifier"},"lowerBound":{"value":0.5,"inclusive":false}}"#
+        ),
+        "{json}"
+    );
+    assert!(
+        json.contains(
+            r#""type":{"name":"I16in(--,-1]","kind":"range","baseType":{"name":"I16","kind":"integer","size":16,"signed":true},"upperBound":{"value":-1,"inclusive":true}},"id":256,"default":-3"#
+        ),
+        "{json}"
+    );
+}

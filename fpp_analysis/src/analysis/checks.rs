@@ -7,6 +7,7 @@ use fpp_ast::{FormalParam, FormalParamKind, QueueFull};
 use fpp_core::{Span, Spanned};
 use num_bigint::BigInt;
 use rustc_hash::FxHashMap as HashMap;
+use std::ops::Deref;
 use std::sync::Arc;
 
 // The functions of the analysis that do not read its state
@@ -157,7 +158,11 @@ impl Analysis {
                 context: None,
                 field_loc: Some(*field_loc),
             };
-            let u = Type::underlying_type(t);
+            // A range type is formatted as its base type
+            let u = match Type::underlying_type(t).deref() {
+                Type::Range(range) => Type::underlying_type(&range.base_type),
+                _ => Type::underlying_type(t),
+            };
             if field.is_integer() && !u.is_int() {
                 return Err(error(format!("{t} is not an integer type")));
             }
@@ -194,23 +199,17 @@ impl Analysis {
         }
     }
 
-    /// Convert a value to a type (`Analysis.convertValueToType`). The types
-    /// are checked to convert before the reference calls this, so it throws
-    /// where the value does not convert: a number or a string does not
-    /// promote to an alias of an array or struct type (see
-    /// `Value::promote_to_aggregate`).
+    /// Convert a value to a type (`Analysis.convertValueToType`). A value that
+    /// the type does not have is an error, e.g. `-1` at the type `U32`.
     pub fn convert_value_to_type(
         loc: Span,
         v: &crate::semantics::Value,
         ty: &Arc<Type>,
     ) -> SemanticResult<crate::semantics::Value> {
-        v.convert(ty).ok_or_else(|| {
-            SemanticError::TypeMismatch {
-                loc,
-                msg: format!("cannot convert value {v} to type {ty}"),
-                reason: None,
-            }
-            .reference_internal_error(format_args!("cannot convert value {v} to type {ty}"))
+        v.convert(ty).ok_or_else(|| SemanticError::TypeMismatch {
+            loc,
+            msg: format!("cannot convert value {v} to type {ty}"),
+            reason: None,
         })
     }
 

@@ -342,9 +342,9 @@ fn invalid_tokens() {
             TokenStr("™", Unknown),
             TokenStr("™", Unknown),
             TokenStr(" ", Whitespace),
-            TokenStr("<", Unknown),
+            TokenStr("<", LeftAngle),
             TokenStr(" ", Whitespace),
-            TokenStr(">", Unknown),
+            TokenStr(">", RightAngle),
             TokenStr(" ", Whitespace),
             TokenStr("%", Unknown),
         ]
@@ -639,4 +639,17 @@ fn errors_that_the_reference_reports() {
     assert_eq!(reported("# c\n<\n<\n"), [true, true]);
     assert_eq!(reported("a <\n<\n"), [true, true]);
     assert_eq!(reported("0x <\n<\n"), [true, true, true]);
+}
+
+/// The case "range syntax" of the reference (`LexerSpec`)
+#[test]
+fn range_syntax() {
+    let kinds = |content| -> Vec<TokenKind> { lex(content).into_iter().map(|t| t.1).collect() };
+    assert_eq!(kinds("in"), [Keyword(KeywordKind::In)]);
+    assert_eq!(lex("$in"), [TokenStr("$in", Identifier)]);
+    assert_eq!(kinds("--"), [MinusMinus]);
+    assert_eq!(kinds("- -"), [Minus, Whitespace, Minus]);
+    assert_eq!(kinds("--->"), [MinusMinus, RightArrow]);
+    assert_eq!(kinds("---"), [MinusMinus, Minus]);
+    assert_eq!(kinds("--\n"), [MinusMinus, Eol]);
 }

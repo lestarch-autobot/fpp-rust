@@ -3,8 +3,8 @@
 3 |   event E severity activity low format "" throttle "abc"
   |                                                    ^^^^^ cannot convert string to a numeric type
 
- --> [ local path prefix ]/event/bad_throttle.fpp:3:3
+ --> [ local path prefix ]/event/bad_throttle.fpp:3:52
   |
 3 |   event E severity activity low format "" throttle "abc"
-  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ event throttle count must be greater than zero
+  |                                                    ^^^^^ cannot convert value "abc" to type Integer
 

@@ -153,7 +153,7 @@ impl Endpoint {
     ///
     /// Returns `None` if the port instance identifier names an instance that is
     /// unresolved or whose definition failed to check (already reported). A
-    /// port number that does not have a numeric type is an error.
+    /// port number that does not convert to an integer is an error.
     pub fn from_ast(
         a: &Analysis,
         port: &ast::PortInstanceIdentifier,
@@ -163,7 +163,6 @@ impl Endpoint {
             return Ok(None);
         };
         pid.port_instance.require_connection_at(port.span())?;
-        a.check_numeric_type_opt(port_number)?;
         let pn = a.get_nonnegative_int_value_opt(port_number)?;
         let endpoint = Endpoint {
             loc: port.span(),

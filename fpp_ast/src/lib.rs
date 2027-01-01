@@ -105,6 +105,23 @@ impl std::fmt::Display for IntegerKind {
     }
 }
 
+/// Whether a bound of a range type is in the range
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub enum RangeBoundKind {
+    Inclusive,
+    Exclusive,
+}
+
+/// Writes the kind as the syntax tree of `fpp-syntax` names it
+impl std::fmt::Display for RangeBoundKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            RangeBoundKind::Inclusive => "inclusive",
+            RangeBoundKind::Exclusive => "exclusive",
+        })
+    }
+}
+
 /// The kinds of type name
 #[derive(Debug, Clone, Replicate, DirectWalkable, serde::Serialize)]
 pub enum TypeNameKind {
@@ -115,6 +132,16 @@ pub enum TypeNameKind {
     #[visitable(ignore)]
     Integer(IntegerKind),
     QualIdent(QualIdent),
+    /// `type_name in [lower, upper]`; a bound without a value is `--`
+    Range {
+        type_name: Box<TypeName>,
+        #[visitable(ignore)]
+        lower_kind: RangeBoundKind,
+        lower: Option<Expr>,
+        upper: Option<Expr>,
+        #[visitable(ignore)]
+        upper_kind: RangeBoundKind,
+    },
     String(Option<Expr>),
 }
 
@@ -360,6 +387,7 @@ pub enum ExprKind {
         op: Unop,
         e: Box<Expr>,
     },
+    Vector(Vec<Expr>),
 }
 
 /// Expression
@@ -494,6 +522,21 @@ pub struct DefArray {
     pub is_dictionary_def: bool,
 }
 
+/// Vector definition: `vector name = <size: length_rep_type> elt_type`
+#[ast]
+#[derive(AstAnnotated, Clone, Replicate, VisitorWalkable, serde::Serialize)]
+pub struct DefVector {
+    pub name: Name,
+    pub size: Expr,
+    pub length_rep_type: Option<TypeName>,
+    pub elt_type: TypeName,
+    pub default: Option<Expr>,
+    #[visitable(ignore)]
+    pub format: Option<LitString>,
+    #[visitable(ignore)]
+    pub is_dictionary_def: bool,
+}
+
 /// Component kind
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum ComponentKind {
@@ -608,6 +651,7 @@ pub enum ModuleMember {
     DefStruct(DefStruct),
     DefSystem(DefSystem),
     DefTopology(DefTopology),
+    DefVector(DefVector),
     SpecInclude(SpecInclude),
     SpecLoc(SpecLoc),
     SpecTemplateExpand(SpecTemplateExpand),

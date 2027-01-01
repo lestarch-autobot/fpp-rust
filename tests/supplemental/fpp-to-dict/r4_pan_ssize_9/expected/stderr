@@ -2,4 +2,4 @@ fpp-to-dict
 [ local path prefix ]/model.fpp:3.38
 dictionary struct S { a: string size 18446744073709551616 }
                                      ^
-error: invalid string size 18446744073709551616
+error: cannot convert value 18446744073709551616 to type U16

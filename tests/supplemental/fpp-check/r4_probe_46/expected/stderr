@@ -2,4 +2,4 @@ fpp-check
 [ local path prefix ]/a.fpp:3.25
 array X = [2] E default d
                         ^
-error: cannot convert I32 to array X
+error: cannot convert Integer to array X

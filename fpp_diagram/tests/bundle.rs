@@ -35,7 +35,7 @@ passive component Hub {
 }
 
 passive component Sink {
-    sync input port in: [3] P
+    sync input port $in: [3] P
     sync input port extra: P
     output port back: P
 }
@@ -59,17 +59,17 @@ topology Top {
     instance Sub.Subtopology
 
     connections Fan {
-        hub.out[0] -> sink.in[0]
-        hub.out[1] -> sink.in[1]
-        hub.out[2] -> sink.in[2]
+        hub.out[0] -> sink.$in[0]
+        hub.out[1] -> sink.$in[1]
+        hub.out[2] -> sink.$in[2]
         sink.back -> hub.back
     }
 
     connections Other {
         hub.aux[0] -> lone.extra
         hub.aux[1] -> sink.extra
-        hub.out[3] -> Sub.inner.in[0]
-        hub.aux[2] -> Sub.inner.in[1]
+        hub.out[3] -> Sub.inner.$in[0]
+        hub.aux[2] -> Sub.inner.$in[1]
         hub.aux[3] -> Sub.Subtopology.declared
     }
 }
@@ -191,7 +191,7 @@ fn a_bus_of_only_implicit_wires_stays_implicit() {
         r#"
 port P
 passive component Hub { output port out: [2] P }
-passive component Sink { sync input port in: [2] P }
+passive component Sink { sync input port $in: [2] P }
 module Sub {
     instance inner: Sink base id 0x100
     topology Subtopology { instance inner }
@@ -201,8 +201,8 @@ topology Top {
     instance hub
     instance Sub.Subtopology
     connections C {
-        hub.out[0] -> Sub.inner.in[0]
-        hub.out[1] -> Sub.inner.in[1]
+        hub.out[0] -> Sub.inner.$in[0]
+        hub.out[1] -> Sub.inner.$in[1]
     }
 }
 "#,
@@ -368,7 +368,7 @@ port P
 
 passive component Echo {
     output port out: [2] P
-    sync input port in: [2] P
+    sync input port $in: [2] P
 }
 
 instance echo: Echo base id 0x100
@@ -376,8 +376,8 @@ instance echo: Echo base id 0x100
 topology Loop {
     instance echo
     connections Back {
-        echo.out[0] -> echo.in[0]
-        echo.out[1] -> echo.in[1]
+        echo.out[0] -> echo.$in[0]
+        echo.out[1] -> echo.$in[1]
     }
 }
 "#;

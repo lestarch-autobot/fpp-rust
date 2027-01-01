@@ -16,7 +16,7 @@ AF ::
     Serializable(),
     elements()
 {
-  *this = AF({0.1f, 1.6777217E7f, 3.4028235E38f});
+  *this = AF({0.1f, 1.6777216E7f, 3.4028235E38f});
 }
 
 AF ::

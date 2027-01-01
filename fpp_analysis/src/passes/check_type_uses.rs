@@ -4,8 +4,9 @@ use crate::analyzers::basic_use_analyzer::{UseAnalysisPass, visit_template_arg};
 use crate::analyzers::use_analyzer::UseAnalyzer;
 use crate::errors::SemanticError;
 use crate::semantics::{
-    AbsType, AliasType, AnonArrayType, AnonStructType, ArrayType, EnumType, QualifiedName,
-    StructType, Symbol, SymbolInterface, Type,
+    AbsType, AliasType, AnonArrayType, AnonStructType, AnonVectorType, ArrayType, EnumType,
+    PrimitiveInt, QualifiedName, RangeBound, RangeType, Signedness, StructType, Symbol,
+    SymbolInterface, Type, VectorType,
 };
 use fpp_ast::*;
 use fpp_core::Spanned;
@@ -52,6 +53,7 @@ impl<'ast> CheckTypeUses<'ast> {
             Symbol::AbsType(def) => def.visit(a, self)?,
             Symbol::AliasType(def) => def.visit(a, self)?,
             Symbol::ArrayType(def) => def.visit(a, self)?,
+            Symbol::VectorType(def) => def.visit(a, self)?,
             Symbol::EnumType(def) => def.visit(a, self)?,
             Symbol::StructType(def) => def.visit(a, self)?,
             // A bound type parameter names the type its argument names, so
@@ -174,6 +176,54 @@ impl<'ast> Visitor<'ast> for CheckTypeUses<'ast> {
         })
     }
 
+    fn visit_def_vector(
+        &self,
+        a: &mut Self::State,
+        node: &'ast DefVector,
+    ) -> ControlFlow<Self::Break> {
+        self.visit_if_needed(a, node.node_id, |a| {
+            node.walk(a, self)?;
+            let type_of = |type_name: &fpp_ast::TypeName| {
+                a.type_map
+                    .get(&type_name.node_id)
+                    .expect("the type of the node is in the type map")
+                    .clone()
+            };
+            let elt_type = type_of(&node.elt_type);
+            // Without a length representation type of its own, the length has
+            // the type `FwSizeStoreType`, which an error below stands in for
+            let length_rep_type = node.length_rep_type.as_ref().and_then(|type_name| {
+                let length_type = type_of(type_name);
+                let is_unsigned = matches!(
+                    Type::underlying_type(&length_type).deref(),
+                    Type::PrimitiveInt(kind) if kind.signedness() == Signedness::Unsigned
+                );
+                if !is_unsigned {
+                    SemanticError::InvalidType {
+                        loc: type_name.span(),
+                        msg: "vector length representation type must be an unsigned primitive integer type".to_string(),
+                        notes: vec![],
+                    }
+                    .emit();
+                }
+                is_unsigned.then_some(length_type)
+            });
+            let t = Arc::new(Type::Vector(Arc::new(VectorType {
+                node: a.interned_def(node),
+                elt_type: elt_type.clone(),
+                anon_vector: AnonVectorType {
+                    elt_type: Some(elt_type),
+                },
+                max_size: None,
+                length_rep_type,
+                default: None,
+                format: None,
+            })));
+            a.assign_type(node.node_id, t);
+            ControlFlow::Continue(())
+        })
+    }
+
     fn visit_def_enum(&self, a: &mut Self::State, node: &'ast DefEnum) -> ControlFlow<Self::Break> {
         self.visit_if_needed(a, node.node_id, |a| {
             node.walk(a, self)?;
@@ -285,6 +335,35 @@ impl<'ast> Visitor<'ast> for CheckTypeUses<'ast> {
                 }
                 a.early();
                 return ControlFlow::Continue(());
+            }
+            TypeNameKind::Range {
+                type_name,
+                lower_kind,
+                lower,
+                upper,
+                upper_kind,
+            } => {
+                self.super_visit(a, Node::TypeName(node))?;
+                let base_type = a
+                    .type_map
+                    .get(&type_name.node_id)
+                    .expect("the type of the node is in the type map")
+                    .clone();
+                // The bounds have no values yet: `CheckExprTypes` checks the
+                // base type and the types of the bounds, and
+                // `FinalizeTypeDefs` computes the values
+                let bound = |kind: &RangeBoundKind, e: &Option<Expr>| {
+                    e.as_ref().map(|e| RangeBound {
+                        kind: *kind,
+                        node: Arc::new(e.clone()),
+                        value: None,
+                    })
+                };
+                Type::Range(Arc::new(RangeType {
+                    base_type,
+                    lower: bound(lower_kind, lower),
+                    upper: bound(upper_kind, upper),
+                }))
             }
             TypeNameKind::String(_) => {
                 self.super_visit(a, Node::TypeName(node))?;

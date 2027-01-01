@@ -5,16 +5,19 @@ use crate::json::Json;
 use crate::json::OutOfMemoryError;
 use crate::json_hash::json_hash;
 use fpp_analysis::semantics::{Symbol, SymbolInterface, Type, Value};
-use fpp_ast::{AstNode, DefAliasType, DefArray, DefConstant, DefEnum, DefStruct, IntegerKind};
+use fpp_ast::{
+    AstNode, DefAliasType, DefArray, DefConstant, DefEnum, DefStruct, DefVector, IntegerKind,
+};
 use fpp_scala::collections::hash_set_order;
 use num_bigint::Sign;
 use std::collections::HashMap;
 
 impl DictionaryJsonEncoder<'_> {
-    /// The array, enum, struct and alias type definitions of the dictionary.
+    /// The array, enum, struct, vector and alias type definitions of the dictionary.
     pub(super) fn type_definitions_as_json(&self) -> Result<Json, OutOfMemoryError> {
         self.symbol_set_as_json(|symbol| match symbol {
             Symbol::ArrayType(node) => Some(self.array_as_json(symbol, node)),
+            Symbol::VectorType(node) => Some(self.vector_as_json(symbol, node)),
             Symbol::EnumType(node) => Some(self.enum_as_json(symbol, node)),
             Symbol::StructType(node) => Some(self.struct_as_json(symbol, node)),
             Symbol::AliasType(node) => Some(self.alias_as_json(symbol, node)),
@@ -97,6 +100,29 @@ impl DictionaryJsonEncoder<'_> {
             ("size", size),
             ("elementType", self.type_as_json(&array.anon_array.elt_type)),
             ("default", default),
+        ]);
+        let format = node.format.as_ref().map(|f| Json::string(&f.data));
+        with_optional_values(json, [("format", format), ("annotation", annotation(node))])
+    }
+
+    /// The encoding of a vector type. The pinned reference has none: this is
+    /// the schema of nasa/fpp `vector-range-types-dictionary` (docs/V4.md).
+    fn vector_as_json(&self, symbol: &Symbol, node: &DefVector) -> Json {
+        let Some(Type::Vector(vector)) = self.type_of(node).map(|ty| &**ty) else {
+            return self.violated("a vector definition has a vector type");
+        };
+        let (Some(default), Some(max_size), Some(length_type)) =
+            (&vector.default, vector.max_size, vector.length_type(self.a))
+        else {
+            return self.violated("a vector type is finalized");
+        };
+        let json = Json::obj([
+            ("kind", Json::string("vector")),
+            ("qualifiedName", self.qualified_name(symbol)),
+            ("maxSize", Json::int(max_size as i128)),
+            ("elementType", self.type_as_json(vector.elt_type())),
+            ("lengthRepresentationType", self.type_as_json(&length_type)),
+            ("default", self.array_value_as_json(&default.elements)),
         ]);
         let format = node.format.as_ref().map(|f| Json::string(&f.data));
         with_optional_values(json, [("format", format), ("annotation", annotation(node))])

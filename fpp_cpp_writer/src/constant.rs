@@ -96,7 +96,7 @@ fn def_constant(s: &CppWriterState, def: &DefConstant) -> Vec<Member> {
         Value::Boolean(b) => write_boolean_constant(&name, b.0),
         Value::EnumConstant(e) => write_int_constant(&name, &e.value.1.to_string()),
         Value::Integer(i) => write_int_constant(&name, &i.0.to_string()),
-        Value::Float(f) => write_float_constant(&name, &java_double_to_string(f.value)),
+        Value::Float(f) => write_float_constant(&name, &java_double_to_string(f.decimal_value())),
         Value::String(string) => write_string_constant(&name, &string.0),
         Value::PrimitiveInteger(i) => write_int_constant(&name, &i.value.to_string()),
         _ => return Vec::new(),

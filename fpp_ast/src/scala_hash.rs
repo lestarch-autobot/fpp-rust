@@ -204,12 +204,12 @@ impl ScalaHash for LitString {
 
 members! {
     ModuleMember {
-        DefAbsType, DefAliasType, DefArray, DefComponent, DefComponentInstance, DefConstant,
+        DefAbsType, DefAliasType, DefArray, DefVector, DefComponent, DefComponentInstance, DefConstant,
         DefEnum, DefInterface, DefModule, DefModuleTemplate, DefPort, DefStateMachine, DefStruct,
         DefSystem, DefTopology, SpecInclude, SpecLoc, SpecTemplateExpand
     }
     StateMachineMember {
-        DefAbsType, DefAction, DefAliasType, DefArray, DefChoice, DefConstant, DefEnum, DefGuard,
+        DefAbsType, DefAction, DefAliasType, DefArray, DefVector, DefChoice, DefConstant, DefEnum, DefGuard,
         DefSignal, DefState, DefStruct, SpecInclude, SpecInitialTransition
     }
     StateMember {
@@ -226,6 +226,7 @@ impl ScalaHash for ComponentMember {
             ComponentMember::DefAbsType(d) => member(m, "DefAbsType", d),
             ComponentMember::DefAliasType(d) => member(m, "DefAliasType", d),
             ComponentMember::DefArray(d) => member(m, "DefArray", d),
+            ComponentMember::DefVector(d) => member(m, "DefVector", d),
             ComponentMember::DefConstant(d) => member(m, "DefConstant", d),
             ComponentMember::DefEnum(d) => member(m, "DefEnum", d),
             ComponentMember::DefStateMachine(d) => member(m, "DefStateMachine", d),
@@ -298,8 +299,38 @@ impl ScalaHash for TypeName {
             TypeNameKind::Floating(name) => product_hash("TypeNameFloat", &[name.scala_hash()]),
             TypeNameKind::Integer(name) => product_hash("TypeNameInt", &[name.scala_hash()]),
             TypeNameKind::QualIdent(name) => product_hash("TypeNameQualIdent", &[node(name)]),
+            TypeNameKind::Range {
+                type_name,
+                lower_kind,
+                lower,
+                upper,
+                upper_kind,
+            } => product_hash(
+                "TypeNameRange",
+                &[
+                    node(&**type_name),
+                    range_bound(*lower_kind, lower),
+                    range_bound(*upper_kind, upper),
+                ],
+            ),
             TypeNameKind::String(size) => product_hash("TypeNameString", &[option(size, node)]),
         }
+    }
+}
+
+/// `TypeNameRange.Bound`: the pair of its kind and its expression
+fn range_bound(kind: RangeBoundKind, value: &Option<Expr>) -> i32 {
+    tuple_hash(&[kind.scala_hash(), option(value, node)])
+}
+
+/// `TypeNameRange.BoundKind`, a Scala `enum`: a value has the hash of its
+/// name
+impl ScalaHash for RangeBoundKind {
+    fn scala_hash(&self) -> i32 {
+        string_hash(match self {
+            RangeBoundKind::Inclusive => "INCLUSIVE",
+            RangeBoundKind::Exclusive => "EXCLUSIVE",
+        })
     }
 }
 
@@ -321,6 +352,7 @@ impl ScalaHash for Expr {
     fn scala_hash(&self) -> i32 {
         match &self.kind {
             ExprKind::Array(elts) => product_hash("ExprArray", &[list(elts, node)]),
+            ExprKind::Vector(elts) => product_hash("ExprVector", &[list(elts, node)]),
             ExprKind::ArraySubscript { e1, e2 } => {
                 product_hash("ExprArraySubscript", &[node(&**e1), node(&**e2)])
             }
@@ -367,6 +399,16 @@ case_class!(DefAliasType as "DefAliasType", |d| [
 case_class!(DefArray as "DefArray", |d| [
     d.name.scala_hash(),
     node(&d.size),
+    node(&d.elt_type),
+    option(&d.default, node),
+    option(&d.format, node),
+    boolean_hash(d.is_dictionary_def),
+]);
+
+case_class!(DefVector as "DefVector", |d| [
+    d.name.scala_hash(),
+    node(&d.size),
+    option(&d.length_rep_type, node),
     node(&d.elt_type),
     option(&d.default, node),
     option(&d.format, node),

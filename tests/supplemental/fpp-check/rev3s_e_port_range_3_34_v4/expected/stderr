@@ -1,0 +1,9 @@
+fpp-check
+[ local path prefix ]/m.fpp:141.16
+    iEEe.outCc[2] -> igg.inAaAa[1]
+               ^
+error: invalid port number 2 for port iEEe.outCc (max is 1)
+port instance is specified here:
+[ local path prefix ]/m.fpp:47.3
+  output port outCc: [2] Ports.P
+  ^

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The diagnostics of the language server against `fpp-check`, file by file.
 
-usage: lsp-diagnostics-vs-check.py [--jobs N] [--known FILE] [DIR ...]
+usage: lsp-diagnostics-vs-check.py [--jobs N] [--known FILE] [--unexpanded FILE] [DIR ...]
        (default: tests/supplemental/fpp-check and the fpp-check tests of the
        reference)
 
@@ -49,6 +49,11 @@ there too once it has done a fixed amount of work since that error (counted
 in members of topologies resolved, not in seconds), and publishes it. With
 `--known FILE`, the files on which the limit is reached must be exactly
 those listed there (one path per line, relative to the repository).
+
+The server alone reports the errors of a module template that is never
+expanded (docs/V4.md): `fpp-check` accepts such a model, as the reference
+does. With `--unexpanded FILE`, the files that `fpp-check` accepts and the
+server does not must be exactly those listed there.
 """
 import argparse
 import lsp_answers
@@ -298,7 +303,7 @@ def check(path):
                 errors[key] = found
         if expected is None:
             if errors:
-                return "differ", "fpp-check accepts; server: %r" % (sorted(errors.items())[0],)
+                return "more", "fpp-check accepts; server: %r" % (sorted(errors.items())[0],)
             return "same", ""
         located, line, message = expected
         there = errors.get(located, [])
@@ -314,11 +319,20 @@ def check(path):
         remove_tree(workspace, ignore_errors=True)
 
 
+def listed_in(file):
+    """The paths of a list, without its comments"""
+    if not file:
+        return set()
+    with open(file, encoding="utf-8") as lines:
+        return {line.strip() for line in lines if line.strip() and not line.startswith("#")}
+
+
 def main():
     global RELEASE
     parser = argparse.ArgumentParser()
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     parser.add_argument("--known")
+    parser.add_argument("--unexpanded")
     parser.add_argument("--bin", default=RELEASE, help="directory of fpp_lsp_server and fpp-check")
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("directories", nargs="*")
@@ -344,31 +358,37 @@ def main():
     counts = {}
     differ = []
     limited = []
+    unexpanded = listed_in(args.unexpanded)
+    more = set()
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         for path, (verdict, detail) in zip(files, pool.map(check, files)):
+            if verdict == "more":
+                more.add(os.path.relpath(path, ROOT))
+                if os.path.relpath(path, ROOT) not in unexpanded:
+                    verdict = "differ"
             counts[verdict] = counts.get(verdict, 0) + 1
             if verdict in ("differ", "limit"):
                 relative = os.path.relpath(path, ROOT)
                 (differ if verdict == "differ" else limited).append(relative)
                 print("%s %s\n    %s" % (verdict.upper(), relative, detail), flush=True)
-    print("%d files: %d agree, %d differ, %d over the time limit of the server; not checkable: %d on which fpp-check reproduces "
+    print("%d files: %d agree, %d have the errors of a template that is never expanded, %d differ, %d over the time limit of the server; not checkable: %d on which fpp-check reproduces "
           "a crash of the reference, %d that cannot be opened" % (
-              len(files), counts.get("same", 0), counts.get("differ", 0), counts.get("limit", 0),
+              len(files), counts.get("same", 0), counts.get("more", 0), counts.get("differ", 0), counts.get("limit", 0),
               counts.get("crash", 0), counts.get("unreadable", 0)))
     # No file may break the rule. The files whose analysis the server ends at
     # its time limit, telling the user, are exactly those of `--known`.
     for path in differ:
         print("error: %s: the server and fpp-check differ" % path, file=sys.stderr)
-    known = []
-    if args.known:
-        with open(args.known, encoding="utf-8") as listed:
-            known = [line.strip() for line in listed if line.strip() and not line.startswith("#")]
-    for path in sorted(set(limited) - set(known)):
+    known = listed_in(args.known)
+    for path in sorted(unexpanded - more):
+        print("error: %s is listed and the server reports no error that fpp-check does not: remove it" % path,
+              file=sys.stderr)
+    for path in sorted(set(limited) - known):
         print("error: %s: the server reached its time limit and is not listed" % path, file=sys.stderr)
-    for path in sorted(set(known) - set(limited)):
+    for path in sorted(known - set(limited)):
         print("error: %s is listed and the server did not reach its time limit: remove it" % path,
               file=sys.stderr)
-    return 1 if differ or set(limited) != set(known) else 0
+    return 1 if differ or set(limited) != known or not unexpanded <= more else 0
 
 if __name__ == "__main__":
     sys.exit(main())

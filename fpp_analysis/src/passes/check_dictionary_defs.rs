@@ -4,7 +4,7 @@ use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{Symbol, SymbolInterface, Type};
 use fpp_ast::{
     DefAliasType, DefArray, DefComponent, DefConstant, DefEnum, DefModule, DefModuleTemplate,
-    DefStruct, SpecTemplateExpand, Visitor, Walkable,
+    DefStruct, DefVector, SpecTemplateExpand, Visitor, Walkable,
 };
 use std::ops::ControlFlow;
 use std::sync::Arc;
@@ -127,6 +127,17 @@ impl<'ast> Visitor<'ast> for CheckDictionaryDefs {
         let s = a
             .get_symbol(node)
             .unwrap_or_else(|| Symbol::ArrayType(Arc::new(node.clone())));
+        emit(Self::check_type_def(a, &s))
+    }
+
+    fn visit_def_vector(
+        &self,
+        a: &mut Analysis,
+        node: &'ast DefVector,
+    ) -> ControlFlow<Self::Break> {
+        let s = a
+            .get_symbol(node)
+            .unwrap_or_else(|| Symbol::VectorType(Arc::new(node.clone())));
         emit(Self::check_type_def(a, &s))
     }
 
