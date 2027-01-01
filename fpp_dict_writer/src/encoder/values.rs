@@ -11,7 +11,7 @@ impl DictionaryJsonEncoder<'_> {
         match value {
             Value::PrimitiveInteger(v) => Json::int(v.value.clone()),
             Value::Integer(v) => Json::int(v.0.clone()),
-            Value::Float(v) => Json::double(v.value),
+            Value::Float(v) => Json::double(v.decimal_value()),
             Value::Boolean(v) => Json::Bool(v.0),
             Value::String(v) => Json::string(&*v.0),
             Value::Array(v) => self.array_value_as_json(&v.anon_array),

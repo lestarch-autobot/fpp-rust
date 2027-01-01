@@ -149,7 +149,6 @@ impl Json {
     }
 
     /// Print the value indented by two spaces, as `Printer.spaces2` does.
-    #[cfg(test)]
     pub fn print(&self) -> String {
         let mut out = Vec::new();
         self.write(&mut out)
