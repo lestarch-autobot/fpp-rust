@@ -45,6 +45,22 @@ expect 0 "-p prefix with a space" fpp-to-cpp -d "out dir" -p "$PWD/sub dir" "sub
 expect 0 "comma-separated list with spaces" fpp-depend "modèle/é.fpp" -i "sub dir/a b.fpp,bad file.fpp"
 expect 0 "locations of a file with a space" fpp-locate-defs -d "$PWD/sub dir" "sub dir/a b.fpp"
 expect 2 "relative path leaving the directory" fpp-check "../x.fpp"
+
+# The current directory reached through a symbolic link: a path below it in
+# the spelling of the caller is below the current directory (the temporary
+# directory of macOS is below such a link)
+ln -s "dir with space" "$work/link"
+cd "$work/link" || exit 2
+case $PWD in
+  */link) ;;
+  *) echo "FAILED the shell does not keep the spelling of the link in PWD: $PWD"; failures=$((failures + 1)) ;;
+esac
+expect 0 "absolute path through a link" fpp-check "$PWD/sub dir/a b.fpp"
+expect 0 "-p prefix through a link" fpp-to-cpp -d "out dir" -p "$PWD/sub dir" "sub dir/a b.fpp"
+expect 0 "list of absolute paths through a link" fpp-depend "modèle/é.fpp" -i "$PWD/sub dir/a b.fpp,$PWD/bad file.fpp"
+expect 0 "resolved absolute path below a link" fpp-check "$(pwd -P)/sub dir/a b.fpp"
+expect 2 "absolute path outside the directory, through a link" fpp-check "/tmp/x.fpp"
+cd "$work/dir with space" || exit 2
 expect 2 "absolute path outside the directory" fpp-check "/tmp/x.fpp"
 expect 2 "-p prefix outside the directory" fpp-to-cpp -p "/usr" "sub dir/a b.fpp"
 expect 2 "unknown tool" fpp-no-such-tool
