@@ -358,3 +358,90 @@ fn cli_bundle_switch_bundles_wires() {
             .any(|c| c["type"] == "edge" && c["count"] == 4)
     );
 }
+
+/// Two wires from an instance back to itself: a bus ends on nodes, and a node
+/// has no two ends to loop between, so each wire stays on its ports.
+#[test]
+fn wires_from_an_element_to_itself_are_not_bundled() {
+    const LOOPS: &str = r#"
+port P
+
+passive component Echo {
+    output port out: [2] P
+    sync input port in: [2] P
+}
+
+instance echo: Echo base id 0x100
+
+topology Loop {
+    instance echo
+    connections Back {
+        echo.out[0] -> echo.in[0]
+        echo.out[1] -> echo.in[1]
+    }
+}
+"#;
+    with_analysis(LOOPS, |a| {
+        let mut d = fpp_diagram::lower(a, DiagramKind::Topology, "Loop").unwrap();
+        d.bundle_edges();
+        assert_eq!(d.edges.len(), 2, "{:?}", d.edges);
+        for i in 0..2 {
+            let wire = edge(&d, &format!("echo#out#{i}"), &format!("echo#in#{i}"));
+            assert_eq!(wire.count, 1);
+            assert!(wire.detail.is_empty());
+            assert!(!wire.id.starts_with("#bus"), "{}", wire.id);
+        }
+        assert!(d.edges.iter().all(|e| e.from_port != "echo"));
+    });
+}
+
+/// Several input files are analyzed together, as `fpp-check` analyzes its
+/// arguments: an `include` is read relative to the file that has it, text that
+/// reads as an include inside a code string is text, and an error is located
+/// in the file that has it.
+#[test]
+fn cli_reads_the_files_as_given_and_resolves_includes_itself() {
+    let dir = std::env::temp_dir().join(format!("fpp-diagram-files-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    std::fs::write(dir.join("p.fpp"), "port P\n").unwrap();
+    std::fs::write(dir.join("sub/ports.fppi"), "sync input port pIn: P\n").unwrap();
+    std::fs::write(
+        dir.join("a.fpp"),
+        "passive component A { include \"sub/ports.fppi\" }\ninstance a: A base id 0x100 {\n  phase 1 \"\"\"\n  include \"nothere.h\"\n  \"\"\"\n}\ntopology T { instance a }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("bad.fpp"),
+        "passive component B {\n  sync input port pIn: Missing\n}\n",
+    )
+    .unwrap();
+
+    let run = |name: &str, kind: &str, files: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_fpp-diagram"))
+            .args(["--kind", kind, "--name", name, "--format", "sprotty"])
+            .arg("--no-locs")
+            .arg("--")
+            .args(files.iter().map(|f| dir.join(f)))
+            .output()
+            .expect("fpp-diagram runs")
+    };
+    let good = run("T", "topology", &["a.fpp", "p.fpp"]);
+    let bad = run("B", "component", &["bad.fpp", "p.fpp"]);
+    let bad_file = dir.join("bad.fpp");
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    let stderr = String::from_utf8_lossy(&good.stderr);
+    assert!(good.status.success(), "{stderr}");
+    let model: serde_json::Value = serde_json::from_slice(&good.stdout).expect("sprotty JSON");
+    assert!(
+        model.to_string().contains("a#pIn#0"),
+        "the included port is drawn: {model}"
+    );
+
+    let stderr = String::from_utf8_lossy(&bad.stderr);
+    assert!(!bad.status.success());
+    assert!(
+        stderr.contains(&format!("{}:2:", bad_file.display())),
+        "{stderr}"
+    );
+}

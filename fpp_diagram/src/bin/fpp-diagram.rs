@@ -1,6 +1,6 @@
 //! `fpp-diagram`: lower an FPP element into a diagram from the command line.
 //!
-//! Reads an FPP source file (or stdin), runs semantic analysis, and lowers the
+//! Reads FPP source files (or stdin), runs semantic analysis, and lowers the
 //! named element to a diagram, emitting either Mermaid `stateDiagram-v2` source
 //! (state machines) or sprotty `SModel` JSON to stdout. The warnings of the
 //! analysis and its first error (the one `fpp-check` reports) go to stderr.
@@ -163,8 +163,10 @@ struct Args {
     #[arg(long)]
     no_locs: bool,
 
-    /// The FPP source file to read. Reads from stdin when omitted.
-    file: Option<String>,
+    /// The FPP source files to read, analyzed together as `fpp-check` analyzes
+    /// its arguments (an `include` is read relative to the file that has it).
+    /// Reads from stdin when omitted.
+    file: Vec<String>,
 }
 
 /// The arguments; the help and the version go through the one writer of
@@ -208,20 +210,20 @@ fn run() {
         fail(TOOL, USAGE, "--hide-unused-ports is for topologies only");
     }
 
-    let src_text = match &args.file {
-        Some(path) => match fpp_fs::read_text(std::path::Path::new(path)) {
-            Ok(s) => s,
+    let mut sources: Vec<(String, String)> = Vec::new();
+    for path in &args.file {
+        match fpp_fs::read_text(std::path::Path::new(path)) {
+            Ok(s) => sources.push((path.clone(), s)),
             Err(e) => fail(TOOL, FAILED, cannot_read(path, &e)),
-        },
-        None => {
-            let mut s = String::new();
-            if let Err(e) = std::io::stdin().read_to_string(&mut s) {
-                fail(TOOL, FAILED, cannot_read("the standard input", &e));
-            }
-            s
         }
-    };
-    let src_name = args.file.clone().unwrap_or_else(|| "<stdin>".to_string());
+    }
+    if sources.is_empty() {
+        let mut s = String::new();
+        if let Err(e) = std::io::stdin().read_to_string(&mut s) {
+            fail(TOOL, FAILED, cannot_read("the standard input", &e));
+        }
+        sources.push(("<stdin>".to_string(), s));
+    }
 
     let locs = locs_file(&args).map(|path| match fpp_fs::read_text(&path) {
         Ok(content) => (path, content),
@@ -236,11 +238,16 @@ fn run() {
     });
 
     let output = fpp_core::run(&mut ctx, || {
-        let src = fpp_core::SourceFile::new(&src_name, src_text);
-        let mut tul = vec![fpp_parser::parse(src, |p| p.trans_unit(), None)];
+        let mut tul: Vec<fpp_ast::TransUnit> = sources
+            .into_iter()
+            .map(|(name, text)| {
+                let src = fpp_core::SourceFile::new(&name, text);
+                fpp_parser::parse(src, |p| p.trans_unit(), None)
+            })
+            .collect();
         if let Some((path, content)) = locs {
-            let input = args.file.as_deref().map(Path::new);
-            tul.extend(located_units(&path, content, input));
+            let inputs: Vec<&Path> = args.file.iter().map(Path::new).collect();
+            tul.extend(located_units(&path, content, &inputs));
         }
 
         let mut a = fpp_analysis::Analysis::new();
@@ -298,7 +305,7 @@ fn locs_file(args: &Args) -> Option<PathBuf> {
         return None;
     }
     // Stdin has no location to find a project from.
-    let file = std::fs::canonicalize(args.file.as_ref()?).ok()?;
+    let file = std::fs::canonicalize(args.file.first()?).ok()?;
     let settings = fpp_fs::fprime::Settings::find(&file)?;
     let locs = settings.locs_file();
     if locs.is_file() {
@@ -313,19 +320,19 @@ fn locs_file(args: &Args) -> Option<PathBuf> {
     }
 }
 
-/// Parse every file the locs file at `path` locates, except `input`, which is
+/// Parse every file the locs file at `path` locates, except `inputs`, which are
 /// already part of the model. A file that locates several definitions is parsed
 /// once.
 ///
 /// Must be called inside a `fpp_core::run` scope. A located file that cannot be
 /// read is reported at its location specifier.
-fn located_units(path: &Path, content: String, input: Option<&Path>) -> Vec<fpp_ast::TransUnit> {
+fn located_units(path: &Path, content: String, inputs: &[&Path]) -> Vec<fpp_ast::TransUnit> {
     let locs = fpp_core::SourceFile::new(&path.to_string_lossy(), content);
     let fpp_ast::TransUnit(members) = fpp_parser::parse(locs, |p| p.trans_unit(), None);
 
     let base = path.parent().unwrap_or(Path::new(""));
     let canonical = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
-    let mut seen: rustc_hash::FxHashSet<PathBuf> = input.map(canonical).into_iter().collect();
+    let mut seen: rustc_hash::FxHashSet<PathBuf> = inputs.iter().map(|p| canonical(p)).collect();
 
     let mut units = Vec::new();
     for member in members {

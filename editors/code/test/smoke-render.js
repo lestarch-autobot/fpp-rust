@@ -150,13 +150,50 @@ function translateX(svg, id) {
         const group = run(["--fpp-diagram", bin, "--kind", "connectionGroup", "--name", "Rover.Rover.Commanding", deployment]);
         assert.ok(group.includes("<svg"), "connection group rendered");
 
-        // an include directive may carry a trailing comment
+        // include: resolved by the shared front end, relative to the file that has it
         const incDir = fs.mkdtempSync(path.join(os.tmpdir(), "fpp-render-inc-"));
+        fs.mkdirSync(path.join(incDir, "sub"));
         fs.writeFileSync(path.join(incDir, "ports.fppi"), "port P\n");
         fs.writeFileSync(path.join(incDir, "c.fpp"),
             'include "ports.fppi" # shared ports\npassive component C {\n  sync input port pIn: P\n}\n');
         const included = run(["--fpp-diagram", bin, "--name", "C", path.join(incDir, "c.fpp")]);
-        assert.ok(included.includes('id="C#pIn#0"'), "include with a trailing comment is inlined");
+        assert.ok(included.includes('id="C#pIn#0"'), "include with a trailing comment");
+        // an include inside a component, in a directory below the file
+        fs.writeFileSync(path.join(incDir, "sub", "ports.fppi"), "sync input port pIn: P\n");
+        fs.writeFileSync(path.join(incDir, "p.fpp"), "port P\n");
+        fs.writeFileSync(path.join(incDir, "a.fpp"),
+            'passive component A { include "sub/ports.fppi" }\ninstance a: A base id 0x100\ntopology T { instance a }\n');
+        const nested = run(["--fpp-diagram", bin, "--kind", "topology", "--name", "T",
+            path.join(incDir, "a.fpp"), path.join(incDir, "p.fpp")]);
+        assert.ok(nested.includes('id="a#pIn#0"'), "include inside a component, below the file");
+        // a line that reads as an include inside a code string is text, not a directive
+        fs.writeFileSync(path.join(incDir, "s.fpp"), [
+            "passive component S {}", "instance s: S base id 0x100 {", '  phase 1 """',
+            '  include "nothere.h"', '  """', "}", "topology U { instance s }", ""].join("\n"));
+        const inString = run(["--fpp-diagram", bin, "--kind", "topology", "--name", "U", path.join(incDir, "s.fpp")]);
+        assert.ok(inString.includes('id="s"'), "include inside a code string is not read");
+        // an error is located in the user's file, and no temporary unit is named
+        const badFile = path.join(incDir, "bad.fpp");
+        fs.writeFileSync(badFile, "passive component B {\n  sync input port pIn: Missing\n}\n");
+        const located0 = spawnSync(process.execPath, [cli, "--fpp-diagram", bin, "--name", "B", badFile,
+            path.join(incDir, "p.fpp")], { encoding: "utf8" });
+        assert.notStrictEqual(located0.status, 0, "an undefined port type is an error");
+        assert.ok(located0.stderr.includes(`${badFile}:2:`), `error location names the user's file: ${located0.stderr}`);
+        assert.ok(!located0.stderr.includes("unit.fpp"), "no temporary unit in the error location");
+        // an error in an included file is located in that file
+        fs.writeFileSync(path.join(incDir, "sub", "bad.fppi"), "sync input port qIn: Missing\n");
+        fs.writeFileSync(path.join(incDir, "d.fpp"), 'passive component D {\n  include "sub/bad.fppi"\n}\n');
+        const located1 = spawnSync(process.execPath, [cli, "--fpp-diagram", bin, "--name", "D",
+            path.join(incDir, "d.fpp")], { encoding: "utf8" });
+        assert.notStrictEqual(located1.status, 0);
+        assert.ok(located1.stderr.includes(`${path.join(incDir, "sub", "bad.fppi")}:1:`),
+            `error location names the included file: ${located1.stderr}`);
+        // the renderer reads no FPP source itself
+        const cliSrc = path.join(__dirname, "..", "cli", "src");
+        for (const f of fs.readdirSync(cliSrc)) {
+            const text = fs.readFileSync(path.join(cliSrc, f), "utf8");
+            assert.ok(!/mkdtemp|tmpdir|INCLUDE_RE|inlineIncludes/.test(text), `${f} makes no temporary unit and inlines no include`);
+        }
         fs.rmSync(incDir, { recursive: true, force: true });
 
         // --locs: one input file, the definitions it uses found through a locs file

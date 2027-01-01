@@ -53,9 +53,11 @@ node dist/fpp-diagram-render.js --kind topology --name Ref.Ref --view collapsed 
 google-chrome --headless=new --screenshot=CommandDispatcher.png --window-size=400,1100 CommandDispatcher.svg
 ```
 
-Multiple `.fpp` files may be given; `include "..."` directives are resolved
-relative to each file and inlined before analysis, so a whole source tree can be
-passed. The `fpp-diagram` binary is found in `target/{release,debug}` of the
+Multiple `.fpp` files may be given, so a whole source tree can be passed. The
+files go to `fpp-diagram` as they are given: the one FPP front end reads them,
+resolves each `include "..."` relative to the file that has it (as `fpp-check`
+does), and names your files in its error locations. The renderer itself reads no
+FPP source. The `fpp-diagram` binary is found in `target/{release,debug}` of the
 workspace or on `PATH`; override with `--fpp-diagram`.
 
 `--kind` accepts `component` (default), `topology`, and `connectionGroup`

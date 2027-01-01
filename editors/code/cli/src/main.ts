@@ -75,8 +75,8 @@ options:
   --theme <dark|light>   color palette [dark]
   -h, --help             show this help
 
-Multiple .fpp files may be given; \`include\` directives are resolved relative to
-each file and inlined before analysis.`;
+Multiple .fpp files may be given. They go to fpp-diagram as given: it reads each
+\`include\` relative to the file that has it and names your files in its errors.`;
 
 function parseArgs(argv: string[]): CliArgs {
     const args: CliArgs = { kind: DiagramType.component, hideUnusedPorts: false, collapsed: false, bundleEdges: true,

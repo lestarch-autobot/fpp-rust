@@ -1,0 +1,16 @@
+what = "fpp-diagram-render reads FPP source itself: it inlines every line that reads as an include with a regular expression and hands fpp-diagram one temporary unit, so an include below a component's file, an include-like line in a code string and the file of an error are all wrong"
+source = "adversarial review of 5713fadd, M1: the files go as given to the one front end"
+status = "required"
+owner = "final port"
+file = "editors/code/cli/src/fpp-source.ts"
+old = '''    args.push("--", ...files);'''
+new = '''    const inline = (file: string): string => fs.readFileSync(file, "utf8").split(/\r?\n/).map(line => {
+        const m = /^(\s*)include\s+"([^"]+)"\s*(?:(?:#|@<).*)?$/.exec(line);
+        return m ? inline(path.join(path.dirname(path.resolve(file)), m[2])) : line;
+    }).join("\n");
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const unit = path.join(fs.mkdtempSync(path.join(require("os").tmpdir(), "fpp-diagram-render-")), "unit.fpp");
+    fs.writeFileSync(unit, files.map(inline).join("\n\n"));
+    args.push("--", unit);'''
+test = ["sh", "-c", "cargo build -q -p fpp_diagram && yarn -s compile:cli && yarn -s build && yarn -s test:render && yarn -s test:viewer"]
+cwd = "editors/code"

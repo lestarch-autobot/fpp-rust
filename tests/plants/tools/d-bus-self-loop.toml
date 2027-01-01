@@ -1,0 +1,9 @@
+what = "bus bundling bundles the wires from an element back to itself: a bus that starts and ends on one node"
+source = "adversarial review of 5713fadd, m1"
+status = "required"
+owner = "final port"
+file = "fpp_diagram/src/ir.rs"
+old = '''if key.0 == key.1 {'''
+new = '''if false {'''
+test = ["cargo", "test", "-p", "fpp_diagram", "--test", "bundle"]
+expect = ["wires_from_an_element_to_itself_are_not_bundled"]

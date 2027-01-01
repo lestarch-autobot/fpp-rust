@@ -3,49 +3,18 @@
  * the existing `fpp-diagram` binary (the same `fpp_diagram` lowering the
  * language server runs for the VS Code diagram panel).
  *
- * `fpp-diagram` reads a single translation unit, so the input files are
- * concatenated into one temporary file. `include "..."` directives are
- * resolved relative to the file that contains them and inlined, which keeps
- * the concatenated unit self-contained.
+ * The files go to `fpp-diagram` as they are given. Nothing here reads FPP
+ * source: the one front end (lexer, parser, analysis) reads every file,
+ * resolves each `include` relative to the file that has it, and names the
+ * user's files in its error locations.
  *
- * With a locs file (`--locs`), the single input file is handed to `fpp-diagram`
- * as it is, and `fpp-diagram` analyzes it with every file the locs file locates.
+ * With a locs file (`--locs`), `fpp-diagram` analyzes the single input file
+ * with every file the locs file locates.
  */
 import * as fs from "fs";
-import * as os from "os";
 import * as path from "path";
 import { execFile, spawnSync } from "child_process";
 import { SGraph } from "sprotty-protocol";
-
-// An include directive on a line of its own, with an optional trailing comment or annotation.
-const INCLUDE_RE = /^(\s*)include\s+"([^"]+)"\s*(?:(?:#|@<).*)?$/;
-
-/** Inline `include` directives of a single FPP file, recursively. */
-export function inlineIncludes(file: string, seen: Set<string> = new Set()): string {
-    const resolved = path.resolve(file);
-    if (seen.has(resolved)) {
-        throw new Error(`include cycle at ${resolved}`);
-    }
-    seen.add(resolved);
-    const dir = path.dirname(resolved);
-    const lines = fs.readFileSync(resolved, "utf8").split(/\r?\n/);
-    const out: string[] = [];
-    for (const line of lines) {
-        const m = INCLUDE_RE.exec(line);
-        if (m) {
-            out.push(inlineIncludes(path.join(dir, m[2]), seen));
-        } else {
-            out.push(line);
-        }
-    }
-    seen.delete(resolved);
-    return out.join("\n");
-}
-
-/** Concatenate FPP files into one translation unit with includes inlined. */
-export function concatenateSources(files: string[]): string {
-    return files.map(f => inlineIncludes(f)).join("\n\n");
-}
 
 /** Candidate locations for `fpp-diagram` when none is given explicitly. */
 export function findFppDiagram(explicit?: string): string {
@@ -81,7 +50,7 @@ export interface LowerOptions {
     locs?: string;
 }
 
-function lowerArgs(opts: LowerOptions, unitFile: string): string[] {
+function lowerArgs(opts: LowerOptions, files: string[]): string[] {
     // fpp-diagram spells kinds in kebab-case.
     const kind = opts.kind.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
     const args = ["--kind", kind, "--name", opts.name, "--format", "sprotty"];
@@ -103,23 +72,19 @@ function lowerArgs(opts: LowerOptions, unitFile: string): string[] {
     if (opts.hidePatternConnections) {
         args.push("--hide-pattern-connections");
     }
-    // The unit is analyzed with the locs file given, never with one found from where the unit is.
+    // The files are analyzed with the locs file given, never with one found from where they are.
     if (opts.locs) {
         args.push("--locs", opts.locs);
     } else {
         args.push("--no-locs");
     }
-    args.push(unitFile);
+    // After `--`: a file whose name starts with a dash is a file.
+    args.push("--", ...files);
     return args;
 }
 
-/**
- * Write the FPP files as one translation unit to a temporary file; `dispose` removes it.
- *
- * With a locs file the one input file is the unit: `fpp-diagram` leaves it out of
- * the located files by its path, which a temporary copy would not have.
- */
-export function writeUnit(files: string[], locs?: string): { file: string; dispose: () => void } {
+/** Check the input files against the locs file; they are passed on as given. */
+export function checkInputs(files: string[], locs?: string): void {
     if (locs) {
         if (files.length !== 1) {
             throw new Error("--locs takes exactly one .fpp file: the locs file locates the rest");
@@ -127,19 +92,13 @@ export function writeUnit(files: string[], locs?: string): { file: string; dispo
         if (!fs.existsSync(locs)) {
             throw new Error(`locs file ${locs} not found (run 'fprime-util generate' to create it)`);
         }
-        return { file: files[0], dispose: () => undefined };
     }
-    const unit = concatenateSources(files);
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "fpp-diagram-render-"));
-    const file = path.join(tmpDir, "unit.fpp");
-    fs.writeFileSync(file, unit);
-    return { file, dispose: () => fs.rmSync(tmpDir, { recursive: true, force: true }) };
 }
 
-/** Run `fpp-diagram` on a translation unit written by `writeUnit`, without blocking. */
-export function lowerUnit(unitFile: string, opts: LowerOptions): Promise<SGraph> {
+/** Run `fpp-diagram` on the FPP files, without blocking. */
+export function lowerFiles(files: string[], opts: LowerOptions): Promise<SGraph> {
     return new Promise((resolve, reject) => {
-        execFile(opts.fppDiagram, lowerArgs(opts, unitFile), { encoding: "utf8", maxBuffer: 1 << 28 },
+        execFile(opts.fppDiagram, lowerArgs(opts, files), { encoding: "utf8", maxBuffer: 1 << 28 },
             (error, stdout, stderr) => {
                 if (error) {
                     reject(new Error(`${opts.fppDiagram} failed for ${opts.kind} ${opts.name}: ` +
@@ -157,19 +116,15 @@ export function lowerUnit(unitFile: string, opts: LowerOptions): Promise<SGraph>
 
 /** Run `fpp-diagram` on the FPP files and parse its sprotty JSON. */
 export function lowerToSGraph(files: string[], opts: LowerOptions): SGraph {
-    const unit = writeUnit(files, opts.locs);
-    try {
-        const result = spawnSync(opts.fppDiagram, lowerArgs(opts, unit.file), { encoding: "utf8", maxBuffer: 1 << 28 });
-        if (result.error) {
-            throw new Error(`failed to run ${opts.fppDiagram}: ${result.error.message}`);
-        }
-        if (result.status !== 0) {
-            throw new Error(
-                `${opts.fppDiagram} exited with ${result.status}\n${result.stderr}${result.stdout}`
-            );
-        }
-        return JSON.parse(result.stdout) as SGraph;
-    } finally {
-        unit.dispose();
+    checkInputs(files, opts.locs);
+    const result = spawnSync(opts.fppDiagram, lowerArgs(opts, files), { encoding: "utf8", maxBuffer: 1 << 28 });
+    if (result.error) {
+        throw new Error(`failed to run ${opts.fppDiagram}: ${result.error.message}`);
     }
+    if (result.status !== 0) {
+        throw new Error(
+            `${opts.fppDiagram} exited with ${result.status}\n${result.stderr}${result.stdout}`
+        );
+    }
+    return JSON.parse(result.stdout) as SGraph;
 }

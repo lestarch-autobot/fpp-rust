@@ -21,7 +21,7 @@ import {
 import { DiagramType } from "../../src/diagram/layout-config";
 import indexHtml from "../../viewer/index.html";
 import viewerCss from "../../viewer/viewer.css";
-import { lowerUnit, writeUnit } from "./fpp-source";
+import { checkInputs, lowerFiles } from "./fpp-source";
 import { Palette, PALETTES, Theme } from "./svg";
 
 /** The page script, built next to the CLI bundle. */
@@ -157,15 +157,15 @@ export async function renderViewer(files: string[], opts: ViewerRenderOptions): 
         version: 1, top: opts.name, commit: __FPP_TOOLS_COMMIT__, defaults: opts.defaults,
         topologies: {}, components: {}, graphs,
     };
-    const unit = writeUnit(files, opts.locs);
-    try {
+    checkInputs(files, opts.locs);
+    {
         const components = new Set<string>();
         let pending = [opts.name];
         while (pending.length > 0) {
             const names = [...new Set(pending)].filter(n => !Object.prototype.hasOwnProperty.call(data.topologies, n));
             pending = [];
             const lowered = await inParallel(names.flatMap(name =>
-                Array.from({ length: TOPOLOGY_VARIANTS }, (_, v) => () => lowerUnit(unit.file, {
+                Array.from({ length: TOPOLOGY_VARIANTS }, (_, v) => () => lowerFiles(files, {
                     fppDiagram: opts.fppDiagram, kind: DiagramType.topology, name,
                     collapsed: (v & TOPOLOGY_BITS.collapsed) !== 0,
                     hideUnusedPorts: (v & TOPOLOGY_BITS.hideUnusedPorts) !== 0,
@@ -183,7 +183,7 @@ export async function renderViewer(files: string[], opts: ViewerRenderOptions): 
         }
         const names = [...components].sort();
         const lowered = await inParallel(names.flatMap(name =>
-            Array.from({ length: COMPONENT_VARIANTS }, (_, v) => () => lowerUnit(unit.file, {
+            Array.from({ length: COMPONENT_VARIANTS }, (_, v) => () => lowerFiles(files, {
                 fppDiagram: opts.fppDiagram, kind: DiagramType.component, name,
                 hideUnusedPorts: false,
                 compactPorts: (v & COMPONENT_BITS.compactPorts) !== 0,
@@ -194,8 +194,6 @@ export async function renderViewer(files: string[], opts: ViewerRenderOptions): 
             const variants = lowered.slice(i * COMPONENT_VARIANTS, (i + 1) * COMPONENT_VARIANTS);
             data.components[name] = { variants: variants.map(intern) };
         });
-    } finally {
-        unit.dispose();
     }
 
     fs.mkdirSync(opts.outDir, { recursive: true });
