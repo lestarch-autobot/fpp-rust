@@ -3191,7 +3191,7 @@ What was measured for [docs/V4.md](docs/V4.md).
   download), run by hand with the jar of the pin. One defect of the tools:
   after an annotation, `dictionary` before something that is no type gave
   `vector expected`, not the `struct expected` of the pin, in models with no
-  vector too (2 of 15,108 mutated sources; fixed, `v4pin_dictionary_*`). Six
+  vector too (2 of 15,108 mutated sources; fixed, `v4pin_dictionary_*`). Seven
   checks of the repository were out of date. `test-differential.sh` used a
   model on which the new pin no longer dies, `scripts/README.md` did not name
   `fprime/v4-types.sh`, a Python test had unused imports, and the coverage of
@@ -3201,7 +3201,10 @@ What was measured for [docs/V4.md](docs/V4.md).
   (`conformance/differential-cpp-known.txt`): each line that differs is the
   one deviation of `docs/DEVIATIONS.md`. The line numbers of the audit of the
   Scala collections were those of the old pin (`--static --rekey`: 265 lines
-  carried over, none to read). The mutants of that vector source
+  carried over, none to read). The largest accepted values of seven numbers
+  (`tests/model-sizes/accepted.txt`) are smaller, as in Scala: a number must
+  fit its type, and the size of a string the `FwSizeStoreType` of the model.
+  The mutants of that vector source
   against the Scala of #1211: 2,287 of 2,543 files identical; each kind of
   difference is one that `docs/V4.md` names (`vector` can be a name here, and
   a stray `<` has the error of the pin).
