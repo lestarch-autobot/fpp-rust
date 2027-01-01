@@ -6,5 +6,5 @@
   --> [ local path prefix ]/port_numbering/port_number_not_numeric_after_component_error.fpp:12:27
    |
 12 |   connections C1 { d.pOut["a"] -> d.pIn[0] }
-   |                           ^^^ cannot convert string to a numeric type
+   |                           ^^^ cannot convert value "a" to type Integer
 
