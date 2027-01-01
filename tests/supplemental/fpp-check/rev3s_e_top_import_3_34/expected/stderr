@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:18.10
+instance in: C base id 2000 queue size 10 stack size 100 priority 1
+         ^
+error: identifier expected

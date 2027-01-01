@@ -2,4 +2,4 @@ fpp-to-layout
 [ local path prefix ]/a.fpp:129.22
 type T = string size sizeof(A126)
                      ^
-error: invalid string size 170141183460469231731687303715884105728
+error: cannot convert value 170141183460469231731687303715884105728 to type U16

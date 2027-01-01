@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/m.fpp:1.18
+enum E: U8 { A = 256 }
+                 ^
+error: cannot convert value 256 to type U8

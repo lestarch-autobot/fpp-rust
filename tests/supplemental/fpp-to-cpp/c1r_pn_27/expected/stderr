@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.14
+enum E { A = 4294967296 }
+             ^
+error: cannot convert value 4294967296 to type I32

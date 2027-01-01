@@ -1,0 +1,7 @@
+locate component .M.C at "m.fpp"
+locate constant .M.bytes at "m.fpp"
+locate port .M.P at "m.fpp"
+locate type .M.A at "m.fpp"
+locate type .M.Alias at "m.fpp"
+locate type .M.B at "m.fpp"
+locate type .M.S at "m.fpp"

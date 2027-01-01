@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:1.19
+enum E : U8 { A = 4294967296, B = 4294967297 }
+                  ^
+error: cannot convert value 4294967296 to type U8

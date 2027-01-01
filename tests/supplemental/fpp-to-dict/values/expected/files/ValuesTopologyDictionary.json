@@ -77,6 +77,20 @@
       }
     },
     {
+      "kind" : "array",
+      "qualifiedName" : "F32Array",
+      "size" : 2,
+      "elementType" : {
+        "name" : "F32",
+        "kind" : "float",
+        "size" : 32
+      },
+      "default" : [
+        0.1,
+        1.6777216E7
+      ]
+    },
+    {
       "kind" : "alias",
       "qualifiedName" : "FwEventIdType",
       "type" : {
@@ -458,20 +472,6 @@
         "e" : "Implicit.A"
       },
       "annotation" : "Outer struct"
-    },
-    {
-      "kind" : "array",
-      "qualifiedName" : "F32Array",
-      "size" : 2,
-      "elementType" : {
-        "name" : "F32",
-        "kind" : "float",
-        "size" : 32
-      },
-      "default" : [
-        0.1,
-        1.6777217E7
-      ]
     },
     {
       "kind" : "array",

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/e_enum_type4.fpp:1.38
+enum E : I8 { A = -128, B = 127, C = -129 }
+                                     ^
+error: cannot convert value -129 to type I8

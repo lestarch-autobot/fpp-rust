@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:4.26
+array A = [2] U8 default a
+                         ^
+error: cannot convert value 79228162514264337593543950335 to type array A

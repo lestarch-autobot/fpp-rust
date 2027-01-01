@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:30.30
+  telemetry t13: string size 0x7FFFFFFF
+                             ^
+error: cannot convert value 2147483647 to type U16

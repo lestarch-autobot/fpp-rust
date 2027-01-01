@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/m.fpp:875.10
+instance in: C26 base id 27000
+         ^
+error: identifier expected

@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:128.14
+enum E { A = sizeof(A126) }
+             ^
+error: cannot convert value 170141183460469231731687303715884105728 to type I32

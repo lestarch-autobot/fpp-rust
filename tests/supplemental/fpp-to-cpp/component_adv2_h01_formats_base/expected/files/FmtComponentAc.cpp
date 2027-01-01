@@ -924,7 +924,7 @@ namespace M {
       this->m_param_P8_valid = Fw::ParamValid::DEFAULT;
     }
     if (this->m_param_P8_valid == Fw::ParamValid::DEFAULT) {
-      this->m_P8 = 1.6777217E7f;
+      this->m_P8 = 1.6777216E7f;
     }
 
     this->m_paramLock.unlock();

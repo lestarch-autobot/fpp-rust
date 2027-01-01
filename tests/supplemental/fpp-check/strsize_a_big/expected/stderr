@@ -2,4 +2,4 @@ fpp-check
 [ local path prefix ]/model.fpp:1.22
 type T = string size 0x7FFFFFFFFFFFFFFFFFFFF
                      ^
-error: invalid string size 9671406556917033397649407
+error: cannot convert value 9671406556917033397649407 to type U16

@@ -1,0 +1,5 @@
+fpp-check
+[ local path prefix ]/a.fpp:2.30
+module M { expand T(constant 256) }
+                             ^
+error: cannot convert value 256 to type U8

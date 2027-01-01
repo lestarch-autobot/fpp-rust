@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:47.28
+array AF = [3] F32 default [ 0.1, 1e40, 16777217 ]
+                           ^
+error: cannot convert value [ 0.1: F64, 1.0E40: F64, 1.6777217E7: F64 ] to type array AF

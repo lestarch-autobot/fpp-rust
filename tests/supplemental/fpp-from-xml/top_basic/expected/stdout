@@ -17,8 +17,8 @@ topology T {
   instance c4
 
   connections XML {
-    c1.out[0] -> c2.in[1]
-    c1.out2[3] -> c3.in[0x2]
+    c1.out[0] -> c2.$in[1]
+    c1.out2[3] -> c3.$in[0x2]
     c4.a[] -> c4.b[x]
   }
 

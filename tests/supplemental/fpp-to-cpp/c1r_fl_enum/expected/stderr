@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:20.19
+constant b8 = E.C * E.C * E.C
+                  ^
+error: cannot convert value 65025 to type enum E

@@ -1,0 +1,168 @@
+spec loc
+  kind constant
+  symbol qual ident D.lo
+  file dep.fpp
+spec loc
+  kind constant
+  symbol qual ident D.hi
+  file dep.fpp
+spec loc
+  kind type
+  symbol qual ident D.Base
+  file dep.fpp
+def module
+  ident M
+  @ Both bounds are in the range
+  def alias type
+    ident Alias
+    type name range
+      type name qual ident D.Base
+      inclusive lower bound expr dot
+                              ident D
+                              ident lo
+      inclusive upper bound expr dot
+                              ident D
+                              ident hi
+  @ The default value is the one closest to zero
+  def array
+    ident A
+    size literal int 3
+    type name range
+      type name U8
+      inclusive lower bound literal int 5
+      exclusive upper bound literal int 10
+  def array
+    ident B
+    size literal int 2
+    type name range
+      type name F32
+      exclusive lower bound expr unop
+                              unop -
+                              literal float 1.5
+      exclusive upper bound --
+    default literal float 0.25
+  def struct
+    ident S
+    struct type member
+      ident x
+      type name range
+        type name I32
+        exclusive lower bound --
+        inclusive upper bound expr unop
+                                unop -
+                                literal int 3
+    struct type member
+      ident y
+      array size literal int 4
+      type name range
+        type name U16
+        exclusive lower bound literal int 0
+        inclusive upper bound literal int 100
+      format {d}
+    struct type member
+      ident z
+      type name qual ident Alias
+    expr struct
+      struct member
+        ident y
+        literal int 7
+  def constant
+    ident bytes
+    expr sizeof
+      type name range
+        type name U64
+        inclusive lower bound literal int 0
+        inclusive upper bound literal int 1
+  def port
+    ident P
+    formal param
+      kind value
+      ident a
+      type name range
+        type name U32
+        inclusive lower bound literal int 1
+        inclusive upper bound literal int 2
+    formal param
+      kind ref
+      ident b
+      type name range
+        type name F64
+        exclusive lower bound literal int 0
+        exclusive upper bound literal int 1
+    return type name range
+             type name I8
+             inclusive lower bound expr unop
+                                     unop -
+                                     literal int 1
+             inclusive upper bound literal int 1
+  def component
+    kind passive
+    ident C
+    spec port instance general
+      kind sync input
+      ident p
+      port type qual ident P
+    spec port instance special
+      kind command recv
+      ident cmdIn
+    spec port instance special
+      kind command reg
+      ident cmdRegOut
+    spec port instance special
+      kind command resp
+      ident cmdResponseOut
+    spec port instance special
+      kind event
+      ident eventOut
+    spec port instance special
+      kind text event
+      ident textEventOut
+    spec port instance special
+      kind telemetry
+      ident tlmOut
+    spec port instance special
+      kind param get
+      ident prmGetOut
+    spec port instance special
+      kind param set
+      ident prmSetOut
+    spec port instance special
+      kind time get
+      ident timeGetOut
+    spec command
+      kind sync
+      name ident CMD
+      formal param
+        kind value
+        ident n
+        type name range
+          type name U8
+          inclusive lower bound literal int 1
+          inclusive upper bound literal int 9
+    spec event
+      ident E
+      formal param
+        kind value
+        ident v
+        type name range
+          type name qual ident D.Base
+          inclusive lower bound literal int 0
+          inclusive upper bound expr dot
+                                  ident D
+                                  ident hi
+      severity activity low
+      format {}
+    spec tlm channel
+      ident T
+      type name range
+        type name U32
+        inclusive lower bound literal int 0
+        inclusive upper bound literal int 1000
+      update on change
+    spec param
+      ident Q
+      type name range
+        type name F32
+        inclusive lower bound literal int 0
+        inclusive upper bound literal int 1
+      default literal float 0.5

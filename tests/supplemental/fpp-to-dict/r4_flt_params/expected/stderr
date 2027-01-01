@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:26.25
+  param p9: F32 default 1.7976931348623157e308
+                        ^
+error: cannot convert value 1.7976931348623157E308: F64 to type F32

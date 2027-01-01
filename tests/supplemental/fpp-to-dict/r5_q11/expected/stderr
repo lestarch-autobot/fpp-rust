@@ -1,0 +1,5 @@
+fpp-to-dict
+[ local path prefix ]/model.fpp:1.34
+dictionary type T3 = string size 0x7FFFFFFF
+                                 ^
+error: cannot convert value 2147483647 to type U16

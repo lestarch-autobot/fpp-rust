@@ -1,9 +1,5 @@
 fpp-check
-[ local path prefix ]/m.fpp:1837.5
-    iAa.outAaAa[1] -> in.inmm
-    ^
-error: duplicate connection at output port 1
-previous occurrence is here:
-[ local path prefix ]/m.fpp:1708.5
-    iAa.outAaAa[1] -> idd.inmm
-    ^
+[ local path prefix ]/m.fpp:133.10
+instance in: Q base id 29000
+         ^
+error: identifier expected

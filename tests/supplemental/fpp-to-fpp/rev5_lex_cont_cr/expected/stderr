@@ -1,8 +1,8 @@
 Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index -2147483648 out of bounds for length 18
 	at fpp.compiler.syntax.CharArrayReader.nextChar(CharArrayReader.scala:45)
-	at fpp.compiler.syntax.Lexer$Scanner.fetchToken(Lexer.scala:488)
-	at fpp.compiler.syntax.Lexer$Scanner.next(Lexer.scala:222)
-	at fpp.compiler.syntax.Lexer$Scanner.list(Lexer.scala:209)
+	at fpp.compiler.syntax.Lexer$Scanner.fetchToken(Lexer.scala:491)
+	at fpp.compiler.syntax.Lexer$Scanner.next(Lexer.scala:223)
+	at fpp.compiler.syntax.Lexer$Scanner.list(Lexer.scala:210)
 	at fpp.compiler.syntax.Parser$.parseTokens(Parser.scala:520)
 	at fpp.compiler.syntax.Parser$.parseFile$$anonfun$1(Parser.scala:507)
 	at scala.util.Either.flatMap(Either.scala:427)

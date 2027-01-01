@@ -21,6 +21,19 @@
       }
     },
     {
+      "kind" : "array",
+      "qualifiedName" : "A4",
+      "size" : 1,
+      "elementType" : {
+        "name" : "F32",
+        "kind" : "float",
+        "size" : 32
+      },
+      "default" : [
+        1.1
+      ]
+    },
+    {
       "kind" : "alias",
       "qualifiedName" : "FwTlmPacketizeIdType",
       "type" : {
@@ -63,27 +76,6 @@
         }
       ],
       "default" : "Fw.DpState.UNTRANSMITTED"
-    },
-    {
-      "kind" : "array",
-      "qualifiedName" : "A2",
-      "size" : 2,
-      "elementType" : {
-        "name" : "A1",
-        "kind" : "qualifiedIdentifier"
-      },
-      "default" : [
-        [
-          "E.A",
-          "E.A",
-          "E.A"
-        ],
-        [
-          "E.B",
-          "E.A",
-          "E.B"
-        ]
-      ]
     },
     {
       "kind" : "alias",
@@ -203,84 +195,6 @@
       }
     },
     {
-      "kind" : "struct",
-      "qualifiedName" : "S1",
-      "members" : {
-        "e" : {
-          "type" : {
-            "name" : "F32",
-            "kind" : "float",
-            "size" : 32
-          },
-          "index" : 4
-        },
-        "f" : {
-          "type" : {
-            "name" : "F64",
-            "kind" : "float",
-            "size" : 64
-          },
-          "index" : 5
-        },
-        "a" : {
-          "type" : {
-            "name" : "A2",
-            "kind" : "qualifiedIdentifier"
-          },
-          "index" : 0
-        },
-        "b" : {
-          "type" : {
-            "name" : "U8",
-            "kind" : "integer",
-            "size" : 8,
-            "signed" : false
-          },
-          "index" : 1,
-          "size" : 3
-        },
-        "c" : {
-          "type" : {
-            "name" : "string",
-            "kind" : "string",
-            "size" : 256
-          },
-          "index" : 2
-        },
-        "d" : {
-          "type" : {
-            "name" : "bool",
-            "kind" : "bool",
-            "size" : 8
-          },
-          "index" : 3
-        }
-      },
-      "default" : {
-        "e" : 1.6777217E7,
-        "f" : 0.1,
-        "a" : [
-          [
-            "E.A",
-            "E.A",
-            "E.A"
-          ],
-          [
-            "E.B",
-            "E.A",
-            "E.B"
-          ]
-        ],
-        "b" : [
-          7,
-          7,
-          7
-        ],
-        "c" : "",
-        "d" : false
-      }
-    },
-    {
       "kind" : "alias",
       "qualifiedName" : "FwDpIdType",
       "type" : {
@@ -341,109 +255,101 @@
     },
     {
       "kind" : "array",
-      "qualifiedName" : "A4",
-      "size" : 1,
+      "qualifiedName" : "A2",
+      "size" : 2,
       "elementType" : {
-        "name" : "F32",
-        "kind" : "float",
-        "size" : 32
+        "name" : "A1",
+        "kind" : "qualifiedIdentifier"
       },
       "default" : [
-        1.1
+        [
+          "E.A",
+          "E.A",
+          "E.A"
+        ],
+        [
+          "E.B",
+          "E.A",
+          "E.B"
+        ]
       ]
     },
     {
       "kind" : "struct",
-      "qualifiedName" : "S2",
+      "qualifiedName" : "S1",
       "members" : {
-        "s" : {
+        "e" : {
           "type" : {
-            "name" : "S1",
+            "name" : "F32",
+            "kind" : "float",
+            "size" : 32
+          },
+          "index" : 4
+        },
+        "f" : {
+          "type" : {
+            "name" : "F64",
+            "kind" : "float",
+            "size" : 64
+          },
+          "index" : 5
+        },
+        "a" : {
+          "type" : {
+            "name" : "A2",
             "kind" : "qualifiedIdentifier"
           },
           "index" : 0
         },
-        "t" : {
+        "b" : {
           "type" : {
-            "name" : "S1",
-            "kind" : "qualifiedIdentifier"
+            "name" : "U8",
+            "kind" : "integer",
+            "size" : 8,
+            "signed" : false
           },
           "index" : 1,
-          "size" : 2
+          "size" : 3
+        },
+        "c" : {
+          "type" : {
+            "name" : "string",
+            "kind" : "string",
+            "size" : 256
+          },
+          "index" : 2
+        },
+        "d" : {
+          "type" : {
+            "name" : "bool",
+            "kind" : "bool",
+            "size" : 8
+          },
+          "index" : 3
         }
       },
       "default" : {
-        "s" : {
-          "e" : 1.6777217E7,
-          "f" : 0.1,
-          "a" : [
-            [
-              "E.A",
-              "E.A",
-              "E.A"
-            ],
-            [
-              "E.B",
-              "E.A",
-              "E.B"
-            ]
+        "e" : 1.6777216E7,
+        "f" : 0.1,
+        "a" : [
+          [
+            "E.A",
+            "E.A",
+            "E.A"
           ],
-          "b" : [
-            7,
-            7,
-            7
-          ],
-          "c" : "",
-          "d" : false
-        },
-        "t" : [
-          {
-            "e" : 1.6777217E7,
-            "f" : 0.1,
-            "a" : [
-              [
-                "E.A",
-                "E.A",
-                "E.A"
-              ],
-              [
-                "E.B",
-                "E.A",
-                "E.B"
-              ]
-            ],
-            "b" : [
-              7,
-              7,
-              7
-            ],
-            "c" : "",
-            "d" : false
-          },
-          {
-            "e" : 1.6777217E7,
-            "f" : 0.1,
-            "a" : [
-              [
-                "E.A",
-                "E.A",
-                "E.A"
-              ],
-              [
-                "E.B",
-                "E.A",
-                "E.B"
-              ]
-            ],
-            "b" : [
-              7,
-              7,
-              7
-            ],
-            "c" : "",
-            "d" : false
-          }
-        ]
+          [
+            "E.B",
+            "E.A",
+            "E.B"
+          ]
+        ],
+        "b" : [
+          7,
+          7,
+          7
+        ],
+        "c" : "",
+        "d" : false
       }
     },
     {
@@ -489,6 +395,100 @@
       ],
       "default" : "Fw.DpCfg.ProcType.PROC_TYPE_ZERO",
       "annotation" : "A bit mask for selecting the type of processing to perform on\na container before writing it to disk."
+    },
+    {
+      "kind" : "struct",
+      "qualifiedName" : "S2",
+      "members" : {
+        "s" : {
+          "type" : {
+            "name" : "S1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 0
+        },
+        "t" : {
+          "type" : {
+            "name" : "S1",
+            "kind" : "qualifiedIdentifier"
+          },
+          "index" : 1,
+          "size" : 2
+        }
+      },
+      "default" : {
+        "s" : {
+          "e" : 1.6777216E7,
+          "f" : 0.1,
+          "a" : [
+            [
+              "E.A",
+              "E.A",
+              "E.A"
+            ],
+            [
+              "E.B",
+              "E.A",
+              "E.B"
+            ]
+          ],
+          "b" : [
+            7,
+            7,
+            7
+          ],
+          "c" : "",
+          "d" : false
+        },
+        "t" : [
+          {
+            "e" : 1.6777216E7,
+            "f" : 0.1,
+            "a" : [
+              [
+                "E.A",
+                "E.A",
+                "E.A"
+              ],
+              [
+                "E.B",
+                "E.A",
+                "E.B"
+              ]
+            ],
+            "b" : [
+              7,
+              7,
+              7
+            ],
+            "c" : "",
+            "d" : false
+          },
+          {
+            "e" : 1.6777216E7,
+            "f" : 0.1,
+            "a" : [
+              [
+                "E.A",
+                "E.A",
+                "E.A"
+              ],
+              [
+                "E.B",
+                "E.A",
+                "E.B"
+              ]
+            ],
+            "b" : [
+              7,
+              7,
+              7
+            ],
+            "c" : "",
+            "d" : false
+          }
+        ]
+      }
     },
     {
       "kind" : "alias",
@@ -1318,7 +1318,7 @@
         "size" : 32
       },
       "id" : 290,
-      "default" : 1.6777217E7
+      "default" : 1.6777216E7
     },
     {
       "name" : "c.P4",
@@ -1444,7 +1444,7 @@
         "size" : 32
       },
       "id" : 4294967074,
-      "default" : 1.6777217E7
+      "default" : 1.6777216E7
     },
     {
       "name" : "c2.P4",

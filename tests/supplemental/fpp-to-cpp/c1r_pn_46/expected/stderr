@@ -1,0 +1,5 @@
+fpp-to-cpp
+[ local path prefix ]/a.fpp:1.27
+array A = [2] U64 default 1.8446744073709551615e19
+                          ^
+error: cannot convert value 1.8446744073709552E19: F64 to type array A
