@@ -260,6 +260,11 @@ FILLERS = ["", "async input port zzIn: serial"]
 ELSEWHERE = 3
 
 
+def base_ids(text):
+    """The base identifiers that the instances of a model give as a literal"""
+    return {int(i, 0) for i in re.findall(r"\bbase id (0[xX][0-9a-fA-F]+|[1-9]\d*)\b", text)}
+
+
 def twin(reference, text, error_line, open_too=False):
     """(first, last, filler) of the fewest lines whose replacement by
     `filler` (in the first, the others blank) the reference accepts; None
@@ -306,7 +311,7 @@ def twin(reference, text, error_line, open_too=False):
 KEYWORDS = set("""action active activity always array assert async at base block bool
 change command component connections constant container cpu default diagnostic do drop
 else enter entry enum event exit expand external fatal format get group guarded health
-high hook id if import include initial input instance interface internal locate low
+high hook id if import in include initial input instance interface internal locate low
 machine match module omit on opcode orange output packet packets param passive phase
 port priority private product queue queued raw recv record red ref reg request resp
 save send serial set severity signal size stack state string struct sync telemetry
@@ -634,6 +639,10 @@ def generate(args):
         # which the reference reports what it reports for the model alone
         for tries in range(BASES_TRIED):
             base = valid[(number + tries) % len(valid)]
+            # Instances with one identifier are another error, of both models,
+            # that the reference reports only without the first
+            if base_ids(text) & base_ids(read(ROOT / base)):
+                continue
             with tempfile.TemporaryDirectory() as tmp:
                 (Path(tmp) / "model.fpp").write_text((ROOT / base).read_text())
                 write(Path(tmp) / PLANTED, text)
