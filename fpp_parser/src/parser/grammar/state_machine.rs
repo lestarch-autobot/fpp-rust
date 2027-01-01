@@ -220,6 +220,7 @@ impl<'a> Parser<'a> {
                 p.def_signal().map(DefSignal),
                 p.def_state().map(DefState),
                 p.def_struct().map(DefStruct),
+                p.def_vector().map(DefVector),
                 p.spec_include().map(SpecInclude),
                 p.spec_initial_transition().map(SpecInitialTransition),
                 p.failure("state machine member expected"),

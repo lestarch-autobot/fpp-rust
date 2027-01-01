@@ -189,18 +189,26 @@ fn place_text(
             SyntaxKind::LEFT_CURLY if before => open.push('}'),
             SyntaxKind::LEFT_PAREN if before => open.push(')'),
             SyntaxKind::LEFT_SQUARE if before => open.push(']'),
-            SyntaxKind::RIGHT_CURLY | SyntaxKind::RIGHT_PAREN | SyntaxKind::RIGHT_SQUARE
+            SyntaxKind::LEFT_ANGLE if before => open.push('>'),
+            SyntaxKind::RIGHT_CURLY
+            | SyntaxKind::RIGHT_PAREN
+            | SyntaxKind::RIGHT_SQUARE
+            | SyntaxKind::RIGHT_ANGLE
                 if before =>
             {
                 open.pop();
             }
-            SyntaxKind::LEFT_CURLY | SyntaxKind::LEFT_PAREN | SyntaxKind::LEFT_SQUARE => after += 1,
-            SyntaxKind::RIGHT_CURLY | SyntaxKind::RIGHT_PAREN | SyntaxKind::RIGHT_SQUARE => {
-                match after {
-                    0 => closed_later += 1,
-                    _ => after -= 1,
-                }
-            }
+            SyntaxKind::LEFT_CURLY
+            | SyntaxKind::LEFT_PAREN
+            | SyntaxKind::LEFT_SQUARE
+            | SyntaxKind::LEFT_ANGLE => after += 1,
+            SyntaxKind::RIGHT_CURLY
+            | SyntaxKind::RIGHT_PAREN
+            | SyntaxKind::RIGHT_SQUARE
+            | SyntaxKind::RIGHT_ANGLE => match after {
+                0 => closed_later += 1,
+                _ => after -= 1,
+            },
             _ => {}
         }
     }
@@ -477,7 +485,8 @@ pub(crate) fn definitions_around(place: &SyntaxToken) -> Vec<fpp_lsp_parser::Tex
             | SyntaxKind::DEF_INTERFACE
             | SyntaxKind::DEF_MODULE_TEMPLATE
             | SyntaxKind::DEF_STRUCT
-            | SyntaxKind::DEF_TOPOLOGY => true,
+            | SyntaxKind::DEF_TOPOLOGY
+            | SyntaxKind::DEF_VECTOR => true,
             SyntaxKind::DEF_ENUM => in_type_name(rule),
             _ => false,
         })

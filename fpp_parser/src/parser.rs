@@ -454,7 +454,12 @@ fn open_enclosures(tokens: &[Token]) -> Vec<(TokenKind, BytePos)> {
             TokenKind::LeftCurly => open.push((TokenKind::RightCurly, token.start)),
             TokenKind::LeftParen => open.push((TokenKind::RightParen, token.start)),
             TokenKind::LeftSquare => open.push((TokenKind::RightSquare, token.start)),
+            TokenKind::LeftAngle => open.push((TokenKind::RightAngle, token.start)),
+            TokenKind::RightAngle => {
+                open.pop_if(|(closer, _)| *closer == TokenKind::RightAngle);
+            }
             TokenKind::RightCurly | TokenKind::RightParen | TokenKind::RightSquare => {
+                while (open.pop_if(|(closer, _)| *closer == TokenKind::RightAngle)).is_some() {}
                 open.pop();
             }
             _ => {}

@@ -6,7 +6,7 @@ use crate::semantics::{QualifiedName, Symbol, SymbolInterface};
 use fpp_ast::{
     AstNode, DefAbsType, DefAliasType, DefArray, DefComponent, DefComponentInstance, DefConstant,
     DefEnum, DefInterface, DefModuleTemplate, DefPort, DefStateMachine, DefStruct, DefSystem,
-    DefTopology, Node, SpecLocKind, Visitor,
+    DefTopology, DefVector, Node, SpecLocKind, Visitor,
 };
 use fpp_core::{File, Spanned};
 use std::ops::ControlFlow;
@@ -51,6 +51,14 @@ impl<'ast> Visitor<'ast> for CheckSpecLocs {
         &self,
         a: &mut Self::State,
         node: &'ast DefArray,
+    ) -> ControlFlow<Self::Break> {
+        Self::check_def(a, SpecLocKind::Type, node)
+    }
+
+    fn visit_def_vector(
+        &self,
+        a: &mut Self::State,
+        node: &'ast DefVector,
     ) -> ControlFlow<Self::Break> {
         Self::check_def(a, SpecLocKind::Type, node)
     }

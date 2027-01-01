@@ -32,6 +32,11 @@ pub mod file_names {
         format!("{base_name}ArrayAc")
     }
 
+    /// The C++ file name for a generated vector
+    pub fn vector(base_name: &str) -> String {
+        format!("{base_name}VectorAc")
+    }
+
     /// The C++ file name for a generated component
     pub fn component(base_name: &str) -> String {
         format!("{base_name}ComponentAc")
@@ -344,6 +349,7 @@ impl Files {
                 _ if mode != Mode::Autocode => {}
                 ModuleMember::DefAliasType(d) => self.def_alias_type(scope, &d.name.data, d)?,
                 ModuleMember::DefArray(d) => self.def_array(scope, &d.name.data, d)?,
+                ModuleMember::DefVector(d) => self.def_vector(scope, &d.name.data, d)?,
                 ModuleMember::DefConstant(_) => self.def_constant()?,
                 ModuleMember::DefEnum(d) => self.def_enum(scope, &d.name.data, d)?,
                 ModuleMember::DefPort(d) => {
@@ -389,6 +395,9 @@ impl Files {
                             self.def_alias_type(&scope, &d.name.data, d)?
                         }
                         ComponentMember::DefArray(d) => self.def_array(&scope, &d.name.data, d)?,
+                        ComponentMember::DefVector(d) => {
+                            self.def_vector(&scope, &d.name.data, d)?
+                        }
                         ComponentMember::DefConstant(_) => self.def_constant()?,
                         ComponentMember::DefEnum(d) => self.def_enum(&scope, &d.name.data, d)?,
                         ComponentMember::DefStateMachine(d) => self.def_state_machine(&scope, d)?,
@@ -450,6 +459,7 @@ impl Files {
                     self.def_alias_type(&scope, &d.name.data, d)?
                 }
                 StateMachineMember::DefArray(d) => self.def_array(&scope, &d.name.data, d)?,
+                StateMachineMember::DefVector(d) => self.def_vector(&scope, &d.name.data, d)?,
                 StateMachineMember::DefConstant(_) => self.def_constant()?,
                 StateMachineMember::DefEnum(d) => self.def_enum(&scope, &d.name.data, d)?,
                 StateMachineMember::DefStruct(d) => self.def_struct(&scope, &d.name.data, d)?,
@@ -476,6 +486,18 @@ impl Files {
         node: &impl Spanned,
     ) -> Result<(), DuplicateFile> {
         self.add_mappings(&file_names::array(&scope.get_name(name)), Some(node.span()))
+    }
+
+    fn def_vector(
+        &mut self,
+        scope: &Scope,
+        name: &str,
+        node: &impl Spanned,
+    ) -> Result<(), DuplicateFile> {
+        self.add_mappings(
+            &file_names::vector(&scope.get_name(name)),
+            Some(node.span()),
+        )
     }
 
     fn def_constant(&mut self) -> Result<(), DuplicateFile> {

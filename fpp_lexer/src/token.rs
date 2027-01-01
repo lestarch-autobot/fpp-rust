@@ -120,6 +120,9 @@ pub enum KeywordKind {
     U8,
     Unmatched,
     Update,
+    /// `vector`, a keyword only where a vector definition starts: the lexer
+    /// reads the word as an identifier, and the parser's cursor makes it this
+    Vector,
     Warning,
     With,
     Yellow,
@@ -251,6 +254,9 @@ pub(crate) const KEYWORDS: [(&str, KeywordKind); 119] = [
 impl KeywordKind {
     /// The source spelling of the keyword
     pub fn as_str(&self) -> &'static str {
+        if *self == KeywordKind::Vector {
+            return "vector";
+        }
         KEYWORDS
             .iter()
             .find(|(_, kind)| kind == self)
@@ -329,6 +335,7 @@ pub enum TokenKind {
     LeftCurly,
     LeftSquare,
     LeftParen,
+    LeftAngle,
     Minus,
     MinusMinus,
     Plus,
@@ -336,6 +343,7 @@ pub enum TokenKind {
     RightCurly,
     RightSquare,
     RightParen,
+    RightAngle,
     Semi,
     Slash,
     Star,
@@ -366,6 +374,7 @@ impl std::fmt::Display for TokenKind {
             TokenKind::LeftCurly => "{",
             TokenKind::LeftSquare => "[",
             TokenKind::LeftParen => "(",
+            TokenKind::LeftAngle => "<",
             TokenKind::Minus => "-",
             TokenKind::MinusMinus => "--",
             TokenKind::Plus => "+",
@@ -373,6 +382,7 @@ impl std::fmt::Display for TokenKind {
             TokenKind::RightCurly => "}",
             TokenKind::RightSquare => "]",
             TokenKind::RightParen => ")",
+            TokenKind::RightAngle => ">",
             TokenKind::Semi => ";",
             TokenKind::Slash => "/",
             TokenKind::Star => "*",

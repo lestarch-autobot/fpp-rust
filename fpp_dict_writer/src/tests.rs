@@ -393,6 +393,26 @@ fn a_guarantee_of_the_analysis_that_does_not_hold_is_an_error() {
     });
 }
 
+/// Spec-derived: the schema is that of nasa/fpp
+/// `vector-range-types-dictionary` (docs/V4.md).
+#[test]
+fn a_vector_type_has_its_maximum_size_and_its_length_type() {
+    let json = dictionary(&format!(
+        "@ few
+         dictionary vector V = <3> U8 default < 1, 2 > format \"{{x}}\"
+         module M {{ dictionary vector W = <2: U32> V }}
+         {}",
+        deployment("param P: V default < 7 >")
+    ));
+    for part in [
+        r#"{"kind":"vector","qualifiedName":"V","maxSize":3,"elementType":{"name":"U8","kind":"integer","size":8,"signed":false},"lengthRepresentationType":{"name":"FwSizeStoreType","kind":"qualifiedIdentifier"},"default":[1,2],"format":"{x}","annotation":"few"}"#,
+        r#"{"kind":"vector","qualifiedName":"M.W","maxSize":2,"elementType":{"name":"V","kind":"qualifiedIdentifier"},"lengthRepresentationType":{"name":"U32","kind":"integer","size":32,"signed":false},"default":[]}"#,
+        r#""type":{"name":"V","kind":"qualifiedIdentifier"},"id":256,"default":[7]"#,
+    ] {
+        assert!(json.contains(part), "{part}\n{json}");
+    }
+}
+
 /// Spec-derived: the reference has no encoding of a range type. The schema is
 /// that of nasa/fpp `vector-range-types-dictionary` (docs/V4.md).
 #[test]

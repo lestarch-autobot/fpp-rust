@@ -166,6 +166,16 @@ fpp_python_macros::fpp_ast_bindings! {
         implements: [QualIdent],
     }
 
+    node DefVector {
+        name: str(data),
+        size: Expr,
+        length_rep_type: TypeName?,
+        elt_type: TypeName,
+        default: Expr?,
+        format: str(data)?,
+        is_dictionary_def: bool,
+    }
+
     node DoExpr {
         actions: [Ident],
     }
@@ -430,6 +440,7 @@ fpp_python_macros::fpp_ast_bindings! {
         DefEnum(DefEnum),
         DefStateMachine(DefStateMachine),
         DefStruct(DefStruct),
+        DefVector(DefVector),
         SpecCommand(SpecCommand),
         SpecContainer(SpecContainer),
         SpecEvent(SpecEvent),
@@ -465,6 +476,7 @@ fpp_python_macros::fpp_ast_bindings! {
         DefStruct(DefStruct),
         DefSystem(DefSystem),
         DefTopology(DefTopology),
+        DefVector(DefVector),
         SpecInclude(SpecInclude),
         SpecLoc(SpecLoc),
         SpecTemplateExpand(SpecTemplateExpand),
@@ -492,6 +504,7 @@ fpp_python_macros::fpp_ast_bindings! {
         DefSignal(DefSignal),
         DefState(DefState),
         DefStruct(DefStruct),
+        DefVector(DefVector),
         SpecInclude(SpecInclude),
         SpecInitialTransition(SpecInitialTransition),
     }
@@ -545,6 +558,7 @@ fpp_python_macros::fpp_ast_bindings! {
         SizeOf(TypeName),
         Struct([StructExprMember]),
         Unop { op: Unop, e: Expr },
+        Vector([Expr]),
     }
 
     kind TemplateArgKind {

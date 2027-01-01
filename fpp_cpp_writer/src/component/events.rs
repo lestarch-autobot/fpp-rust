@@ -250,7 +250,7 @@ fn write_code_for_emitting_event(
         param_types
             .iter()
             .map(|(name, type_name, t)| {
-                let underlying = Type::underlying_type(t);
+                let underlying = crate::cpp_writer_state::representation_type(t);
                 let mut serialize = match &*underlying {
                     Type::String(size) => flines!(
                         "_status = {name}.serializeTo(

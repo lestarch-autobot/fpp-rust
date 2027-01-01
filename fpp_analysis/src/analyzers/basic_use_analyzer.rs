@@ -418,6 +418,10 @@ impl<'ast, V: UseAnalysisPass<'ast>> Analyzer<'ast, V> for BasicUseAnalyzer<'ast
                 self.visit_implied_uses(visitor, a, sm.node_id)?;
                 self.super_.visit(visitor, a, node)
             }
+            Node::DefVector(v) => {
+                self.visit_implied_uses(visitor, a, v.node_id)?;
+                self.super_.visit(visitor, a, node)
+            }
             Node::DefTopology(t) => {
                 self.visit_implied_uses(visitor, a, t.node_id)?;
 

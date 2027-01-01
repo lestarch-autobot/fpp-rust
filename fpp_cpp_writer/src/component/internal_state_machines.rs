@@ -365,13 +365,14 @@ fn get_send_signal_function(
     let type_name = type_name_opt(signal);
     let serialize_lines = match type_name {
         Some(tn) => {
-            let serialize_expr = match &*Type::underlying_type(get_type(c, tn)) {
-                Type::String(size) => format!(
-                    "{VALUE_PARAM_NAME}.serializeTo(buffer, {})",
-                    write_string_size(c.s, size)
-                ),
-                _ => format!("buffer.serializeFrom({VALUE_PARAM_NAME})"),
-            };
+            let serialize_expr =
+                match &*crate::cpp_writer_state::representation_type(get_type(c, tn)) {
+                    Type::String(size) => format!(
+                        "{VALUE_PARAM_NAME}.serializeTo(buffer, {})",
+                        write_string_size(c.s, size)
+                    ),
+                    _ => format!("buffer.serializeFrom({VALUE_PARAM_NAME})"),
+                };
             flines!(
                 "// Serialize the signal data
                 |const Fw::SerializeStatus status = {serialize_expr};
@@ -731,7 +732,7 @@ fn signal_types_and_string_size(c: &ComponentCppWriterUtils) -> (Vec<(String, St
             let Some(tn) = type_name_opt(signal) else {
                 continue;
             };
-            let t = Type::underlying_type(get_type(c, tn));
+            let t = crate::cpp_writer_state::representation_type(get_type(c, tn));
             match &*t {
                 Type::String(size) => {
                     string_size = max(string_size, write_string_size(c.s, size));

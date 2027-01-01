@@ -35,7 +35,8 @@ pub fn get_name_with_string_type(
         Type::Range(range) => get_name_with_string_type(s, &range.base_type, string_type_name),
         Type::String(_) => string_type_name.to_string(),
         Type::Struct(st) => s.write_symbol(&Symbol::StructType(st.node.clone())),
-        Type::Integer | Type::AnonArray(_) | Type::AnonStruct(_) => {
+        Type::Vector(vector) => s.write_symbol(&Symbol::VectorType(vector.node.clone())),
+        Type::Integer | Type::AnonArray(_) | Type::AnonStruct(_) | Type::AnonVector(_) => {
             panic!("internal error: type {t} has no C++ name")
         }
     }

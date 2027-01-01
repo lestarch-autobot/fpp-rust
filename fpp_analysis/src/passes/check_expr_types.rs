@@ -5,10 +5,11 @@ use crate::analyzers::use_analyzer::UseAnalyzer;
 use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{AnonStructType, QualifiedName, Symbol, Type};
 use fpp_ast::{
-    DefArray, DefConstant, DefEnum, DefEnumConstant, DefStruct, EventThrottle, Expr, ExprKind,
-    IntegerKind, Node, SpecCommand, SpecContainer, SpecEvent, SpecGeneralPortInstance, SpecInit,
-    SpecInternalPort, SpecParam, SpecRecord, SpecSpecialPortInstance, SpecStateMachineInstance,
-    SpecTlmChannel, SpecTlmPacket, StructTypeMember, TypeName, TypeNameKind, Visitor,
+    DefArray, DefConstant, DefEnum, DefEnumConstant, DefStruct, DefVector, EventThrottle, Expr,
+    ExprKind, IntegerKind, Node, SpecCommand, SpecContainer, SpecEvent, SpecGeneralPortInstance,
+    SpecInit, SpecInternalPort, SpecParam, SpecRecord, SpecSpecialPortInstance,
+    SpecStateMachineInstance, SpecTlmChannel, SpecTlmPacket, StructTypeMember, TypeName,
+    TypeNameKind, Visitor,
 };
 use fpp_core::{Span, Spanned};
 use rustc_hash::FxHashSet as HashSet;
@@ -159,10 +160,19 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
     ) -> ControlFlow<Self::Break> {
         self.super_visit(a, Node::DefArray(node))?;
         Self::emit_error(Self::convert_node_to_numeric(a, &node.size));
-        // (the default value of a type is not a check of a template)
-        if a.trial_expansions.is_empty() {
-            Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
-        }
+        Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
+
+        ControlFlow::Continue(())
+    }
+
+    fn visit_def_vector(
+        &self,
+        a: &mut Self::State,
+        node: &'ast DefVector,
+    ) -> ControlFlow<Self::Break> {
+        self.super_visit(a, Node::DefVector(node))?;
+        Self::emit_error(Self::convert_node_to_numeric(a, &node.size));
+        Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
 
         ControlFlow::Continue(())
     }
@@ -213,10 +223,7 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
         node: &'ast DefStruct,
     ) -> ControlFlow<Self::Break> {
         self.super_visit(a, Node::DefStruct(node))?;
-        // (the default value of a type is not a check of a template)
-        if a.trial_expansions.is_empty() {
-            Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
-        }
+        Self::emit_error(Self::convert_default(a, &node.default, node.node_id));
 
         ControlFlow::Continue(())
     }
@@ -237,6 +244,7 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
             ExprKind::SizeOf(type_name) => self.expr_size_of_node(a, node, type_name),
             ExprKind::Struct(members) => self.expr_struct_node(a, node, members),
             ExprKind::Unop { e, .. } => self.expr_unop_node(a, node, e),
+            ExprKind::Vector(elts) => self.expr_vector_node(a, node, elts),
         }
     }
 
@@ -467,7 +475,14 @@ impl<'ast> CheckExprTypes<'ast> {
                 match (a.type_map.get(&default_node.node_id), a.type_map.get(&node)) {
                     (Some(default_type), Some(t)) => {
                         let loc = default_node.span();
-                        Analysis::convert_types(loc, default_type, t).map(|_| ())
+                        match Analysis::convert_types(loc, default_type, t) {
+                            // (the size may be an argument of the template)
+                            Err(SemanticError::TypeMismatch {
+                                reason: Some(reason),
+                                ..
+                            }) if !a.trial_expansions.is_empty() && reason.is_of_a_size() => Ok(()),
+                            result => result.map(|_| ()),
+                        }
                     }
                     // A default with no type failed to type check
                     _ => Ok(()),

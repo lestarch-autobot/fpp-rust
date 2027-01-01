@@ -361,15 +361,26 @@ impl<'a> Parser<'a> {
 
     /// Whether the next token ends any sequence: a closing token or the end
     /// of the input
-    fn at_sequence_end(&self) -> bool {
-        matches!(self.peek(), EOF | RightCurly | RightParen | RightSquare)
+    fn at_sequence_end(&mut self) -> bool {
+        match self.peek() {
+            EOF | RightCurly | RightParen | RightSquare => true,
+            RightAngle => self.angle_is_paired(),
+            _ => false,
+        }
+    }
+
+    /// Whether the next token, `<` or `>`, has the other one. One that has
+    /// not is no bracket: a text without vectors may have it (`1 < 2`).
+    fn angle_is_paired(&mut self) -> bool {
+        let pos = self.pos;
+        self.closers()[pos] as usize != self.tokens.len()
     }
 
     /// Whether the next token ends a sequence of elements without
     /// annotations. Such a sequence may have nothing around it (`implements
     /// A, B {`): it ends where the members of the definition begin, so that
     /// these are read.
-    fn at_plain_sequence_end(&self) -> bool {
+    fn at_plain_sequence_end(&mut self) -> bool {
         self.at_sequence_end() || self.peek() == LeftCurly
     }
 
@@ -397,7 +408,9 @@ impl<'a> Parser<'a> {
             let kind = self.peek();
             match kind {
                 EOF | RightCurly | RightParen | RightSquare => return false,
-                LeftCurly | LeftParen | LeftSquare => {
+                RightAngle if self.angle_is_paired() => return false,
+                LeftAngle if !self.angle_is_paired() => self.pos += 1,
+                LeftCurly | LeftParen | LeftSquare | LeftAngle => {
                     let opener = self.pos;
                     let closer = self.closers()[opener] as usize;
                     if closer == self.tokens.len() {
@@ -418,7 +431,9 @@ impl<'a> Parser<'a> {
 
     /// For each token that opens an enclosure (the kinds are not matched:
     /// any closing token closes the innermost), the index of the token that
-    /// closes it, or the number of tokens
+    /// closes it, or the number of tokens. `>` closes `<` and nothing else,
+    /// and any other closing token passes over the `<` that are open. A `>`
+    /// that closes has its own index.
     fn closers(&mut self) -> &[u32] {
         let tokens = self.tokens;
         self.closers.get_or_insert_with(|| {
@@ -426,8 +441,17 @@ impl<'a> Parser<'a> {
             let mut open = Vec::new();
             for (i, token) in tokens.iter().enumerate() {
                 match token.kind {
-                    LeftCurly | LeftParen | LeftSquare => open.push(i),
+                    LeftCurly | LeftParen | LeftSquare | LeftAngle => open.push(i),
+                    RightAngle => {
+                        if let Some(opener) =
+                            open.pop_if(|opener| tokens[*opener].kind == LeftAngle)
+                        {
+                            closers[opener] = i as u32;
+                            closers[i] = i as u32;
+                        }
+                    }
                     RightCurly | RightParen | RightSquare => {
+                        while (open.pop_if(|opener| tokens[*opener].kind == LeftAngle)).is_some() {}
                         if let Some(opener) = open.pop() {
                             closers[opener] = i as u32;
                         }

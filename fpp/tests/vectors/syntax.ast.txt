@@ -1,0 +1,186 @@
+def abs type
+  ident T
+def constant
+  ident N
+  literal int 2
+@ the element type follows the angle brackets
+def vector
+  ident V1
+  size literal int 10
+  type name U32
+def vector
+  ident V2
+  size literal int 10
+  type name U32
+  default expr vector
+            literal int 1
+            literal int 2
+@< post
+def vector
+  ident V3
+  size literal int 10
+  type name U32
+  default expr vector
+            literal int 1
+            literal int 2
+  format {} counts
+def vector
+  ident V4
+  size literal int 10
+  type name U32
+  default expr vector
+def vector
+  ident V5
+  size literal int 10
+  length representation type type name U16
+  type name U32
+def vector
+  ident V6
+  size literal int 10
+  length representation type type name qual ident a.b.C
+  type name U32
+def vector
+  ident V7
+  size literal int 3
+  length representation type type name U32
+  type name string
+    size literal int 80
+def vector
+  ident V8
+  size expr binop
+         ident N
+         binop +
+         literal int 1
+  type name U32
+def vector
+  ident V9
+  size expr binop
+         ident N
+         binop >>
+         literal int 1
+  type name U32
+def vector
+  ident V10
+  size expr paren
+         expr binop
+           ident N
+           binop <<
+           literal int 1
+  length representation type type name U16
+  type name U32
+def vector
+  ident V11
+  size expr vector
+         literal int 1
+  type name U32
+dictionary def vector
+  ident V12
+  size literal int 10
+  length representation type type name U8
+  type name U32
+def constant
+  ident a
+  expr vector
+def constant
+  ident b
+  expr vector
+def constant
+  ident c
+  expr vector
+    literal int 0
+    literal int 1
+    literal int 2
+def constant
+  ident d
+  expr vector
+    expr vector
+      literal int 0
+    expr vector
+def constant
+  ident e
+  expr array
+    expr vector
+      literal int 0
+    expr vector
+      literal int 1
+      literal int 2
+def constant
+  ident f
+  expr vector
+    expr binop
+      literal int 4
+      binop >>
+      literal int 1
+def constant
+  ident g
+  expr vector
+    expr binop
+      literal int 1
+      binop <<
+      literal int 2
+def constant
+  ident h
+  expr array subscript
+    expr vector
+      literal int 0
+      literal int 1
+    literal int 1
+def constant
+  ident i
+  expr vector
+    expr struct
+      struct member
+        ident x
+        literal int 1
+      struct member
+        ident y
+        expr vector
+          literal int 2
+def constant
+  ident j
+  expr binop
+    expr unop
+      unop -
+      expr vector
+        expr unop
+          unop -
+          literal int 1
+    binop +
+    expr paren
+      expr vector
+        literal int 1
+def module
+  ident M
+  def vector
+    ident V
+    size literal int 2
+    type name U8
+  def vector
+    ident W
+    size literal int 2
+    type name U8
+  def constant
+    ident k
+    expr dot
+      expr vector
+        literal int 1
+      ident x
+def component
+  kind passive
+  ident C
+  def vector
+    ident V
+    size literal int 2
+    type name U8
+def state machine
+  ident S
+  def vector
+    ident V
+    size literal int 2
+    type name U8
+expand
+  qual ident X
+  constant template arg
+    expr vector
+      literal int 1
+      literal int 2

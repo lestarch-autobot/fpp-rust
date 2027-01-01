@@ -92,6 +92,8 @@ fn parts_written_out(value: &Value, room: &mut usize) -> bool {
         Value::PrimitiveInteger(integer) => integer.value.bits() <= MAX_INTEGER_BITS,
         Value::AnonArray(array) => array_written_out(array, room),
         Value::Array(array) => array_written_out(&array.anon_array, room),
+        Value::AnonVector(vector) => array_written_out(&vector.elements, room),
+        Value::Vector(vector) => array_written_out(&vector.elements, room),
         Value::AnonStruct(members) => struct_written_out(members, room),
         Value::Struct(members) => struct_written_out(&members.anon_struct, room),
         // The text of a long concatenation exists only once it is asked for
@@ -278,6 +280,8 @@ fn value_parts_within(value: &Value, room: &mut usize) -> bool {
     match value {
         Value::AnonArray(value) => array(value, room),
         Value::Array(value) => array(&value.anon_array, room),
+        Value::AnonVector(value) => array(&value.elements, room),
+        Value::Vector(value) => array(&value.elements, room),
         Value::AnonStruct(value) => members(value, room),
         Value::Struct(value) => members(&value.anon_struct, room),
         // Arithmetic on integers costs up to the product of their lengths
@@ -317,6 +321,10 @@ fn type_parts_within(ty: &Type, room: &mut usize) -> bool {
         Type::Alias(alias) => type_within(&alias.alias_type, room),
         Type::Array(array) => type_within(&array.anon_array.elt_type, room),
         Type::AnonArray(array) => type_within(&array.elt_type, room),
+        Type::Vector(vector) => type_within(vector.elt_type(), room),
+        Type::AnonVector(vector) => {
+            (vector.elt_type.as_ref()).is_none_or(|elt_type| type_within(elt_type, room))
+        }
         Type::Range(range) => {
             let bound = |bound: &Option<RangeBound>, room: &mut usize| {
                 let value = bound.as_ref().and_then(|bound| bound.value.as_ref());

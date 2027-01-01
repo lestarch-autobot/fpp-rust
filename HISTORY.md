@@ -3120,3 +3120,29 @@ so two counts differ from the review's (183 and 31).
 | Supplemental `fpp-check` tests that a tool doing nothing passes | 475 of 2,852 | `target/conformance/vacuous.txt` | They are valid models: empty output, status 0. Give each a second run of a tool with output (`fpp-locate-defs` or `fpp-to-dict`), expected from Scala, or delete those whose model another test already runs. | About half a session, plus a regeneration of `expected/` from the reference. |
 
 None of the three is started; they wait for an answer.
+
+## FPP v4.0.0 beyond the pin: vector types and the C++ of range types
+
+What was measured for [docs/V4.md](docs/V4.md).
+
+- **Vector syntax** against the Scala tools of `vector-types-anon-vector`
+  (`5ba851623`): 86 models through two tools, 146 of 172 results equal. The
+  26 others are the error text for a stray `<` or `>`, models that use
+  `vector` as a name, and range types, which that branch does not have. Both
+  accept the same vectors.
+- **Vector C++** against `vector-types-codegen` (`7a772f991`), with the same
+  model written in the syntax of that branch: 30 files, byte for byte.
+- **Run time**: generated arrays, structs, a component and vectors with and
+  without range types were compiled with the headers of nasa/fprime at the
+  pinned commit and run: default values, serialization both ways, a length
+  over the maximum. This is not a test of the repository.
+- **Range types, first version** (`bb8730d84`): `fpp-to-cpp` wrote what the
+  Scala tools write, byte for byte, which is not valid C++ for an array or a
+  struct (`U8::SERIALIZED_SIZE`). No comparison with Scala can find that; the
+  compiler did.
+- **Review of range types and of the check of templates** (a separate
+  session): 296 models gave the output of Scala apart from what
+  docs/DEVIATIONS.md lists. Two major findings on the check of templates that
+  are never expanded: errors for valid uses of a type parameter
+  (`enum E: D`), and no error for a default value that no argument makes
+  valid. Both are fixed (`unexpanded_template_tests.rs`).

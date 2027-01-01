@@ -82,6 +82,7 @@ fpp_python_macros::fpp_sem_bindings! {
             get_topology_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
             implied_uses(node: node) -> opt(entity(ImpliedUseSet)),
             included_file_set -> list(str),
+            is_unknown_type(ty: ref arc(union(Type))) -> bool,
             lookup_scope(symbol: ref union(Symbol)) -> opt(entity(Scope)),
             nested_scope_at(symbol: ref union(Symbol)) -> entity(NestedScope),
             skipped -> opt(str),
@@ -198,13 +199,13 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    union StateMachineSymbol native fpp_analysis::semantics::state_machine::StateMachineSymbol handle clone alias "StateMachineSymbol" accessor native loc_from_node repr name(get_unqualified_name) {
+    union StateMachineSymbol native fpp_analysis::semantics::StateMachineSymbol handle clone alias "StateMachineSymbol" accessor native loc_from_node repr name(get_unqualified_name) {
         variants {
-            Action => StateMachineSymbolAction : astdef(DefAction),
-            Guard => StateMachineSymbolGuard : astdef(DefGuard),
-            Choice => StateMachineSymbolChoice : astdef(DefChoice),
-            Signal => StateMachineSymbolSignal : astdef(DefSignal),
-            State => StateMachineSymbolState : astdef(DefState),
+            Action => ActionStateMachineSymbol : astdef(DefAction),
+            Guard => GuardStateMachineSymbol : astdef(DefGuard),
+            Choice => ChoiceStateMachineSymbol : astdef(DefChoice),
+            Signal => SignalStateMachineSymbol : astdef(DefSignal),
+            State => StateStateMachineSymbol : astdef(DefState),
         }
         methods {
             get_unqualified_name -> ref str,
@@ -213,7 +214,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    union StateMachineTypedElement native fpp_analysis::semantics::state_machine::StateMachineTypedElement handle clone alias "StateMachineTypedElement" accessor native {
+    union StateMachineTypedElement native fpp_analysis::semantics::StateMachineTypedElement handle clone alias "StateMachineTypedElement" accessor native {
         variants {
             StateEntry => StateEntryStateMachineTypedElement : astdef(SpecStateEntry),
             StateExit => StateExitStateMachineTypedElement : astdef(SpecStateExit),
@@ -227,7 +228,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    union StateOrChoice native fpp_analysis::semantics::state_machine::StateOrChoice handle clone alias "StateOrChoice" accessor native repr name(get_name) {
+    union StateOrChoice native fpp_analysis::semantics::StateOrChoice handle clone alias "StateOrChoice" accessor native repr name(get_name) {
         variants {
             State => StateStateOrChoice : union(StateMachineSymbol),
             Choice => ChoiceStateOrChoice : union(StateMachineSymbol),
@@ -243,6 +244,7 @@ fpp_python_macros::fpp_sem_bindings! {
             AbsType => SymbolAbsType : astdef(DefAbsType),
             AliasType => SymbolAliasType : astdef(DefAliasType),
             ArrayType => SymbolArrayType : astdef(DefArray),
+            VectorType => SymbolVectorType : astdef(DefVector),
             Component => SymbolComponent : astdef(DefComponent),
             ComponentInstance => SymbolComponentInstance : astdef(DefComponentInstance),
             Constant => SymbolConstant : astdef(DefConstant),
@@ -273,7 +275,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    union Transition native fpp_analysis::semantics::state_machine::Transition handle clone alias "Transition" accessor native {
+    union Transition native fpp_analysis::semantics::Transition handle clone alias "Transition" accessor native {
         variants {
             External => ExternalTransition : struct { actions: list(union(StateMachineSymbol)), target: union(StateOrChoice) },
             Internal => InternalTransition : struct { actions: list(union(StateMachineSymbol)) },
@@ -312,14 +314,17 @@ fpp_python_macros::fpp_sem_bindings! {
             Array => ArrayType : payload,
             AnonArray => AnonArrayType : payload,
             Enum => EnumType : payload,
-            Range => RangeType : payload,
             Struct => StructType : payload,
             AnonStruct => AnonStructType : payload,
+            Range => RangeType : payload,
+            Vector => VectorType : payload,
+            AnonVector => AnonVectorType : payload,
         }
         methods {
             array_size -> opt(usize),
             as_anon_array -> opt(rewrap(Type::AnonArray)),
             as_anon_struct -> opt(rewrap(Type::AnonStruct)),
+            as_anon_vector -> opt(rewrap(Type::AnonVector)),
             assoc common_type(t2_a: ref arc(union(Type))) -> opt(union(Type)),
             assoc convert(to: ref arc(union(Type))) throws(TypeConversionError) -> unit,
             def_node_id -> opt(node),
@@ -356,6 +361,8 @@ fpp_python_macros::fpp_sem_bindings! {
             Array => ArrayValue : payload,
             AnonStruct => AnonStructValue : payload,
             Struct => StructValue : payload,
+            AnonVector => AnonVectorValue : payload,
+            Vector => VectorValue : payload,
         }
         methods {
             add(other: ref union(Value)) throws(MathError) -> union(Value),
@@ -423,21 +430,25 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    payload RangeType native fpp_analysis::semantics::RangeType {
-        fields {
-            base_type: union(Type),
-            lower: opt(entity(RangeBound)),
-            upper: opt(entity(RangeBound)),
-        }
-        methods {
-            default_value -> opt(union(Value)),
-            is_valid_value(v: ref union(Value)) -> bool,
-        }
-    }
-
     payload AnonStructValue native fpp_analysis::semantics::AnonStructValue {
         fields {
             members: map(str, union(Value)),
+        }
+    }
+
+    payload AnonVectorType native fpp_analysis::semantics::AnonVectorType {
+        fields {
+            elt_type: opt(union(Type)),
+        }
+    }
+
+    payload AnonVectorValue native fpp_analysis::semantics::AnonVectorValue {
+        fields {
+            elements: rewrap(Value::AnonArray),
+            elt_type: opt(union(Type)),
+        }
+        methods {
+            get_type -> rewrap(Type::AnonVector),
         }
     }
 
@@ -503,6 +514,9 @@ fpp_python_macros::fpp_sem_bindings! {
             value: f64,
             kind: leaf(crate::ast::FloatKind),
         }
+        methods {
+            decimal_value -> f64,
+        }
     }
 
     payload FormatReplacementFormatPart native fpp_analysis::semantics::FormatReplacementField {
@@ -548,6 +562,18 @@ fpp_python_macros::fpp_sem_bindings! {
         fields {
             value: bigint,
             kind: leaf(crate::ast::IntegerKind),
+        }
+    }
+
+    payload RangeType native fpp_analysis::semantics::RangeType {
+        fields {
+            base_type: union(Type),
+            lower: opt(entity(RangeBound)),
+            upper: opt(entity(RangeBound)),
+        }
+        methods {
+            default_value -> opt(union(Value)),
+            is_valid_value(v: ref union(Value)) -> bool,
         }
     }
 
@@ -614,6 +640,28 @@ fpp_python_macros::fpp_sem_bindings! {
         methods {
             get_node_id -> node,
             get_unqualified_name -> ref str,
+        }
+    }
+
+    payload VectorType native fpp_analysis::semantics::VectorType {
+        fields {
+            node: astdef(DefVector),
+            anon_vector: rewrap(Type::AnonVector),
+            max_size: opt(usize),
+            length_rep_type: opt(union(Type)),
+            default: opt(rewrap(Value::Vector)),
+            format: opt(entity(Format)),
+        }
+        methods {
+            elt_type -> ref union(Type),
+            length_type(a: analysis) -> opt(union(Type)),
+        }
+    }
+
+    payload VectorValue native fpp_analysis::semantics::VectorValue {
+        fields {
+            elements: rewrap(Value::AnonArray),
+            ty: rewrap(Type::Vector),
         }
     }
 
@@ -772,7 +820,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    entity GuardedTransition native fpp_analysis::semantics::state_machine::GuardedTransition {
+    entity GuardedTransition native fpp_analysis::semantics::GuardedTransition {
         fields {
             guard_opt: opt(union(StateMachineSymbol)),
             transition: union(Transition),
@@ -883,6 +931,14 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
+    entity RangeBound native fpp_analysis::semantics::RangeBound {
+        fields {
+            kind: leaf(crate::ast::RangeBoundKind),
+            node: astdef(Expr),
+            value: opt(union(Value)),
+        }
+    }
+
     entity Record native fpp_analysis::semantics::Record repr name(get_name) {
         fields {
             node: astdef(SpecRecord),
@@ -923,7 +979,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    entity StateMachineAnalysis native fpp_analysis::semantics::state_machine::StateMachineAnalysis repr symbol_name(symbol, get_qualified_name) {
+    entity StateMachineAnalysis native fpp_analysis::semantics::StateMachineAnalysis repr symbol_name(symbol, get_qualified_name) {
         fields {
             symbol: union(Symbol),
             scope_name_list: list(str),
@@ -949,7 +1005,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    entity StateMachineInstance native fpp_analysis::semantics::state_machine::StateMachineInstance repr name(get_name) {
+    entity StateMachineInstance native fpp_analysis::semantics::StateMachineInstance repr name(get_name) {
         fields {
             node: astdef(SpecStateMachineInstance),
             state_machine: astdef(DefStateMachine),
@@ -964,22 +1020,14 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    entity StateMachineNestedScope native fpp_analysis::semantics::state_machine::StateMachineNestedScope {
+    entity StateMachineNestedScope native fpp_analysis::semantics::StateMachineNestedScope {
         methods {
             global_scope -> entity(StateMachineNestedScope),
             inner_scope -> ref entity(StateMachineScope),
         }
     }
 
-    entity StateMachineScope native fpp_analysis::semantics::state_machine::StateMachineScope repr display {
-    }
-
-    entity RangeBound native fpp_analysis::semantics::RangeBound {
-        fields {
-            kind: leaf(crate::ast::RangeBoundKind),
-            node: astdef(Expr),
-            value: opt(union(Value)),
-        }
+    entity StateMachineScope native fpp_analysis::semantics::StateMachineScope repr display {
     }
 
     entity StringSize native fpp_analysis::semantics::StringSize {
@@ -1124,7 +1172,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
     }
 
-    entity TransitionGraph native fpp_analysis::semantics::state_machine::TransitionGraph {
+    entity TransitionGraph native fpp_analysis::semantics::TransitionGraph {
         fields {
             initial_node: opt(entity(TransitionGraphNode)),
             arc_map: map(entity(TransitionGraphNode), list(union(TransitionGraphArc))),

@@ -3,13 +3,14 @@ use crate::analyzers::analyzer::Analyzer;
 use crate::analyzers::type_expression_analyzer::TypeExpressionAnalyzer;
 use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{
-    AliasType, AnonArrayType, AnonStructType, ArrayType, ArrayValue, Format, StructType,
-    StructValue, Symbol, Type, Value,
+    AliasType, AnonArrayType, AnonArrayValue, AnonStructType, AnonVectorType, ArrayType,
+    ArrayValue, Format, StructType, StructValue, Symbol, Type, Value, VectorType, VectorValue,
 };
+use crate::semantics::{Primitive, PrimitiveInt, Signedness};
 use crate::semantics::{RangeBound, RangeType, StringSize, SymbolInterface};
 use fpp_ast::{
-    AstNode, DefAliasType, DefArray, DefEnum, DefModuleTemplate, DefStruct, Expr, LitString, Node,
-    RangeBoundKind, TemplateParam, TypeName, TypeNameKind, Visitor,
+    AstNode, DefAliasType, DefArray, DefEnum, DefModuleTemplate, DefStruct, DefVector, Expr,
+    LitString, Node, RangeBoundKind, TemplateParam, TypeName, TypeNameKind, Visitor,
 };
 use fpp_core::Spanned;
 use num_traits::ToPrimitive;
@@ -195,6 +196,82 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
             array_type.format = format;
             // Update A in the type map
             a.assign_type(node.node_id, Arc::new(Type::Array(Arc::new(array_type))));
+            ControlFlow::Continue(())
+        })
+    }
+
+    fn visit_def_vector(
+        &self,
+        a: &mut Self::State,
+        node: &'ast DefVector,
+    ) -> ControlFlow<Self::Break> {
+        self.visit_if_needed(a, node, |a| {
+            let def = a.interned_def(node);
+            // The type of this node before it is finalized
+            let def_ty = a.type_map.get(&node.node_id).cloned();
+            // Visit the element type and the length representation type, to
+            // update their members
+            let length_rep_type = match &node.length_rep_type {
+                Some(type_name) => Some(self.type_name_node(a, type_name)?),
+                None => None,
+            };
+            let elt_type = self.type_name_node(a, &node.elt_type)?;
+            if !a.value_map.contains_key(&node.size.node_id) {
+                a.skip("the maximum size of a vector type");
+                return ControlFlow::Continue(());
+            }
+            let max_size = match a.get_array_size(node.size.node_id, node.size.span()) {
+                Ok(size) => size as usize,
+                Err(err) => {
+                    err.emit();
+                    return ControlFlow::Break(());
+                }
+            };
+            // As for an array, a type finalized before keeps its format
+            let previous = match def_ty.as_deref() {
+                Some(Type::Vector(previous)) => Some(previous.clone()),
+                _ => None,
+            };
+            let finalized_before = previous.as_ref().is_some_and(|t| t.default.is_some());
+            let mut vector_type = VectorType {
+                node: def,
+                elt_type: elt_type.clone(),
+                anon_vector: AnonVectorType {
+                    elt_type: Some(elt_type.clone()),
+                },
+                max_size: Some(max_size),
+                // An error of `CheckTypeUses` leaves the type out
+                length_rep_type: length_rep_type.filter(|_| {
+                    previous
+                        .as_ref()
+                        .is_none_or(|t| t.length_rep_type.is_some())
+                }),
+                default: None,
+                format: None,
+            };
+            Self::check_length_type(a, node, &vector_type)?;
+            // Compute the default value: with none specified, it has no elements
+            let vector_type_arc = Arc::new(vector_type.clone());
+            let default = match &node.default {
+                Some(default) => {
+                    let ty = Arc::new(Type::Vector(vector_type_arc));
+                    match Self::default_value(a, default, def_ty.as_ref(), &ty)? {
+                        Some(Value::Vector(v)) => Some(v),
+                        _ => None,
+                    }
+                }
+                None => Some(VectorValue {
+                    elements: AnonArrayValue::new(vec![]),
+                    ty: vector_type_arc,
+                }),
+            };
+            // Compute the format, once: its errors are reported once
+            vector_type.format = match finalized_before {
+                true => previous.and_then(|t| t.format.clone()),
+                false => (node.format.as_ref()).and_then(|format| Self::format(format, &elt_type)),
+            };
+            vector_type.default = default;
+            a.assign_type(node.node_id, Arc::new(Type::Vector(Arc::new(vector_type))));
             ControlFlow::Continue(())
         })
     }
@@ -424,6 +501,9 @@ impl<'ast> FinalizeTypeDefs<'ast> {
                 Some(Symbol::ArrayType(def)) => {
                     self.finalized_def(a, def.deref(), |a| self.visit_def_array(a, def.deref()))?
                 }
+                Some(Symbol::VectorType(def)) => {
+                    self.finalized_def(a, def.deref(), |a| self.visit_def_vector(a, def.deref()))?
+                }
                 Some(Symbol::EnumType(def)) => {
                     self.finalized_def(a, def.deref(), |a| self.visit_def_enum(a, def.deref()))?
                 }
@@ -565,6 +645,37 @@ impl<'ast> FinalizeTypeDefs<'ast> {
                 ControlFlow::Break(())
             }
         }
+    }
+
+    /// Checks that the length representation type of a vector type has each
+    /// length of a value. The specification does not ask for it; without it,
+    /// the generated code would store another length (docs/DEVIATIONS.md).
+    fn check_length_type(a: &Analysis, node: &DefVector, ty: &VectorType) -> ControlFlow<()> {
+        let max_size = ty.max_size.unwrap_or_default();
+        let length_type = ty.length_type(a).map(|t| Type::underlying_type(&t));
+        let bits = match length_type.as_deref() {
+            Some(Type::PrimitiveInt(kind)) => match kind.signedness() {
+                Signedness::Signed => kind.bit_width() - 1,
+                Signedness::Unsigned => kind.bit_width(),
+            },
+            _ => return ControlFlow::Continue(()),
+        };
+        if bits >= usize::BITS || max_size >> bits == 0 {
+            return ControlFlow::Continue(());
+        }
+        SemanticError::InvalidType {
+            loc: node.size.span(),
+            msg: format!(
+                "maximum size {max_size} does not fit in the length representation type {}",
+                match &node.length_rep_type {
+                    Some(_) => length_type.expect("the type is known").to_string(),
+                    None => "FwSizeStoreType".to_string(),
+                }
+            ),
+            notes: vec![],
+        }
+        .emit();
+        ControlFlow::Break(())
     }
 
     /// Computes a default value for a definition of type `ty`. The value of the

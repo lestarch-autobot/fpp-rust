@@ -782,7 +782,7 @@ namespace M {
   I8 CComponentBase ::
     p_handlerBase(
         FwIndexType portNum,
-        const U32& a,
+        U32 a,
         F64& b
     )
   {
@@ -879,7 +879,7 @@ namespace M {
   // ----------------------------------------------------------------------
 
   void CComponentBase ::
-    log_ACTIVITY_LO_E(const D::Base& v) const
+    log_ACTIVITY_LO_E(D::Base v) const
   {
     // Get the time
     Fw::Time _logTime;
@@ -906,7 +906,7 @@ namespace M {
 #if FW_AMPCS_COMPATIBLE
       // Serialize the argument size
       _status = _logBuff.serializeFrom(
-        static_cast<U8>(D::Base::SERIALIZED_SIZE)
+        static_cast<U8>(sizeof(D::Base))
       );
       FW_ASSERT(
         _status == Fw::FW_SERIALIZE_OK,
@@ -933,14 +933,11 @@ namespace M {
     if (this->isConnected_textEventOut_OutputPort(0)) {
 #if FW_OBJECT_NAMES == 1
       const char* _formatString =
-        "(%s) %s: %s";
+        "(%s) %s: %" PRIi16 "";
 #else
       const char* _formatString =
-        "%s: %s";
+        "%s: %" PRIi16 "";
 #endif
-
-      Fw::String vStr;
-      v.toString(vStr);
 
       Fw::TextLogString _logString;
       (void) _logString.format(
@@ -949,7 +946,7 @@ namespace M {
         this->m_objName.toChar(),
 #endif
         "E ",
-        vStr.toChar()
+        v
       );
 
       this->textEventOut_out(
@@ -1000,7 +997,7 @@ namespace M {
 
   void CComponentBase ::
     tlmWrite_T(
-        const U32& arg,
+        U32 arg,
         Fw::Time _tlmTime
     )
   {
@@ -1119,7 +1116,7 @@ namespace M {
     m_p_p_in(
         Fw::PassiveComponentBase* callComp,
         FwIndexType portNum,
-        const U32& a,
+        U32 a,
         F64& b
     )
   {

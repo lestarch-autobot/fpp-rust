@@ -493,7 +493,7 @@ namespace M {
       //! Handler for input port p
       virtual I8 p_handler(
           FwIndexType portNum, //!< The port number
-          const U32& a,
+          U32 a,
           F64& b
       ) = 0;
 
@@ -512,7 +512,7 @@ namespace M {
       //! Handler base-class function for input port p
       I8 p_handlerBase(
           FwIndexType portNum, //!< The port number
-          const U32& a,
+          U32 a,
           F64& b
       );
 
@@ -539,7 +539,7 @@ namespace M {
       virtual void CMD_cmdHandler(
           FwOpcodeType opCode, //!< The opcode
           U32 cmdSeq, //!< The command sequence number
-          const U8& n
+          U8 n
       ) = 0;
 
     protected:
@@ -564,7 +564,7 @@ namespace M {
       // ----------------------------------------------------------------------
 
       //! Log event E
-      void log_ACTIVITY_LO_E(const D::Base& v) const;
+      void log_ACTIVITY_LO_E(D::Base v) const;
 
     protected:
 
@@ -590,7 +590,7 @@ namespace M {
 
       //! Write telemetry channel T
       void tlmWrite_T(
-          const U32& arg, //!< The telemetry value
+          U32 arg, //!< The telemetry value
           Fw::Time _tlmTime = Fw::Time() //!< Timestamp. Default: unspecified, request from getTime port
       );
 
@@ -670,7 +670,7 @@ namespace M {
       static I8 m_p_p_in(
           Fw::PassiveComponentBase* callComp, //!< The component instance
           FwIndexType portNum, //!< The port number
-          const U32& a,
+          U32 a,
           F64& b
       );
 

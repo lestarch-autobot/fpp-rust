@@ -121,6 +121,9 @@ async function main() {
     for (const keyword of KEYWORDS) {
         TOKENS.push([`${keyword} x`, keyword, "storage.type.class.fpp"]);
     }
+    // A name, except in a definition
+    TOKENS.push(["vector V = <3> U8", "vector", "storage.type.class.fpp"]);
+    TOKENS.push(["constant vector = 1", "constant", "storage.type.class.fpp"]);
     for (const [line, text, scope] of TOKENS) {
         const found = grammar
             .tokenizeLine(line, textmate.INITIAL)

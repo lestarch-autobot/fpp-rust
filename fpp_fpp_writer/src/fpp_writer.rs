@@ -263,6 +263,11 @@ fn expr(e: &Expr) -> Vec<Line> {
             indented(elts.iter().flat_map(expr).collect()),
             lines("]"),
         ]),
+        ExprKind::Vector(elts) => concat([
+            lines("<"),
+            indented(elts.iter().flat_map(expr).collect()),
+            lines(">"),
+        ]),
         ExprKind::ArraySubscript { e1, e2 } => expr(e1).join("", bracket_expr(e2)),
         ExprKind::Binop { left, op, right } => expr(left).join(&format!(" {op} "), expr(right)),
         ExprKind::Dot { e, id } => expr(e).join(".", ident_as_lines(&id.data)),
@@ -344,6 +349,7 @@ fn module_member(member: &ModuleMember) -> Vec<Line> {
             ModuleMember::DefAbsType(d) => def_abs_type(d),
             ModuleMember::DefAliasType(d) => def_alias_type(d),
             ModuleMember::DefArray(d) => def_array(d),
+            ModuleMember::DefVector(d) => def_vector(d),
             ModuleMember::DefComponent(d) => block(
                 vec![line(format!(
                     "{} component {} {{",
@@ -429,6 +435,27 @@ fn def_array(d: &DefArray) -> Vec<Line> {
         .join_opt(d.format.as_ref(), " format ", lit_string)
 }
 
+fn def_vector(d: &DefVector) -> Vec<Line> {
+    let size = expr(&d.size);
+    // A space keeps `<` and `>` apart from a size that starts or ends with
+    // one: `<<` and `>>` are other tokens
+    let open = match size.first() {
+        Some(l) if l.string.starts_with('<') => "< ",
+        _ => "<",
+    };
+    let close = match (&d.length_rep_type, size.last()) {
+        (None, Some(l)) if l.string.ends_with('>') => " > ",
+        _ => "> ",
+    };
+    let heading = format!("vector {} = {open}", ident(&d.name.data));
+    lines(&prefix_with_dictionary(&heading, d.is_dictionary_def))
+        .join("", size)
+        .join_opt(d.length_rep_type.as_ref(), ": ", type_name)
+        .join(close, type_name(&d.elt_type))
+        .join_opt(d.default.as_ref(), " default ", expr)
+        .join_opt(d.format.as_ref(), " format ", lit_string)
+}
+
 fn def_constant(d: &DefConstant) -> Vec<Line> {
     let heading = format!("constant {}", ident(&d.name.data));
     lines(&prefix_with_dictionary(&heading, d.is_dictionary_def)).join(" = ", expr(&d.value))
@@ -497,6 +524,7 @@ pub fn component_member(member: &ComponentMember) -> Vec<Line> {
         ComponentMember::DefAbsType(d) => def_abs_type(d),
         ComponentMember::DefAliasType(d) => def_alias_type(d),
         ComponentMember::DefArray(d) => def_array(d),
+        ComponentMember::DefVector(d) => def_vector(d),
         ComponentMember::DefConstant(d) => def_constant(d),
         ComponentMember::DefEnum(d) => def_enum(d),
         ComponentMember::DefStateMachine(d) => def_state_machine(d),
@@ -644,6 +672,7 @@ fn state_machine_member(member: &StateMachineMember) -> Vec<Line> {
         StateMachineMember::DefAbsType(d) => def_abs_type(d),
         StateMachineMember::DefAliasType(d) => def_alias_type(d),
         StateMachineMember::DefArray(d) => def_array(d),
+        StateMachineMember::DefVector(d) => def_vector(d),
         StateMachineMember::DefAction(d) => typed("action", &d.name, &d.type_name),
         StateMachineMember::DefChoice(d) => def_choice(d),
         StateMachineMember::DefConstant(d) => def_constant(d),

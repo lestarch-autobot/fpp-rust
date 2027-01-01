@@ -1,6 +1,6 @@
 //! The serialized size of a type.
 
-use super::{AliasType, ArrayType, EnumType, RangeType, StringSize, StructType, Type};
+use super::{AliasType, ArrayType, EnumType, RangeType, StringSize, StructType, Type, VectorType};
 use crate::semantics::{SymbolInterface, TypeVisitor};
 use fpp_ast::{FloatKind, IntegerKind};
 use num_bigint::BigInt;
@@ -152,6 +152,17 @@ impl TypeVisitor for SerializedSize {
                 size += member_size * BigInt::from(n);
             }
             Ok(size)
+        })
+    }
+
+    /// The largest size of a value: its length and as many elements as it may
+    /// have
+    fn vector(&self, a: &crate::Analysis, t: &Arc<VectorType>) -> Self::Out {
+        use SerializedSizeError::Unavailable;
+        self.once(Arc::as_ptr(t) as usize, || {
+            let n = t.max_size.ok_or(Unavailable)?;
+            let length_size = self.ty(a, &*t.length_type(a).ok_or(Unavailable)?)?;
+            Ok(length_size + self.ty(a, t.elt_type())? * BigInt::from(n))
         })
     }
 }

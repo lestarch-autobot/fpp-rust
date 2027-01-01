@@ -205,7 +205,7 @@ fn get_write_function(c: &ComponentCppWriterUtils, channel: &TlmChannel) -> Clas
     } else {
         vec![]
     };
-    let serialize = match &*Type::underlying_type(&channel.channel_type) {
+    let serialize = match &*crate::cpp_writer_state::representation_type(&channel.channel_type) {
         Type::String(size) => flines!(
             "Fw::SerializeStatus _stat = arg.serializeTo(
             |  _tlmBuff,

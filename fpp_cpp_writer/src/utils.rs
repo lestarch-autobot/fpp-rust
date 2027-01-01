@@ -376,7 +376,7 @@ pub fn write_sum(terms: &[String], empty: &str, separator: &str, terminator: &st
 /// Write the declaration of a local variable. A string variable is an
 /// external string with a buffer of its own.
 pub fn write_var_decl(s: &CppWriterState, type_name: &str, name: &str, t: &Arc<Type>) -> String {
-    match &*Type::underlying_type(t) {
+    match &*crate::cpp_writer_state::representation_type(t) {
         Type::String(size) => {
             let buffer_name = get_buffer_name(name);
             let size = write_string_size(s, size);
@@ -400,7 +400,7 @@ pub fn write_member_decl(
     array_size: Option<&str>,
 ) -> String {
     let array_brackets = array_size.map(|s| format!("[{s}]")).unwrap_or_default();
-    match &*Type::underlying_type(t) {
+    match &*crate::cpp_writer_state::representation_type(t) {
         Type::String(size) => {
             let buffer_name = get_buffer_name(name);
             let size = write_string_size(s, size);
@@ -437,7 +437,7 @@ pub fn write_static_serialized_size_expr(
     t: &Arc<Type>,
     type_name: &str,
 ) -> String {
-    match &*Type::underlying_type(t) {
+    match &*crate::cpp_writer_state::representation_type(t) {
         // sizeof(bool) is not defined in C++; F Prime serializes bool as U8
         Type::Boolean => "sizeof(U8)".to_string(),
         Type::String(size) if matches!(type_name, "Fw::StringBase" | "Fw::ExternalString") => {
@@ -454,7 +454,7 @@ pub fn write_static_serialized_size_expr(
 
 /// Promote an expression of type F32 to F64 explicitly.
 pub fn promote_f32_to_f64(t: &Arc<Type>, v: &str) -> String {
-    match *Type::underlying_type(t) {
+    match *crate::cpp_writer_state::representation_type(t) {
         Type::Float(FloatKind::F32) => format!("static_cast<F64>({v})"),
         _ => v.to_string(),
     }

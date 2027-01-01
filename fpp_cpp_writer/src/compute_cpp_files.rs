@@ -28,6 +28,11 @@ pub mod file_names {
         format!("{base_name}ArrayAc")
     }
 
+    /// The files of a vector.
+    pub fn get_vector(base_name: &str) -> String {
+        format!("{base_name}VectorAc")
+    }
+
     /// The files of a component.
     pub fn get_component(base_name: &str) -> String {
         format!("{base_name}ComponentAc")
@@ -196,6 +201,7 @@ mod autocode {
         match member {
             ModuleMember::DefAliasType(def) => definition(s, def, Kind::Alias),
             ModuleMember::DefArray(def) => definition(s, def, Kind::Array),
+            ModuleMember::DefVector(def) => definition(s, def, Kind::Vector),
             ModuleMember::DefComponent(def) => component(s, def),
             ModuleMember::DefConstant(_) => constants(s),
             ModuleMember::DefEnum(def) => definition(s, def, Kind::Enum),
@@ -220,6 +226,7 @@ mod autocode {
         Enum,
         Port,
         Struct,
+        Vector,
     }
 
     fn definition<N: AstNode + Spanned>(
@@ -232,6 +239,7 @@ mod autocode {
         match kind {
             Kind::Alias => add_hpp_mapping(s, &file_names::get_alias_type(&name), loc, "hpp"),
             Kind::Array => add_mappings(s, &file_names::get_array(&name), loc),
+            Kind::Vector => add_mappings(s, &file_names::get_vector(&name), loc),
             Kind::Enum => add_mappings(s, &file_names::get_enum(&name), loc),
             Kind::Port => add_mappings(s, &file_names::get_port(&name), loc),
             Kind::Struct => add_mappings(s, &file_names::get_struct(&name), loc),
@@ -248,6 +256,7 @@ mod autocode {
         def.members.iter().try_for_each(|member| match member {
             ComponentMember::DefAliasType(def) => definition(s, def, Kind::Alias),
             ComponentMember::DefArray(def) => definition(s, def, Kind::Array),
+            ComponentMember::DefVector(def) => definition(s, def, Kind::Vector),
             ComponentMember::DefConstant(_) => constants(s),
             ComponentMember::DefEnum(def) => definition(s, def, Kind::Enum),
             ComponentMember::DefStateMachine(def) => state_machine(s, def),
@@ -267,6 +276,7 @@ mod autocode {
         members.iter().try_for_each(|member| match member {
             StateMachineMember::DefAliasType(def) => definition(s, def, Kind::Alias),
             StateMachineMember::DefArray(def) => definition(s, def, Kind::Array),
+            StateMachineMember::DefVector(def) => definition(s, def, Kind::Vector),
             StateMachineMember::DefConstant(_) => constants(s),
             StateMachineMember::DefEnum(def) => definition(s, def, Kind::Enum),
             StateMachineMember::DefStruct(def) => definition(s, def, Kind::Struct),

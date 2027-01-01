@@ -83,7 +83,7 @@ fn get_param_variable(u: &PortCppWriterUtils, param: &FormalParam) -> Line {
 }
 
 fn get_string_buffer(u: &PortCppWriterUtils, param: &FormalParam) -> Vec<Line> {
-    match &*FppType::underlying_type(u.param_type(param)) {
+    match &*crate::cpp_writer_state::representation_type(u.param_type(param)) {
         FppType::String(size) => lines(&format!(
             "char m_{}[Fw::StringBase::BUFFER_SIZE({})];",
             get_buffer_name(&param.name.data),

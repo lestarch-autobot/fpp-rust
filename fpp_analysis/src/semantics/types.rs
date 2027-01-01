@@ -1,7 +1,7 @@
 use crate::semantics::{
     AbsTypeValue, AnonArrayValue, AnonStructValue, ArrayValue, BooleanValue, EnumConstantValue,
     FloatValue, Format, IntegerValue, PrimitiveIntegerValue, StringValue, StructValue, Symbol,
-    TypeVisitor, Value,
+    SymbolInterface, TypeVisitor, Value, VectorValue,
 };
 use fpp_ast::{FloatKind, IntegerKind};
 use indexmap::IndexMap;
@@ -14,7 +14,7 @@ use std::sync::Arc;
 mod convert;
 pub use convert::*;
 mod range;
-pub use range::*;
+pub use range::{RangeBound, RangeType, integer_limits};
 mod serialized_size;
 pub use serialized_size::*;
 
@@ -79,6 +79,10 @@ pub enum Type {
     AnonStruct(AnonStructType),
     /// A range type
     Range(Arc<RangeType>),
+    /// A named vector type
+    Vector(Arc<VectorType>),
+    /// An anonymous vector type
+    AnonVector(AnonVectorType),
 }
 
 impl Type {
@@ -122,6 +126,9 @@ impl Type {
                 Type::Enum(ty) => ty.default.clone().map(Value::EnumConstant),
                 Type::Range(ty) => ty.default_value(),
                 Type::Struct(def) => Some(Value::Struct(def.default.clone()?)),
+                Type::Vector(vector) => vector.default.clone().map(Value::Vector),
+                // No definition has this type, so nothing asks for its default
+                Type::AnonVector(_) => None,
                 Type::AnonStruct(struct_) => {
                     let mut members = vec![];
                     for (name, ty) in &struct_.members {
@@ -153,6 +160,7 @@ impl Type {
             Type::Array(ty) => Some(ty.node.node_id),
             Type::Enum(ty) => Some(ty.node.node_id),
             Type::Struct(ty) => Some(ty.node.node_id),
+            Type::Vector(ty) => Some(ty.node.node_id),
             _ => None,
         }
     }
@@ -168,6 +176,7 @@ impl Type {
             Type::Array(ty) => Some(Symbol::ArrayType(ty.node.clone())),
             Type::Enum(ty) => Some(Symbol::EnumType(ty.node.clone())),
             Type::Struct(ty) => Some(Symbol::StructType(ty.node.clone())),
+            Type::Vector(ty) => Some(Symbol::VectorType(ty.node.clone())),
             _ => None,
         }
     }
@@ -191,6 +200,10 @@ impl Type {
             Type::Alias(ty) => ty.alias_type.has_numeric_members(),
             Type::Array(ty) => ty.anon_array.elt_type.has_numeric_members(),
             Type::AnonArray(ty) => ty.elt_type.has_numeric_members(),
+            Type::Vector(ty) => ty.elt_type().has_numeric_members(),
+            Type::AnonVector(ty) => {
+                (ty.elt_type.as_ref()).is_none_or(|elt_type| elt_type.has_numeric_members())
+            }
             Type::Struct(ty) => ty
                 .anon_struct
                 .members
@@ -250,6 +263,8 @@ impl Type {
                 // aggregates (AnonArray/AnonStruct) inherit the base `false`.
                 Type::Array(arr) => arr.anon_array.elt_type.is_displayable_but_for(seen),
                 Type::AnonArray(_) => false,
+                Type::Vector(ty) => ty.elt_type().is_displayable_but_for(seen),
+                Type::AnonVector(_) => false,
                 Type::Enum(_) => true,
                 Type::Struct(ty) => {
                     !seen.insert(Arc::as_ptr(ty))
@@ -313,6 +328,15 @@ impl Type {
         match self {
             Type::Array(ty) => Some(&ty.anon_array),
             Type::AnonArray(ty) => Some(ty),
+            _ => None,
+        }
+    }
+
+    /// The anonymous vector structure of a vector type, named or not
+    pub fn as_anon_vector(&self) -> Option<&AnonVectorType> {
+        match self {
+            Type::Vector(ty) => Some(&ty.anon_vector),
+            Type::AnonVector(ty) => Some(ty),
             _ => None,
         }
     }
@@ -381,6 +405,11 @@ impl Type {
             },
             Type::Enum(ty) => write!(f, "enum {}", ty.node.name.data),
             Type::Range(ty) => Display::fmt(ty, f),
+            Type::Vector(ty) => write!(f, "vector {}", ty.node.name.data),
+            Type::AnonVector(ty) => match &ty.elt_type {
+                Some(elt_type) => write!(f, "<> {elt_type}"),
+                None => f.write_str("< >"),
+            },
             Type::Struct(ty) => write!(f, "struct {}", ty.node.name.data),
             Type::AnonStruct(anon_struct) => match anon_struct.members.len() {
                 0 => f.write_str("{ }"),
@@ -509,6 +538,43 @@ impl ArrayType {
     }
 }
 
+/// A named vector type
+#[derive(Debug, Clone)]
+pub struct VectorType {
+    /// The AST node giving the definition
+    pub node: Arc<fpp_ast::DefVector>,
+    /// The element type
+    pub elt_type: Arc<Type>,
+    /// The structurally equivalent anonymous vector type
+    pub anon_vector: AnonVectorType,
+    /// The maximum size, once the definition is finalized
+    pub max_size: Option<usize>,
+    /// The type that represents the length, if the definition gives one. If
+    /// it is `None`, the type is the framework type `FwSizeStoreType`.
+    pub length_rep_type: Option<Arc<Type>>,
+    /// The default value
+    pub default: Option<VectorValue>,
+    /// The specified format, if any
+    pub format: Option<Format>,
+}
+
+impl VectorType {
+    /// The element type
+    pub fn elt_type(&self) -> &Arc<Type> {
+        &self.elt_type
+    }
+
+    /// The type that represents the length: the one of the definition, or the
+    /// framework type `FwSizeStoreType`. `None` if the model does not define
+    /// the framework type.
+    pub fn length_type(&self, a: &crate::Analysis) -> Option<Arc<Type>> {
+        self.length_rep_type.clone().or_else(|| {
+            let symbol = a.framework_definitions.type_map.get("FwSizeStoreType")?;
+            a.type_map.get(&symbol.node()).cloned()
+        })
+    }
+}
+
 /// An enum type
 #[derive(Debug, Clone)]
 pub struct EnumType {
@@ -558,6 +624,13 @@ pub struct AnonArrayType {
     pub size: Option<usize>,
     /// The element type
     pub elt_type: Arc<Type>,
+}
+
+/// An anonymous vector type
+#[derive(Debug, Clone)]
+pub struct AnonVectorType {
+    /// The element type. The empty anonymous vector type `< >` has none.
+    pub elt_type: Option<Arc<Type>>,
 }
 
 /// An anonymous struct type

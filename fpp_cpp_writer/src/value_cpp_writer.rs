@@ -4,7 +4,8 @@ use crate::cpp_writer_state::CppWriterState;
 use crate::type_cpp_writer;
 use fpp_analysis::semantics::{
     AnonArrayValue, AnonStructType, AnonStructValue, ArrayType, ArrayValue, EnumConstantValue,
-    EnumType, StructType, StructValue, Type as FppType, Value, java_double_to_string,
+    EnumType, StructType, StructValue, Type as FppType, Value, VectorType, VectorValue,
+    java_double_to_string,
 };
 use fpp_ast::FloatKind;
 use std::sync::Arc;
@@ -48,7 +49,11 @@ pub fn write(s: &CppWriterState, v: &Value) -> String {
                 .replace('\n', "\\n")
         ),
         Value::Struct(st) => format!("{}({})", type_name(), write_struct_members(s, st)),
-        Value::AnonArray(_) | Value::AnonStruct(_) => {
+        Value::Vector(vector) => {
+            let elements: Vec<String> = vector.elements.iter().map(|e| write(s, e)).collect();
+            format!("{}({{{}}})", type_name(), elements.join(", "))
+        }
+        Value::AnonArray(_) | Value::AnonStruct(_) | Value::AnonVector(_) => {
             panic!("internal error: value {v} has no C++ expression")
         }
     }
@@ -152,6 +157,7 @@ fn equal_values(v1: &Value, v2: &Value) -> bool {
         (Value::EnumConstant(a), Value::EnumConstant(b)) => equal_enum_constants(a, b),
         (Value::AnonArray(a), Value::AnonArray(b)) => equal_anon_arrays(a, b),
         (Value::Array(a), Value::Array(b)) => equal_arrays(a, b),
+        (Value::Vector(a), Value::Vector(b)) => equal_vectors(a, b),
         (Value::AnonStruct(a), Value::AnonStruct(b)) => equal_anon_structs(a, b),
         (Value::Struct(a), Value::Struct(b)) => equal_structs(a, b),
         _ => false,
@@ -207,6 +213,10 @@ fn equal_arrays(a: &ArrayValue, b: &ArrayValue) -> bool {
     equal_anon_arrays(&a.anon_array, &b.anon_array) && equal_array_types(&a.ty, &b.ty)
 }
 
+fn equal_vectors(a: &VectorValue, b: &VectorValue) -> bool {
+    equal_anon_arrays(&a.elements, &b.elements) && equal_vector_types(&a.ty, &b.ty)
+}
+
 fn equal_anon_structs(a: &AnonStructValue, b: &AnonStructValue) -> bool {
     Arc::ptr_eq(&a.members, &b.members)
         || compared::once(
@@ -244,6 +254,15 @@ fn equal_array_types(a: &ArrayType, b: &ArrayType) -> bool {
             && a.format.is_some() == b.format.is_some()
 }
 
+fn equal_vector_types(a: &VectorType, b: &VectorType) -> bool {
+    std::ptr::eq(a, b)
+        || a.node.node_id == b.node.node_id
+            && a.max_size == b.max_size
+            && equal_types(a.elt_type(), b.elt_type())
+            && equal_options(&a.default, &b.default, equal_vectors)
+            && a.format.is_some() == b.format.is_some()
+}
+
 fn equal_struct_types(a: &StructType, b: &StructType) -> bool {
     std::ptr::eq(a, b)
         || a.node.node_id == b.node.node_id
@@ -276,6 +295,7 @@ fn equal_types(a: &FppType, b: &FppType) -> bool {
             a.node.node_id == b.node.node_id && equal_types(&a.alias_type, &b.alias_type)
         }
         (FppType::Array(a), FppType::Array(b)) => equal_array_types(a, b),
+        (FppType::Vector(a), FppType::Vector(b)) => equal_vector_types(a, b),
         (FppType::AnonArray(a), FppType::AnonArray(b)) => {
             a.size == b.size && equal_types(&a.elt_type, &b.elt_type)
         }

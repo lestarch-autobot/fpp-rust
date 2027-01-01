@@ -25,9 +25,11 @@ pub(crate) fn placeholder_value(ty: &Arc<Type>) -> Option<Value> {
 /// `tul` is the model after [`crate::resolve_templates`], in which the other
 /// analysis of it found no error. Each such template is expanded where it is
 /// defined, with an argument for each parameter that satisfies it and no
-/// more: a value of the type, an abstract type, an instance of a component
-/// that has the ports of the interface. The expansions are in `tul` after the
-/// call, which is of no other use then.
+/// more: a value of the type, a type, an instance of a component that has the
+/// ports of the interface. A template with a type parameter is expanded once
+/// with each of [`TYPES`], and only what is an error with all of them is one
+/// of the template. The expansions are in `tul` after the call, which is of no
+/// other use then.
 ///
 /// `limit` prepares the analysis as [`Analysis::stop_after_error_when`] and
 /// the like do for the caller.
@@ -55,41 +57,75 @@ pub fn check_unexpanded_templates(
             let _ = crate::check_semantics(&mut a, tul.iter().collect());
         }
     });
-    let mut reported = vec![false; trials.len()];
-    let mut first = Vec::new();
+    let mut of_trial: Vec<Vec<Diagnostic>> = trials.iter().map(|_| Vec::new()).collect();
     for error in errors {
         let at = error.span();
-        let of = trials.iter().position(|trial| trial.holds(&at));
-        if let Some(of) = of
-            && !std::mem::replace(&mut reported[of], true)
-        {
-            first.push(error);
+        if let Some(of) = trials.iter().position(|trial| trial.holds(&at)) {
+            of_trial[of].push(error.map_messages(|message| trials[of].in_source_names(message)));
         }
+    }
+    let mut first = Vec::new();
+    let mut of_trial = of_trial.into_iter();
+    for trials in trials.chunk_by(|one, other| one.template == other.template) {
+        let errors = of_trial.next().expect("each trial has its errors");
+        let others: Vec<_> = of_trial.by_ref().take(trials.len() - 1).collect();
+        first.extend(errors.into_iter().find(|error| {
+            (error.span().expanding_span().is_none())
+                || (others.iter()).all(|of| of.iter().any(|other| is_same(error, other)))
+        }));
     }
     first
 }
 
+/// What a type parameter stands for in the trials of a template: a type of
+/// each kind that a definition can ask for. `None` is an abstract type. An
+/// error about an argument names it, so it is another one in each trial.
+const TYPES: [Option<TypeNameKind>; 4] = [
+    None,
+    Some(TypeNameKind::Integer(IntegerKind::U8)),
+    Some(TypeNameKind::Floating(FloatKind::F32)),
+    Some(TypeNameKind::String(None)),
+];
+
+fn is_at(one: &Span, other: &Span) -> bool {
+    one.start().pos() == other.start().pos() && one.file() == other.file()
+}
+
+fn is_same(one: &Diagnostic, other: &Diagnostic) -> bool {
+    is_at(&one.span(), &other.span()) && one.messages().eq(other.messages())
+}
+
 /// A template that is expanded to check it
 struct Trial {
+    /// The index of the template
+    template: usize,
+    /// The name of the template, a span that no other trial has
     name: Span,
     def: Span,
+    /// The name of each placeholder of an instance, and of its parameter
+    instances: Vec<(String, String)>,
 }
 
 impl Trial {
     /// Whether `at` is in the text of the template
     fn holds(&self, at: &Span) -> bool {
-        let is = |one: &Span, other: &Span| {
-            one.start().pos() == other.start().pos() && one.file() == other.file()
-        };
         match at.expanding_span() {
-            Some(site) => is(&site, &self.name),
+            Some(site) => site == self.name,
             // (what is defined for a parameter is at the name)
             None => {
-                !is(at, &self.name)
+                !is_at(at, &self.name)
                     && at.file() == self.def.file()
                     && (self.def.start().pos()..=self.def.end().pos()).contains(&at.start().pos())
             }
         }
+    }
+}
+
+impl Trial {
+    fn in_source_names(&self, message: &str) -> String {
+        (self.instances.iter()).fold(message.to_string(), |message, (placeholder, param)| {
+            message.replace(placeholder, param)
+        })
     }
 }
 
@@ -120,15 +156,38 @@ fn add_trials(
         match member {
             ModuleMember::DefModule(def) => add_trials(a, &mut def.members, trials, expanded),
             ModuleMember::DefModuleTemplate(def) if !expanded.contains(&def.name.data) => {
-                let site = Site {
-                    span: def.name.span(),
-                    index: trials.len(),
-                };
-                trials.push(Trial {
-                    name: site.span,
-                    def: def.span(),
-                });
-                added.extend(site.expansion(a, def));
+                let template = trials.len();
+                let of_types = def
+                    .params
+                    .iter()
+                    .any(|p| matches!(p, TemplateParam::Type(_)));
+                for ty in TYPES.iter().take(if of_types { TYPES.len() } else { 1 }) {
+                    let name = def.name.span();
+                    let site = Site {
+                        span: Span::new(
+                            name.file(),
+                            name.start().pos(),
+                            name.end().pos() - name.start().pos(),
+                            name.including_span(),
+                        ),
+                        index: trials.len(),
+                        ty,
+                    };
+                    trials.push(Trial {
+                        template,
+                        name: site.span,
+                        def: def.span(),
+                        instances: (def.params.iter().enumerate())
+                            .filter_map(|(index, param)| match param {
+                                TemplateParam::Interface(param) => {
+                                    Some((site.placeholder(index), param.name.data.clone()))
+                                }
+                                _ => None,
+                            })
+                            .collect(),
+                    });
+                    added.extend(site.expansion(a, def));
+                }
             }
             _ => {}
         }
@@ -141,9 +200,16 @@ fn add_trials(
 struct Site {
     span: Span,
     index: usize,
+    /// The argument for each type parameter
+    ty: &'static Option<TypeNameKind>,
 }
 
 impl Site {
+    /// The name of what is defined for the parameter at `index`
+    fn placeholder(&self, index: usize) -> String {
+        format!("{PREFIX}_{}_{index}_", self.index)
+    }
+
     fn node(&self) -> fpp_core::Node {
         fpp_core::Node::new(self.span)
     }
@@ -178,7 +244,7 @@ impl Site {
         let mut members = Vec::new();
         let mut args = Vec::new();
         for (index, param) in def.params.iter().enumerate() {
-            let name = format!("{PREFIX}_{}_{index}", self.index);
+            let name = self.placeholder(index);
             let kind = match param {
                 TemplateParam::Constant(_) => {
                     let value = self.number(1);
@@ -186,10 +252,21 @@ impl Site {
                     TemplateArgKind::Constant(value)
                 }
                 TemplateParam::Type(_) => {
-                    members.push(ModuleMember::DefAbsType(DefAbsType {
-                        node_id: self.node(),
-                        name: self.name(&name),
-                    }));
+                    members.push(match self.ty {
+                        None => ModuleMember::DefAbsType(DefAbsType {
+                            node_id: self.node(),
+                            name: self.name(&name),
+                        }),
+                        Some(kind) => ModuleMember::DefAliasType(DefAliasType {
+                            node_id: self.node(),
+                            name: self.name(&name),
+                            type_name: TypeName {
+                                node_id: self.node(),
+                                kind: kind.clone(),
+                            },
+                            is_dictionary_def: false,
+                        }),
+                    });
                     TemplateArgKind::Type(TypeName {
                         node_id: self.node(),
                         kind: TypeNameKind::QualIdent(self.ident(&name)),
@@ -220,7 +297,7 @@ impl Site {
     /// `param`. The component is active and has an internal port, so an
     /// interface with and one without asynchronous ports are both allowed.
     fn instance(&self, name: &str, param: &TemplateParamInterface) -> [ModuleMember; 2] {
-        let component = format!("{name}_component");
+        let component = format!("{name}component");
         let mut interface = param.interface.clone();
         Replicator::new(self.span).apply(&mut interface);
         [

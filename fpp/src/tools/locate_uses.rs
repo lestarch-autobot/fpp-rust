@@ -79,6 +79,7 @@ fn spec_loc_kind(symbol: &Symbol) -> Result<Option<SpecLocKind>, ToolError> {
         Symbol::AbsType(_)
         | Symbol::AliasType(_)
         | Symbol::ArrayType(_)
+        | Symbol::VectorType(_)
         | Symbol::EnumType(_)
         | Symbol::EnumConstant(_)
         | Symbol::StructType(_) => Some(SpecLocKind::Type),

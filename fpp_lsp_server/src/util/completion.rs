@@ -66,6 +66,7 @@ fn completion_item_of(state: &GlobalState, symbol: &Symbol) -> CompletionItem {
         Symbol::AbsType(_) => CompletionItemKind::CLASS,
         Symbol::AliasType(_) => CompletionItemKind::CLASS,
         Symbol::ArrayType(_) => CompletionItemKind::CLASS,
+        Symbol::VectorType(_) => CompletionItemKind::CLASS,
         Symbol::Component(_) => CompletionItemKind::CLASS,
         Symbol::ComponentInstance(_) => CompletionItemKind::VARIABLE,
         Symbol::Constant(_) => CompletionItemKind::CONSTANT,
@@ -89,6 +90,7 @@ fn completion_item_of(state: &GlobalState, symbol: &Symbol) -> CompletionItem {
         | Symbol::AbsType(_)
         | Symbol::AliasType(_)
         | Symbol::ArrayType(_)
+        | Symbol::VectorType(_)
         | Symbol::EnumType(_) => state
             .analysis
             .type_map

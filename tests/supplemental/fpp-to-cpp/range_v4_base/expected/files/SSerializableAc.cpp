@@ -16,8 +16,8 @@ namespace M {
   S ::
     S() :
       Serializable(),
-      m_x(),
-      m_z()
+      m_x(-3),
+      m_z(2)
   {
     for (FwSizeType i = 0; i < 4; i++) {
       this->m_y[i] = 7;
@@ -26,9 +26,9 @@ namespace M {
 
   S ::
     S(
-        const I32& x,
+        I32 x,
         const Type_of_y& y,
-        const M::Alias& z
+        M::Alias z
     ) :
       Serializable(),
       m_x(x),
@@ -52,9 +52,9 @@ namespace M {
 
   S ::
     S(
-        const I32& x,
-        const U16& y,
-        const M::Alias& z
+        I32 x,
+        U16 y,
+        M::Alias z
     ) :
       Serializable(),
       m_x(x),
@@ -180,9 +180,9 @@ namespace M {
     serializedSize() const
   {
     FwSizeType size = 0;
-    size += I32::SERIALIZED_SIZE;
-    size += U16::SERIALIZED_SIZE * 4;
-    size += M::Alias::SERIALIZED_SIZE;
+    size += sizeof(I32);
+    size += sizeof(U16) * 4;
+    size += sizeof(M::Alias);
     return size;
   }
 
@@ -196,7 +196,7 @@ namespace M {
 
     // Format x
     sb += "x = ";
-    this->m_x.toString(tmp);
+    tmp.format("%" PRIi32 "", this->m_x);
     sb += tmp;
     sb += ", ";
 
@@ -204,7 +204,7 @@ namespace M {
     sb += "y = ";
     sb += "[ ";
     for (FwSizeType i = 0; i < 4; i++) {
-      this->m_y[i].toString(tmp);
+      tmp.format("%" PRIu16 "", this->m_y[i]);
       if (i > 0) {
         sb += ", ";
       }
@@ -215,7 +215,7 @@ namespace M {
 
     // Format z
     sb += "z = ";
-    this->m_z.toString(tmp);
+    tmp.format("%" PRIi16 "", this->m_z);
     sb += tmp;
     sb += " )";
   }
@@ -228,9 +228,9 @@ namespace M {
 
   void S ::
     set(
-        const I32& x,
+        I32 x,
         const Type_of_y& y,
-        const M::Alias& z
+        M::Alias z
     )
   {
     this->m_x = x;
@@ -242,7 +242,7 @@ namespace M {
   }
 
   void S ::
-    set_x(const I32& x)
+    set_x(I32 x)
   {
     this->m_x = x;
   }
@@ -256,7 +256,7 @@ namespace M {
   }
 
   void S ::
-    set_z(const M::Alias& z)
+    set_z(M::Alias z)
   {
     this->m_z = z;
   }

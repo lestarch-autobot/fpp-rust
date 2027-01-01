@@ -23,6 +23,10 @@ pub enum LexerError {
         /// Whether the lexer of the reference reports the error: it stops
         /// reading the text at some errors (see `Lexer::error_without_token`)
         reference_reports: bool,
+        /// Whether the character is a lone `<` or `>`. The lexer has a token
+        /// for it too ([`TokenKind::LeftAngle`], [`TokenKind::RightAngle`]),
+        /// which is no error where it encloses a vector
+        angle: bool,
     },
 }
 
@@ -90,7 +94,8 @@ impl<'a> Iterator for Lexer<'a> {
         match self.fetch_token() {
             EOF => None,
             raw_kind => {
-                self.reference_has_token |= !matches!(raw_kind, Whitespace | Unknown);
+                self.reference_has_token |=
+                    !matches!(raw_kind, Whitespace | Unknown | LeftAngle | RightAngle);
                 let kind = match raw_kind {
                     Identifier => self.finish_ident(),
                     _ => raw_kind,
@@ -144,6 +149,14 @@ impl<'a> Lexer<'a> {
         self.reference_stopped |= !self.reference_has_token;
     }
 
+    /// Generate the error of a lone `<` or `>`
+    fn angle_error(&mut self, msg: &str) {
+        self.error_without_token(msg);
+        if let Some(LexerError::InvalidToken { angle, .. }) = self.errors.last_mut() {
+            *angle = true;
+        }
+    }
+
     /// Generate an error covering `len` bytes at `pos`
     fn error_at<T: Into<String>>(&mut self, pos: usize, len: usize, msg: T, notes: Vec<String>) {
         self.errors.push(LexerError::InvalidToken {
@@ -153,6 +166,7 @@ impl<'a> Lexer<'a> {
             notes,
             reference_exception: None,
             reference_reports: !self.reference_stopped,
+            angle: false,
         })
     }
 
@@ -360,8 +374,8 @@ impl<'a> Lexer<'a> {
                     self.bump();
                     ShiftLeft
                 } else {
-                    self.error_without_token("'<'");
-                    Unknown
+                    self.angle_error("'<'");
+                    LeftAngle
                 }
             }
 
@@ -370,8 +384,8 @@ impl<'a> Lexer<'a> {
                     self.bump();
                     ShiftRight
                 } else {
-                    self.error_without_token("'>'");
-                    Unknown
+                    self.angle_error("'>'");
+                    RightAngle
                 }
             }
 

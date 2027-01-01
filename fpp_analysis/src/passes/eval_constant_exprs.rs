@@ -5,10 +5,11 @@ use crate::analyzers::use_analyzer::UseAnalyzer;
 use crate::errors::{SemanticError, SemanticResult};
 use crate::passes::FinalizeTypeDefs;
 use crate::semantics::{
-    AliasType, AnonArrayValue, AnonStructValue, ArrayType, ArrayValue, BooleanValue,
-    EnumConstantValue, EnumType, FloatValue, IntegerValue, ModuleDefs, PrimitiveIntegerValue,
-    QualifiedName, SerializedSize, SerializedSizeError, StringSize, StringValue, StructType,
-    StructValue, Symbol, SymbolInterface, Type, TypeVisitor, Value,
+    AliasType, AnonArrayValue, AnonStructValue, AnonVectorValue, ArrayType, ArrayValue,
+    BooleanValue, EnumConstantValue, EnumType, FloatValue, IntegerValue, ModuleDefs,
+    PrimitiveIntegerValue, QualifiedName, SerializedSize, SerializedSizeError, StringSize,
+    StringValue, StructType, StructValue, Symbol, SymbolInterface, Type, TypeVisitor, Value,
+    VectorType,
 };
 use fpp_ast::{
     Binop, DefConstant, DefEnum, DefEnumConstant, Expr, ExprKind, Ident, Node, StructExprMember,
@@ -274,6 +275,7 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
             ExprKind::SizeOf(type_name) => self.expr_size_of_node(a, node, type_name),
             ExprKind::Struct(members) => self.expr_struct_node(a, node, members),
             ExprKind::Unop { e, .. } => self.expr_unop_node(a, node, e),
+            ExprKind::Vector(elts) => self.expr_vector_node(a, node, elts),
         }
     }
 }
@@ -383,6 +385,41 @@ impl<'ast> EvalConstantExprs<'ast> {
         ControlFlow::Continue(())
     }
 
+    fn expr_vector_node(
+        &self,
+        a: &mut Analysis,
+        node: &'ast Expr,
+        elts: &'ast [Expr],
+    ) -> ControlFlow<()> {
+        self.super_visit(a, Node::Expr(node))?;
+        let elt_type = a
+            .type_map
+            .get(&node.node_id)
+            .and_then(|t| Type::underlying_type(t).as_anon_vector()?.elt_type.clone());
+        let mut values = Vec::with_capacity(elts.len());
+        let mut shared = crate::semantics::SharedConversions::default();
+        for elt in elts {
+            // An element with no value failed to evaluate
+            let (Some(v), Some(elt_type)) = (a.value_map.get(&elt.node_id), &elt_type) else {
+                a.skip("the value of a vector element");
+                return ControlFlow::Continue(());
+            };
+            match shared.convert(v, elt_type).map_or_else(
+                || Analysis::convert_value_to_type(elt.span(), v, elt_type),
+                Ok,
+            ) {
+                Ok(v) => values.push(v),
+                Err(err) => {
+                    err.emit();
+                    return ControlFlow::Break(());
+                }
+            }
+        }
+        let vector = AnonVectorValue::new(values, elt_type);
+        a.assign_value(node.node_id, Value::AnonVector(vector));
+        ControlFlow::Continue(())
+    }
+
     fn expr_array_subscript_node(
         &self,
         a: &mut Analysis,
@@ -395,6 +432,8 @@ impl<'ast> EvalConstantExprs<'ast> {
         let anon_array = match a.value_map.get(&e1.node_id) {
             Some(Value::AnonArray(anon_array))
             | Some(Value::Array(ArrayValue { anon_array, .. })) => anon_array,
+            Some(Value::AnonVector(vector)) => &vector.elements,
+            Some(Value::Vector(vector)) => &vector.elements,
             // An expression that is not checked for its type (the size of
             // an alias of a string type) may subscript any value. The
             // reference throws (`exprArraySubscriptNode`).
@@ -454,16 +493,20 @@ impl<'ast> EvalConstantExprs<'ast> {
                 .get(index)
                 .expect("the index is in bounds")
                 .clone(),
+            // In the trial of a template the value of a parameter is not known,
+            // and a vector that stands in for it has no elements
+            (None, _)
+                if !a.trial_expansions.is_empty()
+                    && matches!(
+                        a.value_map.get(&e1.node_id),
+                        Some(Value::Vector(_) | Value::AnonVector(_))
+                    ) =>
+            {
+                a.skip("the element of a vector that is not known");
+                return ControlFlow::Continue(());
+            }
             (None, _) => {
-                SemanticError::InvalidIntValue {
-                    loc: e2.span(),
-                    v: Some(index.clone()),
-                    msg: format!(
-                        "index value is not in the range [0, {}]",
-                        anon_array.len().saturating_sub(1)
-                    ),
-                }
-                .emit();
+                Analysis::index_out_of_bounds(e2, index, anon_array.len()).emit();
                 return ControlFlow::Break(());
             }
         };
@@ -783,6 +826,16 @@ impl<'p, 'ast> TypeVisitor for FinalizeType<'p, 'ast> {
         self.0.visit_def_array(a, &node)?;
         self.finalize_if_needed(a, &t.anon_array.elt_type)?;
         FinalizeTypeDefs::new().visit_def_array(a, &node)
+    }
+
+    fn vector(&self, a: &mut Analysis, t: &Arc<VectorType>) -> ControlFlow<()> {
+        let node = t.node.clone();
+        self.0.visit_def_vector(a, &node)?;
+        if let Some(length_type) = t.length_type(a) {
+            self.finalize_if_needed(a, &length_type)?;
+        }
+        self.finalize_if_needed(a, t.elt_type())?;
+        FinalizeTypeDefs::new().visit_def_vector(a, &node)
     }
 
     fn enumeration(&self, a: &mut Analysis, t: &Arc<EnumType>) -> ControlFlow<()> {

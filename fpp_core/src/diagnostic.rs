@@ -178,6 +178,20 @@ impl Diagnostic {
     }
 
     /// Emit the diagnostic.
+    /// The message and those of the notes, each changed by `f`
+    pub fn map_messages(mut self, f: impl Fn(&str) -> String) -> Diagnostic {
+        self.msg = f(&self.msg);
+        for child in &mut self.children {
+            child.message = f(&child.message);
+        }
+        self
+    }
+
+    /// The message, then those of the notes
+    pub fn messages(&self) -> impl Iterator<Item = &str> {
+        std::iter::once(&*self.msg).chain(self.children.iter().map(|child| &*child.message))
+    }
+
     pub fn emit(self) {
         with(|w| w.diagnostic_emit(self));
     }

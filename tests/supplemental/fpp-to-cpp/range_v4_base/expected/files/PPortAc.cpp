@@ -49,7 +49,7 @@ namespace M {
 
   I8 InputPPort ::
     invoke(
-        const U32& a,
+        U32 a,
         F64& b
     )
   {
@@ -118,7 +118,7 @@ namespace M {
 
   I8 OutputPPort ::
     invoke(
-        const U32& a,
+        U32 a,
         F64& b
     ) const
   {

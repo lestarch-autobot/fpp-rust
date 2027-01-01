@@ -158,7 +158,7 @@ pub fn write_cpp_type(
         Some(string_rep) => type_cpp_writer::get_name_with_string_type(c.s, t, string_rep),
         None => type_cpp_writer::get_name(c.s, t),
     };
-    let underlying = Type::underlying_type(t);
+    let underlying = crate::cpp_writer_state::representation_type(t);
     if is_primitive(&underlying) {
         format!("const {type_name}")
     } else if matches!(&*underlying, Type::String(_)) {

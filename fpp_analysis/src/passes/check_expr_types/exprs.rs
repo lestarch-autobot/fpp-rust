@@ -80,6 +80,30 @@ impl<'ast> CheckExprTypes<'ast> {
         }
     }
 
+    pub(super) fn expr_vector_node(
+        &self,
+        a: &mut Analysis,
+        node: &'ast Expr,
+        elts: &'ast [Expr],
+    ) -> ControlFlow<()> {
+        self.super_visit(a, Node::Expr(node))?;
+        // An element with no type failed to type check
+        if elts.iter().any(|e| !a.type_map.contains_key(&e.node_id)) {
+            a.skip("the type of a vector element");
+            return ControlFlow::Continue(());
+        }
+        match a.vector_expr_type(elts) {
+            Ok(t) => {
+                a.assign_type(node.node_id, Arc::new(Type::AnonVector(t)));
+                ControlFlow::Continue(())
+            }
+            Err(err) => {
+                err.emit();
+                ControlFlow::Break(())
+            }
+        }
+    }
+
     pub(super) fn expr_array_subscript_node(
         &self,
         a: &mut Analysis,
@@ -93,12 +117,20 @@ impl<'ast> CheckExprTypes<'ast> {
             a.skip("the type of an operand");
             return ControlFlow::Continue(());
         };
-        let elt_type = match Type::underlying_type(t1).as_anon_array() {
-            Some(anon_array) => anon_array.elt_type.clone(),
-            None => {
+        let t1 = Type::underlying_type(t1);
+        let elt_type = match (t1.as_anon_array(), t1.as_anon_vector()) {
+            (Some(anon_array), _) => Ok(anon_array.elt_type.clone()),
+            (_, Some(anon_vector)) => {
+                (anon_vector.elt_type.clone()).ok_or_else(|| format!("{t1} has no element type"))
+            }
+            _ => Err(format!("{t1} is not an array type")),
+        };
+        let elt_type = match elt_type {
+            Ok(elt_type) => elt_type,
+            Err(msg) => {
                 SemanticError::InvalidType {
                     loc: e1.span(),
-                    msg: format!("{} is not an array type", Type::underlying_type(t1)),
+                    msg,
                     notes: vec![],
                 }
                 .emit();

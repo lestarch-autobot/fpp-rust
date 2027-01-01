@@ -27,3 +27,4 @@ pub mod topology;
 pub mod type_cpp_writer;
 pub mod utils;
 pub mod value_cpp_writer;
+pub mod vector;

@@ -344,14 +344,27 @@ fn build_best_paths(krate: &Crate) -> BTreeMap<u32, Vec<String>> {
                         // Glob re-export: bring the target module's public items
                         // into `prefix` (private target modules still expose their
                         // public items this way).
-                        for gc in module_children(tgt) {
+                        let mut globbed = module_children(tgt);
+                        let mut globs = BTreeSet::from([tgt.0]);
+                        while let Some(gc) = globbed.pop() {
                             let Some(gci) = krate.index.get(&gc) else {
                                 continue;
                             };
                             if !matches!(gci.visibility, Visibility::Public) {
                                 continue;
                             }
-                            if matches!(gci.inner, ItemEnum::Use(_)) {
+                            // What the target module itself re-exports
+                            if let ItemEnum::Use(u) = &gci.inner {
+                                let Some(id) = u.id else { continue };
+                                if u.is_glob {
+                                    if globs.insert(id.0) {
+                                        globbed.extend(module_children(id));
+                                    }
+                                } else {
+                                    let mut newp = prefix.clone();
+                                    newp.push(u.name.clone());
+                                    insert_shorter(&mut best, id.0, newp);
+                                }
                                 continue;
                             }
                             let Some(nm) = &gci.name else { continue };

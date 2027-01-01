@@ -152,6 +152,7 @@ syntax_kinds! {
     U8_KW,
     UNMATCHED_KW,
     UPDATE_KW,
+    VECTOR_KW,
     WARNING_KW,
     WITH_KW,
     YELLOW_KW,
@@ -174,6 +175,8 @@ syntax_kinds! {
     RIGHT_ARROW,
     MINUS,
     MINUS_MINUS,
+    LEFT_ANGLE,
+    RIGHT_ANGLE,
     PLUS,
     SEMI,
     SLASH,
@@ -190,6 +193,7 @@ syntax_kinds! {
     DEF_ABSTRACT_TYPE,
     DEF_ALIAS_TYPE,
     DEF_ARRAY,
+    DEF_VECTOR,
     DEF_COMPONENT,
     DEF_COMPONENT_INSTANCE,
     DEF_CONSTANT,
@@ -242,6 +246,8 @@ syntax_kinds! {
     EXPR_UNARY,
     EXPR_ARRAY_MEMBER_LIST,
     EXPR_ARRAY,
+    EXPR_VECTOR_MEMBER_LIST,
+    EXPR_VECTOR,
     EXPR_POSTFIX,
     EXPR_SUBSCRIPT,
     EXPR_MEMBER,
@@ -452,6 +458,7 @@ impl From<TokenKind> for SyntaxKind {
                 KeywordKind::U8 => U8_KW,
                 KeywordKind::Unmatched => UNMATCHED_KW,
                 KeywordKind::Update => UPDATE_KW,
+                KeywordKind::Vector => VECTOR_KW,
                 KeywordKind::Warning => WARNING_KW,
                 KeywordKind::With => WITH_KW,
                 KeywordKind::Yellow => YELLOW_KW,
@@ -470,6 +477,8 @@ impl From<TokenKind> for SyntaxKind {
             TokenKind::RightArrow => RIGHT_ARROW,
             TokenKind::Minus => MINUS,
             TokenKind::MinusMinus => MINUS_MINUS,
+            TokenKind::LeftAngle => LEFT_ANGLE,
+            TokenKind::RightAngle => RIGHT_ANGLE,
             TokenKind::Plus => PLUS,
             TokenKind::Semi => SEMI,
             TokenKind::Slash => SLASH,
@@ -501,6 +510,7 @@ impl SyntaxKind {
             DEF_ABSTRACT_TYPE
                 | DEF_ALIAS_TYPE
                 | DEF_ARRAY
+                | DEF_VECTOR
                 | DEF_COMPONENT
                 | DEF_COMPONENT_INSTANCE
                 | DEF_CONSTANT
@@ -693,6 +703,7 @@ impl SyntaxKind {
                 | U8_KW
                 | UNMATCHED_KW
                 | UPDATE_KW
+                | VECTOR_KW
                 | WARNING_KW
                 | WITH_KW
                 | YELLOW_KW
@@ -726,6 +737,8 @@ impl SyntaxKind {
             RIGHT_ARROW => "->",
             MINUS => "-",
             MINUS_MINUS => "--",
+            LEFT_ANGLE => "<",
+            RIGHT_ANGLE => ">",
             PLUS => "+",
             SEMI => ";",
             SLASH => "/",
@@ -776,6 +789,7 @@ impl SyntaxKind {
                 | TEMPLATE_ARG_LIST
                 | EXPR_STRUCT_MEMBER_LIST
                 | EXPR_ARRAY_MEMBER_LIST
+                | EXPR_VECTOR_MEMBER_LIST
                 | PATTERN_TARGET_MEMBER_LIST
         )
     }

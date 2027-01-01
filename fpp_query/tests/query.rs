@@ -31,6 +31,29 @@ fn stem_prefixes_component_and_state_machine_but_not_module() {
     );
 }
 
+/// Both presets name what `fpp-to-cpp` writes for a vector.
+#[test]
+fn the_presets_name_the_files_of_vectors() {
+    let model = "module M { vector V = <3> U8 }
+                 passive component C { vector W = <2: U8> M.V }\n";
+    for preset in ["autocode", "autocode-expanded"] {
+        let dir = TempDir::new(preset);
+        let rules = format!("{}/presets/{preset}.toml", env!("CARGO_MANIFEST_DIR"));
+        let out = query(&dir, &std::fs::read_to_string(rules).unwrap(), model);
+        assert_eq!(
+            names(&out, dir.path()),
+            [
+                "CComponentAc.cpp",
+                "CComponentAc.hpp",
+                "C_WVectorAc.cpp",
+                "C_WVectorAc.hpp",
+                "VVectorAc.cpp",
+                "VVectorAc.hpp",
+            ]
+        );
+    }
+}
+
 #[test]
 fn matches_only_the_deployment_topology() {
     let dir = TempDir::new("deployment");

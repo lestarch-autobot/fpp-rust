@@ -29,12 +29,13 @@ SHAPES = {
     # A chain of struct types with a member of every kind of type, so their
     # default values hold every kind of value
     "every-kind": lambda n: "type FwSizeStoreType = U16\ntype T\nenum E { A, B }\ntype L = S0\narray R = [2] S0\n"
+    "vector V = <2> S0 default < { } >\ntype G = U8 in [1, 2]\n"
     "struct S0 { u: U32, f: F64, b: bool, s: string size 8, t: T, e: E }\n"
     + "".join(
-        f"struct S{i} {{ x: S{i - 1}, a: [2] S{i - 1}, l: L, r: R, t: T }}\n"
+        f"struct S{i} {{ x: S{i - 1}, a: [2] S{i - 1}, l: L, r: R, t: T, v: V, g: G }}\n"
         for i in range(1, n)
     )
-    + "constant c = { i = 1, f = 2.0, s = \"s\", b = true, e = E.A, a = [ 1, 2 ] }\n",
+    + "constant c = { i = 1, f = 2.0, s = \"s\", b = true, e = E.A, a = [ 1, 2 ], v = < 1 > }\n",
 }
 
 #: The objects of one class that are walked: the walk is over classes and

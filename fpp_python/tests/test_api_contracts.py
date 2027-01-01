@@ -368,9 +368,9 @@ def test_every_variant_is_nested_on_its_base(module_name, union):
         assert variant.__module__ == module_name
 
 
-def test_symbol_has_its_nineteen_variants():
+def test_symbol_has_its_twenty_variants():
     variants = typing.get_args(f.Symbol.Variant)
-    assert len(variants) == 19
+    assert len(variants) == 20
     assert f.Symbol not in variants, "Symbol has no instantiable base"
 
 
@@ -537,7 +537,7 @@ def test_a_sized_string_outside_a_type_definition_reaches_the_semantic_type():
 def test_an_invalid_string_size_is_reported_outside_a_type_definition_too():
     bad = f.analyze(source=FRAMEWORK + "module M { port P(m: string size -1) }")
     assert bad.has_errors
-    assert "invalid string size -1" in bad.diagnostics[0].message
+    assert "cannot convert value -1 to type U16" in bad.diagnostics[0].message
 
 
 # --- sources vs imports --------------------------------------------------

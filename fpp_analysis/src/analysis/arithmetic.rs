@@ -29,6 +29,40 @@ impl Analysis {
         Ok(prev_type)
     }
 
+    /// The type of a vector expression with the elements `elts`, each of which
+    /// has a type
+    pub(crate) fn vector_expr_type(
+        &self,
+        elts: &[fpp_ast::Expr],
+    ) -> SemanticResult<crate::semantics::AnonVectorType> {
+        let elt_type = match elts.first() {
+            None => None,
+            Some(first) => {
+                let ids: Vec<fpp_core::Node> = elts.iter().map(|e| e.node_id).collect();
+                let no_elements = SemanticError::EmptyArray { loc: first.span() };
+                Some(self.common_type_of_nodes(&ids, no_elements)?)
+            }
+        };
+        Ok(crate::semantics::AnonVectorType { elt_type })
+    }
+
+    /// The index of a subscript expression whose index is not in a list of
+    /// `len` elements
+    pub(crate) fn index_out_of_bounds(
+        e2: &fpp_ast::Expr,
+        index: &num_bigint::BigInt,
+        len: usize,
+    ) -> SemanticError {
+        SemanticError::InvalidIntValue {
+            loc: e2.span(),
+            v: Some(index.clone()),
+            msg: match len {
+                0 => "index value is out of range: there are no elements".to_string(),
+                _ => format!("index value is not in the range [0, {}]", len - 1),
+            },
+        }
+    }
+
     /// Compute the common type for two node Ids
     pub(crate) fn common_type_of_node_pair(
         &self,

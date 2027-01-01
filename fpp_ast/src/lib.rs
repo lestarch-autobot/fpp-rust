@@ -387,6 +387,7 @@ pub enum ExprKind {
         op: Unop,
         e: Box<Expr>,
     },
+    Vector(Vec<Expr>),
 }
 
 /// Expression
@@ -521,6 +522,21 @@ pub struct DefArray {
     pub is_dictionary_def: bool,
 }
 
+/// Vector definition: `vector name = <size: length_rep_type> elt_type`
+#[ast]
+#[derive(AstAnnotated, Clone, Replicate, VisitorWalkable, serde::Serialize)]
+pub struct DefVector {
+    pub name: Name,
+    pub size: Expr,
+    pub length_rep_type: Option<TypeName>,
+    pub elt_type: TypeName,
+    pub default: Option<Expr>,
+    #[visitable(ignore)]
+    pub format: Option<LitString>,
+    #[visitable(ignore)]
+    pub is_dictionary_def: bool,
+}
+
 /// Component kind
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum ComponentKind {
@@ -635,6 +651,7 @@ pub enum ModuleMember {
     DefStruct(DefStruct),
     DefSystem(DefSystem),
     DefTopology(DefTopology),
+    DefVector(DefVector),
     SpecInclude(SpecInclude),
     SpecLoc(SpecLoc),
     SpecTemplateExpand(SpecTemplateExpand),

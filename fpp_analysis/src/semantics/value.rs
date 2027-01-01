@@ -1,6 +1,8 @@
 use super::AnonArrayValue;
+use super::vector_value::{self, AnonVectorValue, VectorValue};
 use crate::semantics::{
-    AbsType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type, integer_limits,
+    AbsType, AnonArrayType, AnonStructType, AnonVectorType, ArrayType, EnumType, StructType, Type,
+    integer_limits,
 };
 use fpp_ast::FloatKind;
 use indexmap::IndexMap;
@@ -30,6 +32,8 @@ pub enum Value {
     Array(ArrayValue),
     AnonStruct(AnonStructValue),
     Struct(StructValue),
+    AnonVector(AnonVectorValue),
+    Vector(VectorValue),
 }
 
 impl Value {
@@ -120,6 +124,11 @@ impl Value {
                 {
                     Some(self.clone())
                 }
+                Value::Vector(VectorValue { ty: from_ty, .. })
+                    if ty.def_node_id() == Some(from_ty.node.node_id) =>
+                {
+                    Some(self.clone())
+                }
                 Value::Struct(StructValue { ty: from_ty, .. })
                     if ty.def_node_id() == Some(from_ty.node.node_id) =>
                 {
@@ -151,6 +160,19 @@ impl Value {
                         _ => None,
                     }
                 }
+
+                // A vector value converts as its anonymous vector value
+                Value::AnonVector(AnonVectorValue { elements, .. })
+                | Value::Vector(VectorValue { elements, .. }) => match ty.deref() {
+                    Type::AnonVector(anon_vector_type) => {
+                        vector_value::convert_to_anon_vector(elements, anon_vector_type)
+                            .map(Value::AnonVector)
+                    }
+                    Type::Vector(vector_type) => {
+                        vector_value::convert_to_vector(elements, vector_type).map(Value::Vector)
+                    }
+                    _ => None,
+                },
 
                 // A struct value converts as its anonymous struct value
                 Value::AnonStruct(anon_struct) | Value::Struct(StructValue { anon_struct, .. }) => {
@@ -213,6 +235,15 @@ impl Value {
                     && !array.is_empty()
                     && array_type.size == Some(array.len())
                     && array.iter().all(|e| e.has_type(&array_type.elt_type, seen))
+            }
+            (Value::AnonVector(vector), Type::AnonVector(AnonVectorType { elt_type })) => {
+                match elt_type {
+                    Some(elt_type) => {
+                        !vector.elements.is_empty()
+                            && vector.elements.iter().all(|e| e.has_type(elt_type, seen))
+                    }
+                    None => vector.elements.is_empty() && vector.elt_type.is_none(),
+                }
             }
             (Value::AnonStruct(anon_struct), Type::AnonStruct(struct_type)) => {
                 anon_struct.members.len() == struct_type.members.len()
@@ -358,6 +389,8 @@ impl Value {
                         })),
                     }
                 }
+                Value::Vector(VectorValue { ty, .. }) => Arc::new(Type::Vector(ty.clone())),
+                Value::AnonVector(vector) => Arc::new(Type::AnonVector(vector.get_type())),
                 Value::AnonStruct(AnonStructValue { members }) => {
                     let member_types = members
                         .iter()
@@ -501,6 +534,16 @@ impl Value {
             Value::AnonArray(anon_array) => Value::AnonArray(anon_array.truncate()),
             Value::Array(ArrayValue { anon_array, ty }) => Value::Array(ArrayValue {
                 anon_array: anon_array.truncate(),
+                ty: ty.clone(),
+            }),
+            Value::AnonVector(AnonVectorValue { elements, elt_type }) => {
+                Value::AnonVector(AnonVectorValue {
+                    elements: elements.truncate(),
+                    elt_type: elt_type.clone(),
+                })
+            }
+            Value::Vector(VectorValue { elements, ty }) => Value::Vector(VectorValue {
+                elements: elements.truncate(),
                 ty: ty.clone(),
             }),
             Value::AnonStruct(anon_struct) => Value::AnonStruct(anon_struct.truncate()),

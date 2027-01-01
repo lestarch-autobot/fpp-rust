@@ -28,6 +28,7 @@ impl_interned_def! {
     DefArray => ArrayType,
     DefEnum => EnumType,
     DefStruct => StructType,
+    DefVector => VectorType,
 }
 
 impl Analysis {

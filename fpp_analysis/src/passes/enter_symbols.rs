@@ -81,6 +81,14 @@ impl<'ast> Visitor<'ast> for EnterSymbols {
         ControlFlow::Continue(())
     }
 
+    fn visit_def_vector(&self, a: &mut Analysis, def: &'ast DefVector) -> ControlFlow<Self::Break> {
+        let symbol = Symbol::VectorType(Arc::new(def.clone()));
+        a.symbol_map.insert(def.node_id, symbol.clone());
+        self.enter_symbol(a, symbol, NameGroup::Type)
+            .unwrap_or_else(|err| err.emit());
+        ControlFlow::Continue(())
+    }
+
     fn visit_def_component(
         &self,
         a: &mut Analysis,

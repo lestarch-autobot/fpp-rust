@@ -3,7 +3,7 @@
 use super::value::anon_array_of_element;
 use super::value::shared::SharedConversions;
 use super::{ArrayValue, Value};
-use crate::semantics::{AnonArrayType, ArrayType};
+use crate::semantics::{AnonArrayType, ArrayType, Type};
 use std::sync::Arc;
 
 /// Anonymous array values
@@ -163,19 +163,23 @@ impl AnonArrayValue {
             )),
             None => {
                 if ArrayType::sizes_match(Some(self.len()), *size) {
-                    // `convertElements` of the reference converts to the
-                    // underlying type of the element type
-                    let elt_type = crate::semantics::Type::underlying_type(elt_type);
-                    let mut shared = SharedConversions::default();
-                    Some(AnonArrayValue {
-                        elements: self.try_map_elements(|e| shared.convert(e, &elt_type))?,
-                        scalar: None,
-                    })
+                    self.convert_elements(elt_type)
                 } else {
                     None
                 }
             }
         }
+    }
+
+    /// Convert each element to `elt_type`, as `convertElements` of the
+    /// reference does: to the underlying type of the element type
+    pub(super) fn convert_elements(&self, elt_type: &Arc<Type>) -> Option<AnonArrayValue> {
+        let elt_type = Type::underlying_type(elt_type);
+        let mut shared = SharedConversions::default();
+        Some(AnonArrayValue {
+            elements: self.try_map_elements(|e| shared.convert(e, &elt_type))?,
+            scalar: None,
+        })
     }
 
     /// Convert this value to an array type

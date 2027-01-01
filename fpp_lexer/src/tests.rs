@@ -342,9 +342,9 @@ fn invalid_tokens() {
             TokenStr("™", Unknown),
             TokenStr("™", Unknown),
             TokenStr(" ", Whitespace),
-            TokenStr("<", Unknown),
+            TokenStr("<", LeftAngle),
             TokenStr(" ", Whitespace),
-            TokenStr(">", Unknown),
+            TokenStr(">", RightAngle),
             TokenStr(" ", Whitespace),
             TokenStr("%", Unknown),
         ]

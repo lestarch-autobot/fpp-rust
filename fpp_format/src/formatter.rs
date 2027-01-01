@@ -64,8 +64,8 @@ impl Formatter {
                         }
                         saw_eol = true;
                     }
-                    LEFT_CURLY | LEFT_PAREN | LEFT_SQUARE => started = true,
-                    RIGHT_CURLY | RIGHT_PAREN | RIGHT_SQUARE => {
+                    LEFT_CURLY | LEFT_PAREN | LEFT_SQUARE | LEFT_ANGLE => started = true,
+                    RIGHT_CURLY | RIGHT_PAREN | RIGHT_SQUARE | RIGHT_ANGLE => {
                         if started && newlines >= 2 {
                             trailing_blank = true;
                         }
@@ -219,13 +219,19 @@ impl Formatter {
                     break_lines(keep_blank && trailing_blank),
                     Doc::text(cfg.close),
                 ]),
+                ListMode::Auto if cfg.open == "<" => Doc::text("< >"),
                 ListMode::Auto => Doc::text(format!("{}{}", cfg.open, cfg.close)),
             };
         }
         let lead_blank = keep_blank && items.first().is_some_and(|i| i.blank_before);
         let trail_blank = keep_blank && trailing_blank;
 
-        let pad = if cfg.open == "{" { " " } else { "" };
+        // (without the space, a vector in a vector would read as `<<`)
+        let pad = if matches!(cfg.open, "{" | "<") {
+            " "
+        } else {
+            ""
+        };
         let (open_line, body) = if force_block {
             (break_lines(lead_blank), join_items(&items))
         } else {
@@ -579,6 +585,12 @@ fn list_cfg(kind: SyntaxKind) -> ListCfg {
             mode: ListMode::Auto,
             close_style: Close::Trail,
         },
+        EXPR_VECTOR_MEMBER_LIST => ListCfg {
+            open: "<",
+            close: ">",
+            mode: ListMode::Auto,
+            close_style: Close::Dedent,
+        },
         EXPR_STRUCT_MEMBER_LIST | DO_EXPR_MEMBER_LIST => ListCfg {
             open: "{",
             close: "}",
@@ -657,6 +669,13 @@ fn flat_sep(prev: &SyntaxToken, cur: &SyntaxToken) -> &'static str {
     // unlike the tight `name: Type` colon of struct fields and formal params.
     if cur.kind() == COLON && cur.parent().is_some_and(|p| p.kind() == DEF_ENUM) {
         return " ";
+    }
+    // The brackets of the size of a vector type are tight (`<3: U16> U8`), but
+    // `<<` and `>>` are other tokens
+    match (prev.kind(), cur.kind()) {
+        (LEFT_ANGLE, LEFT_ANGLE) | (RIGHT_ANGLE, RIGHT_ANGLE) => return " ",
+        (LEFT_ANGLE, _) | (_, RIGHT_ANGLE) => return "",
+        _ => {}
     }
     let cur_tight = match cur.kind() {
         COLON | COMMA | SEMI | RIGHT_PAREN | RIGHT_SQUARE => true,

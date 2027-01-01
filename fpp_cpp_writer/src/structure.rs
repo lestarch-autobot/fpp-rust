@@ -53,7 +53,7 @@ struct StructMember {
 
 impl StructMember {
     fn underlying_type(&self) -> Arc<FppType> {
-        FppType::underlying_type(&self.t)
+        crate::cpp_writer_state::representation_type(&self.t)
     }
 
     fn is_string(&self) -> bool {
@@ -112,11 +112,13 @@ impl<'a> StructCppWriter<'a> {
                     .get_member(&name)
                     .expect("internal error: a struct type has the members of its definition")
                     .clone();
-                let has_type_default =
-                    !matches!(&*FppType::underlying_type(&t), FppType::String(_))
-                        && t.default_value().is_some_and(|type_default| {
-                            value_cpp_writer::equal(&type_default, &default_value.members[&name])
-                        });
+                let has_type_default = !matches!(
+                    &*crate::cpp_writer_state::representation_type(&t),
+                    FppType::String(_)
+                ) && crate::cpp_writer_state::value_initialized(&t)
+                    .is_some_and(|type_default| {
+                        value_cpp_writer::equal(&type_default, &default_value.members[&name])
+                    });
                 StructMember {
                     type_name: type_cpp_writer::get_name_with_string_type(
                         s,
@@ -639,7 +641,10 @@ impl<'a> StructCppWriter<'a> {
             let name = &member.name;
             let underlying_type = member.underlying_type();
             match &*underlying_type {
-                FppType::Array(_) | FppType::Struct(_) | FppType::String(_) => match member.size {
+                FppType::Array(_)
+                | FppType::Struct(_)
+                | FppType::String(_)
+                | FppType::Vector(_) => match member.size {
                     // As in the reference, the loop is text, whose
                     // indentation is part of the lines
                     Some(size) => wrap_in_for_loop(

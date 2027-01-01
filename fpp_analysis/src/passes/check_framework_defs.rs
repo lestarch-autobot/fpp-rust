@@ -4,7 +4,7 @@ use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{PrimitiveInt, Signedness, Symbol, SymbolInterface, Type};
 use fpp_ast::{
     AstNode, DefAbsType, DefAliasType, DefArray, DefConstant, DefEnum, DefModuleTemplate,
-    DefStateMachine, DefStruct, MoveWalkable, Node, SpecTemplateExpand, Visitor,
+    DefStateMachine, DefStruct, DefVector, MoveWalkable, Node, SpecTemplateExpand, Visitor,
 };
 use fpp_core::Spanned;
 use std::ops::{ControlFlow, Deref};
@@ -84,6 +84,15 @@ impl<'ast> Visitor<'ast> for CheckFrameworkDefs {
         &self,
         a: &mut Self::State,
         node: &'ast DefArray,
+    ) -> ControlFlow<Self::Break> {
+        analyze_type(a, node);
+        ControlFlow::Continue(())
+    }
+
+    fn visit_def_vector(
+        &self,
+        a: &mut Self::State,
+        node: &'ast DefVector,
     ) -> ControlFlow<Self::Break> {
         analyze_type(a, node);
         ControlFlow::Continue(())

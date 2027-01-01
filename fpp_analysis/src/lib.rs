@@ -313,7 +313,9 @@ pub mod semantics {
     pub use value::*;
     mod anon_array_value;
     mod release;
+    mod vector_value;
     pub use anon_array_value::*;
+    pub use vector_value::{AnonVectorValue, VectorValue};
 
     mod format;
     pub use format::*;

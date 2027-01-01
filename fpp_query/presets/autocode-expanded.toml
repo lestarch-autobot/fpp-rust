@@ -32,6 +32,10 @@ generate = ["AliasAc.hpp"]
 node = "DefArray"
 generate = ["ArrayAc.hpp", "ArrayAc.cpp"]
 
+[[group]]
+node = "DefVector"
+generate = ["VectorAc.hpp", "VectorAc.cpp"]
+
 # Also matches each internal state machine's synthesized `State`, which is what
 # replaces `autocode.toml`'s dedicated group.
 [[group]]

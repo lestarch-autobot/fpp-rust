@@ -60,9 +60,12 @@ impl DictionaryJsonEncoder<'_> {
             Type::Enum(e) => self.qualified_identifier(Symbol::EnumType(e.node.clone())),
             Type::Struct(s) => self.qualified_identifier(Symbol::StructType(s.node.clone())),
             Type::Alias(alias) => self.qualified_identifier(Symbol::AliasType(alias.node.clone())),
-            Type::Integer | Type::Abs(_) | Type::AnonArray(_) | Type::AnonStruct(_) => {
-                self.violated("a type of a dictionary is displayable")
-            }
+            Type::Vector(v) => self.qualified_identifier(Symbol::VectorType(v.node.clone())),
+            Type::Integer
+            | Type::Abs(_)
+            | Type::AnonArray(_)
+            | Type::AnonStruct(_)
+            | Type::AnonVector(_) => self.violated("a type of a dictionary is displayable"),
         }
     }
 

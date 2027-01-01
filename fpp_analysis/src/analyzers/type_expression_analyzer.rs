@@ -47,7 +47,7 @@ impl<'ast, V: Visitor<'ast, State = Analysis>> TypeExpressionAnalyzer<'ast, V> {
 
     fn expr_node(&self, visitor: &V, a: &mut Analysis, node: &'ast Expr) -> ControlFlow<V::Break> {
         match &node.kind {
-            ExprKind::Array(elts) => elts.visit(a, visitor),
+            ExprKind::Array(elts) | ExprKind::Vector(elts) => elts.visit(a, visitor),
             ExprKind::ArraySubscript { e1, e2 } => {
                 e1.visit(a, visitor)?;
                 e2.visit(a, visitor)
@@ -104,6 +104,12 @@ impl<'ast, V: Visitor<'ast, State = Analysis>> Analyzer<'ast, V>
             Node::DefAliasType(def) => def.type_name.visit(a, visitor),
             Node::DefArray(def) => {
                 def.size.visit(a, visitor)?;
+                def.elt_type.visit(a, visitor)?;
+                def.default.visit(a, visitor)
+            }
+            Node::DefVector(def) => {
+                def.size.visit(a, visitor)?;
+                def.length_rep_type.visit(a, visitor)?;
                 def.elt_type.visit(a, visitor)?;
                 def.default.visit(a, visitor)
             }

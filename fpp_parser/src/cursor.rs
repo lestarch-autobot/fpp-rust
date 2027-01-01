@@ -3,6 +3,8 @@ use fpp_core::{BytePos, Diagnostic, Level, SourceFile, Span};
 use fpp_lexer::{Lexer, LexerError, TokenKind};
 use std::collections::VecDeque;
 
+mod vectors;
+
 pub use fpp_core::INVALID_TOKEN_PREFIX;
 
 /// The cursor over the tokens of a file.
@@ -63,8 +65,9 @@ impl<'a> Cursor<'a> {
         include_span: Option<Span>,
     ) -> Cursor<'a> {
         let mut lexer = Lexer::new(content);
-        let tokens = lexer.by_ref().collect();
+        let mut tokens: VecDeque<_> = lexer.by_ref().collect();
         let errors = lexer.errors().cloned().collect();
+        let errors = vectors::read(&mut tokens, content, errors);
 
         Cursor {
             tokens,
@@ -113,6 +116,7 @@ impl<'a> Cursor<'a> {
                 notes,
                 reference_exception,
                 reference_reports,
+                angle: _,
             } = err;
             let diagnostic = Diagnostic::new(
                 Span::new(self.file, pos as BytePos, len as BytePos, self.include_span),
@@ -209,7 +213,8 @@ impl<'a> Cursor<'a> {
                             match lookahead.kind {
                                 TokenKind::RightParen
                                 | TokenKind::RightCurly
-                                | TokenKind::RightSquare => {
+                                | TokenKind::RightSquare
+                                | TokenKind::RightAngle => {
                                     // Fetch the next token to avoid this newline
                                     let lookahead_prev = self.pos;
                                     self.first = lookahead_prev;
@@ -339,6 +344,7 @@ impl<'a> Cursor<'a> {
                 | TokenKind::RightCurly
                 | TokenKind::MinusMinus
                 | TokenKind::RightSquare
+                | TokenKind::RightAngle
                 | TokenKind::ShiftLeft
                 | TokenKind::ShiftRight => {
                     return Some(Token::new(
@@ -363,7 +369,8 @@ impl<'a> Cursor<'a> {
                 | TokenKind::Colon
                 | TokenKind::LeftParen
                 | TokenKind::LeftCurly
-                | TokenKind::LeftSquare => {
+                | TokenKind::LeftSquare
+                | TokenKind::LeftAngle => {
                     self.lookahead = self.eat_newlines();
                     return Some(Token::new(
                         tok.kind,

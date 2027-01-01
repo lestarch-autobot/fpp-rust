@@ -20,6 +20,10 @@ impl Value {
                 Arc::as_ptr(&value.anon_struct.members) as usize,
                 Arc::as_ptr(&value.ty) as usize,
             )),
+            Value::AnonVector(vector) => Some((vector.elements.storage()?, 1)),
+            Value::Vector(vector) => {
+                Some((vector.elements.storage()?, Arc::as_ptr(&vector.ty) as usize))
+            }
             _ => None,
         }
     }

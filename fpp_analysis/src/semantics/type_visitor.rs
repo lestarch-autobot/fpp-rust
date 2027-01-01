@@ -1,7 +1,7 @@
 use crate::semantics::StringSize;
 use crate::semantics::{
-    AbsType, AliasType, AnonArrayType, AnonStructType, ArrayType, EnumType, RangeType, StructType,
-    Type,
+    AbsType, AliasType, AnonArrayType, AnonStructType, AnonVectorType, ArrayType, EnumType,
+    RangeType, StructType, Type, VectorType,
 };
 use fpp_ast::{FloatKind, IntegerKind};
 use std::sync::Arc;
@@ -32,6 +32,10 @@ pub(crate) trait TypeVisitor {
 
     fn anon_struct(&self, input: Self::In<'_>, t: &AnonStructType) -> Self::Out {
         self.default(input, &Type::AnonStruct(t.clone()))
+    }
+
+    fn anon_vector(&self, input: Self::In<'_>, t: &AnonVectorType) -> Self::Out {
+        self.default(input, &Type::AnonVector(t.clone()))
     }
 
     fn array(&self, input: Self::In<'_>, t: &Arc<ArrayType>) -> Self::Out {
@@ -72,6 +76,10 @@ pub(crate) trait TypeVisitor {
         self.default(input, &Type::Struct(t.clone()))
     }
 
+    fn vector(&self, input: Self::In<'_>, t: &Arc<VectorType>) -> Self::Out {
+        self.default(input, &Type::Vector(t.clone()))
+    }
+
     fn ty(&self, input: Self::In<'_>, t: &Type) -> Self::Out {
         fpp_core::stack::grow(|| self.match_type(input, t))
     }
@@ -83,6 +91,7 @@ pub(crate) trait TypeVisitor {
             Type::Alias(t) => self.alias_type(input, t),
             Type::AnonArray(t) => self.anon_array(input, t),
             Type::AnonStruct(t) => self.anon_struct(input, t),
+            Type::AnonVector(t) => self.anon_vector(input, t),
             Type::Array(t) => self.array(input, t),
             Type::Boolean => self.boolean(input),
             Type::Enum(t) => self.enumeration(input, t),
@@ -92,6 +101,7 @@ pub(crate) trait TypeVisitor {
             Type::Range(t) => self.range(input, t),
             Type::String(size) => self.string(input, size),
             Type::Struct(t) => self.struct_(input, t),
+            Type::Vector(t) => self.vector(input, t),
         }
     }
 }

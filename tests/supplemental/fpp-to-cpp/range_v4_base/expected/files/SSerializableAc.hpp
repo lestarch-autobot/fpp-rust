@@ -37,9 +37,9 @@ namespace M {
       enum {
         //! The size of the serial representation
         SERIALIZED_SIZE =
-          I32::SERIALIZED_SIZE +
-          U16::SERIALIZED_SIZE * 4 +
-          M::Alias::SERIALIZED_SIZE
+          sizeof(I32) +
+          sizeof(U16) * 4 +
+          sizeof(M::Alias)
       };
 
     public:
@@ -53,9 +53,9 @@ namespace M {
 
       //! Member constructor
       S(
-          const I32& x,
+          I32 x,
           const Type_of_y& y,
-          const M::Alias& z
+          M::Alias z
       );
 
       //! Copy constructor
@@ -65,9 +65,9 @@ namespace M {
 
       //! Member constructor (scalar values for arrays)
       S(
-          const I32& x,
-          const U16& y,
-          const M::Alias& z
+          I32 x,
+          U16 y,
+          M::Alias z
       );
 
     public:
@@ -136,13 +136,7 @@ namespace M {
       // ----------------------------------------------------------------------
 
       //! Get member x
-      I32& get_x()
-      {
-        return this->m_x;
-      }
-
-      //! Get member x (const)
-      const I32& get_x() const
+      I32 get_x() const
       {
         return this->m_x;
       }
@@ -160,13 +154,7 @@ namespace M {
       }
 
       //! Get member z
-      M::Alias& get_z()
-      {
-        return this->m_z;
-      }
-
-      //! Get member z (const)
-      const M::Alias& get_z() const
+      M::Alias get_z() const
       {
         return this->m_z;
       }
@@ -177,19 +165,19 @@ namespace M {
 
       //! Set all members
       void set(
-          const I32& x,
+          I32 x,
           const Type_of_y& y,
-          const M::Alias& z
+          M::Alias z
       );
 
       //! Set member x
-      void set_x(const I32& x);
+      void set_x(I32 x);
 
       //! Set member y
       void set_y(const Type_of_y& y);
 
       //! Set member z
-      void set_z(const M::Alias& z);
+      void set_z(M::Alias z);
 
     protected:
 

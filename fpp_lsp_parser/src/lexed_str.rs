@@ -142,7 +142,7 @@ impl<'a> Converter<'a> {
 #[cfg(test)]
 mod tests {
     use super::LexedStr;
-    use crate::SyntaxKind::UNKNOWN;
+    use crate::SyntaxKind::{LEFT_ANGLE, RIGHT_ANGLE, UNKNOWN};
 
     /// Each error of the lexer is reported once, on the token it was reported
     /// for, including the characters that cannot begin a token
@@ -177,8 +177,9 @@ mod tests {
             .collect();
         assert_eq!(errors, expected);
 
+        // `<` and `>` are tokens of vector types too
         let unknown: Vec<usize> = (0..lexed.len())
-            .filter(|&i| lexed.kind(i) == UNKNOWN)
+            .filter(|&i| matches!(lexed.kind(i), UNKNOWN | LEFT_ANGLE | RIGHT_ANGLE))
             .collect();
         assert_eq!(unknown.len(), 7);
         for i in unknown {

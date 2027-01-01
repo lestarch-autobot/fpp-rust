@@ -131,6 +131,7 @@ fn module_members<'a>(s: &mut State<'a>, members: &'a [ModuleMember], out: &mut 
                 write(s, Type, &d.name.data, d, d.is_dictionary_def, out)
             }
             ModuleMember::DefArray(d) => write(s, Type, &d.name.data, d, d.is_dictionary_def, out),
+            ModuleMember::DefVector(d) => write(s, Type, &d.name.data, d, d.is_dictionary_def, out),
             ModuleMember::DefComponent(d) => def_component(s, d, out),
             ModuleMember::DefComponentInstance(d) => {
                 write(s, Instance, &d.name.data, d, false, out)
@@ -176,6 +177,9 @@ fn def_component<'a>(s: &mut State<'a>, d: &'a DefComponent, out: &mut Vec<Line>
             ComponentMember::DefArray(d) => {
                 write(s, Type, &d.name.data, d, d.is_dictionary_def, out)
             }
+            ComponentMember::DefVector(d) => {
+                write(s, Type, &d.name.data, d, d.is_dictionary_def, out)
+            }
             ComponentMember::DefConstant(d) => {
                 write(s, Constant, &d.name.data, d, d.is_dictionary_def, out)
             }
@@ -203,6 +207,9 @@ fn def_state_machine<'a>(s: &mut State<'a>, d: &'a DefStateMachine, out: &mut Ve
                 write(s, Type, &d.name.data, d, d.is_dictionary_def, out)
             }
             StateMachineMember::DefArray(d) => {
+                write(s, Type, &d.name.data, d, d.is_dictionary_def, out)
+            }
+            StateMachineMember::DefVector(d) => {
                 write(s, Type, &d.name.data, d, d.is_dictionary_def, out)
             }
             StateMachineMember::DefConstant(d) => {

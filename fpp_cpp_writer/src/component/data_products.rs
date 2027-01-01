@@ -460,7 +460,7 @@ fn single_record_serialize_fn(
         _ if is_primitive(t) => type_name.clone(),
         _ => format!("const {type_name}&"),
     };
-    let underlying = Type::underlying_type(t);
+    let underlying = crate::cpp_writer_state::representation_type(t);
     let compute_size_delta = match &*underlying {
         Type::String(size) => format!(
             "const FwSizeType stringSize = {};
@@ -469,7 +469,7 @@ fn single_record_serialize_fn(
             |  elt.serializedTruncatedSize(stringSize);",
             write_string_size(c.s, size)
         ),
-        Type::Array(_) | Type::Struct(_) => "const FwSizeType sizeDelta =
+        Type::Array(_) | Type::Struct(_) | Type::Vector(_) => "const FwSizeType sizeDelta =
             |  sizeof(FwDpIdType) +
             |  elt.serializedSize();"
             .to_string(),
@@ -517,7 +517,7 @@ fn array_record_serialize_fn(
     t: &Arc<Type>,
 ) -> ClassMember {
     let type_name = type_cpp_writer::get_name(c.s, t);
-    let underlying = Type::underlying_type(t);
+    let underlying = crate::cpp_writer_state::representation_type(t);
     let param_type = match &*underlying {
         Type::String(_) => "const Fw::StringBase**".to_string(),
         _ => format!("const {type_name}*"),
@@ -535,7 +535,7 @@ fn array_record_serialize_fn(
             |}}",
             write_string_size(c.s, size)
         ),
-        Type::Array(_) | Type::Struct(_) => "FwSizeType sizeDelta =
+        Type::Array(_) | Type::Struct(_) | Type::Vector(_) => "FwSizeType sizeDelta =
             |  sizeof(FwDpIdType) + sizeof(FwSizeStoreType);
             |for (FwSizeType i = 0; i < size; i++) {
             |  sizeDelta += array[i].serializedSize();

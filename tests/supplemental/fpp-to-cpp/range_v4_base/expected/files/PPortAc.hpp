@@ -33,7 +33,7 @@ namespace M {
       typedef I8 (*CompFuncPtr)(
         Fw::PassiveComponentBase* callComp,
         FwIndexType portNum,
-        const U32& a,
+        U32 a,
         F64& b
       );
 
@@ -63,7 +63,7 @@ namespace M {
 
       //! Invoke a port interface
       I8 invoke(
-          const U32& a,
+          U32 a,
           F64& b
       );
 
@@ -125,7 +125,7 @@ namespace M {
       //! Invoke a port connection
       //! \return The return value of the port handler
       I8 invoke(
-          const U32& a,
+          U32 a,
           F64& b
       ) const;
 

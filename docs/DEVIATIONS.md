@@ -22,6 +22,7 @@ a resource of the Java runtime, or is driven through that runtime.
 
 | Area | Deviation in one line |
 | --- | --- |
+| [v4.0.0](#beyond-the-pin-fpp-v400) | vector types, the C++ of range types |
 | [Stack traces](#stack-traces-of-the-jvm) | the exception line is printed, the frames are not |
 | [Stack overflow](#stack-overflow-deep-nesting) | input that overflows the stack of the reference is accepted |
 | [Heap](#heap-exhaustion-and-huge-arrays) | the outcome is that of a reference with enough heap |
@@ -35,6 +36,14 @@ a resource of the Java runtime, or is driven through that runtime.
 | [Run-time options](#run-time-options-of-the-native-image) | accepted and ignored; flag listings not printed |
 | [Package](#the-fprime-fpp-package) | version label, launchers, `fprime-util` warning |
 | [Developer tools](#developer-tools) | a bound of 100,000 levels that the compiler tools do not have |
+
+## Beyond the pin: FPP v4.0.0
+
+| Condition | Reference | fpp-rust | Where |
+| --- | --- | --- | --- |
+| A model with a [vector type or a vector expression](V4.md#vector-types) | a syntax error | accepted by every tool | [V4.md](V4.md#vector-types) |
+| A syntax error in a file with a definition `vector NAME = ...` | at the first `<`, `>` or at `vector` | where the vector syntax is broken | [V4.md](V4.md#vector-types) |
+| `fpp-to-cpp` of an array or a struct with an element of a [range type](V4.md#range-types), or a port, a command, an event, a channel or a parameter with one | C++ that treats the type as a class and does not compile (arrays, structs), passes it by reference and prints it through a string (the rest) | the C++ of the base type, with the default value of the range type | [V4.md](V4.md#range-types) |
 
 ## Stack traces of the JVM
 

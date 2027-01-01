@@ -336,6 +336,7 @@ fn kind(symbol: &fpp_analysis::semantics::Symbol) -> &'static str {
         AbsType(_) => "AbsType",
         AliasType(_) => "AliasType",
         ArrayType(_) => "ArrayType",
+        VectorType(_) => "VectorType",
         Component(_) => "Component",
         ComponentInstance(_) => "ComponentInstance",
         Constant(_) => "Constant",

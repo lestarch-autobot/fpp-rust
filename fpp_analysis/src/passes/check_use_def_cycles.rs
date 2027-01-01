@@ -37,6 +37,7 @@ impl<'ast> CheckUseDefCycles<'ast> {
         match symbol {
             Symbol::AliasType(node) => node.visit(a, self),
             Symbol::ArrayType(node) => node.visit(a, self),
+            Symbol::VectorType(node) => node.visit(a, self),
             Symbol::Constant(node) => node.visit(a, self),
             Symbol::EnumType(node) => node.visit(a, self),
             Symbol::EnumConstant(node) => node.visit(a, self),
@@ -140,6 +141,17 @@ impl<'ast> Visitor<'ast> for CheckUseDefCycles<'ast> {
             .get_symbol(node)
             .expect("definition should be entered by EnterSymbols");
         self.visit_def_post(a, symbol, |s, a| s.super_visit(a, Node::DefArray(node)))
+    }
+
+    fn visit_def_vector(
+        &self,
+        a: &mut Self::State,
+        node: &'ast DefVector,
+    ) -> ControlFlow<Self::Break> {
+        let symbol = a
+            .get_symbol(node)
+            .expect("definition should be entered by EnterSymbols");
+        self.visit_def_post(a, symbol, |s, a| s.super_visit(a, Node::DefVector(node)))
     }
 
     fn visit_def_constant(

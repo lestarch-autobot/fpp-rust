@@ -4,8 +4,9 @@ use crate::analyzers::basic_use_analyzer::{UseAnalysisPass, visit_template_arg};
 use crate::analyzers::use_analyzer::UseAnalyzer;
 use crate::errors::SemanticError;
 use crate::semantics::{
-    AnonArrayType, AnonArrayValue, AnonStructType, AnonStructValue, ArrayValue, IntegerValue,
-    PrimitiveIntegerValue, QualifiedName, StructValue, Symbol, SymbolInterface, Type, Value,
+    AnonArrayType, AnonArrayValue, AnonStructType, AnonStructValue, AnonVectorType,
+    AnonVectorValue, ArrayValue, IntegerValue, PrimitiveIntegerValue, QualifiedName, StructValue,
+    Symbol, SymbolInterface, Type, Value,
 };
 use fpp_ast::{DefConstant, Expr, ExprKind, Node, Visitable, Visitor};
 use fpp_core::Spanned;
@@ -49,6 +50,53 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         node: &'ast Expr,
         elts: &'ast [Expr],
     ) -> ControlFlow<()> {
+        let Some((elt_type, values)) = self.elements(a, node, elts, "array")? else {
+            return ControlFlow::Continue(());
+        };
+        a.assign_type(
+            node.node_id,
+            Arc::new(Type::AnonArray(AnonArrayType {
+                size: Some(elts.len()),
+                elt_type,
+            })),
+        );
+        a.assign_value(node.node_id, Value::AnonArray(AnonArrayValue::new(values)));
+        ControlFlow::Continue(())
+    }
+
+    /// Recompute the type and value of a vector expression
+    fn expr_vector_node(
+        &self,
+        a: &mut Analysis,
+        node: &'ast Expr,
+        elts: &'ast [Expr],
+    ) -> ControlFlow<()> {
+        // `< >` keeps its type and value
+        if elts.is_empty() {
+            return ControlFlow::Continue(());
+        }
+        let Some((elt_type, values)) = self.elements(a, node, elts, "vector")? else {
+            return ControlFlow::Continue(());
+        };
+        let elt_type = Some(elt_type);
+        let vector = AnonVectorValue::new(values, elt_type.clone());
+        let ty = Arc::new(Type::AnonVector(AnonVectorType { elt_type }));
+        a.assign_type(node.node_id, ty);
+        a.assign_value(node.node_id, Value::AnonVector(vector));
+        ControlFlow::Continue(())
+    }
+
+    /// The common type of the elements of an array or vector expression
+    /// (`kind`), and their values converted to it. `None` if an element has
+    /// no value.
+    #[allow(clippy::type_complexity)]
+    fn elements(
+        &self,
+        a: &mut Analysis,
+        node: &'ast Expr,
+        elts: &'ast [Expr],
+        kind: &str,
+    ) -> ControlFlow<(), Option<(Arc<Type>, Vec<Value>)>> {
         let empty_list_error = SemanticError::EmptyArray { loc: node.span() };
         let ids: Vec<fpp_core::Node> = elts.iter().map(|e| e.node_id).collect();
         let elt_type = match a.common_type_of_nodes(&ids, empty_list_error) {
@@ -70,7 +118,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             SemanticError::TypeMismatch {
                 loc: node.span(),
                 msg: format!(
-                    "cannot compute common type of array value with elements: {}",
+                    "cannot compute common type of {kind} value with elements: {}",
                     type_names.join(", ")
                 ),
                 reason: None,
@@ -86,7 +134,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         for elt in elts {
             let Some(v) = a.value_map.get(&elt.node_id) else {
                 a.skip("the value of an array element");
-                return ControlFlow::Continue(());
+                return ControlFlow::Continue(None);
             };
             match shared.convert(v, &elt_type).map_or_else(
                 || Analysis::convert_value_to_type(node.span(), v, &elt_type),
@@ -100,15 +148,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             }
         }
 
-        a.assign_type(
-            node.node_id,
-            Arc::new(Type::AnonArray(AnonArrayType {
-                size: Some(elts.len()),
-                elt_type,
-            })),
-        );
-        a.assign_value(node.node_id, Value::AnonArray(AnonArrayValue::new(values)));
-        ControlFlow::Continue(())
+        ControlFlow::Continue(Some((elt_type, values)))
     }
 
     /// Recompute the type and value of an array subscript expression
@@ -122,6 +162,8 @@ impl<'ast> FinalizeConstantExprs<'ast> {
         let anon_array = match a.value_map.get(&e1.node_id) {
             Some(Value::AnonArray(anon_array))
             | Some(Value::Array(ArrayValue { anon_array, .. })) => anon_array.clone(),
+            Some(Value::AnonVector(vector)) => vector.elements.clone(),
+            Some(Value::Vector(vector)) => vector.elements.clone(),
             _ => {
                 a.skip("the value of a subscripted array");
                 return ControlFlow::Continue(());
@@ -152,15 +194,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             return ControlFlow::Break(());
         }
         let Some(element) = index.to_usize().and_then(|index| anon_array.get(index)) else {
-            SemanticError::InvalidIntValue {
-                loc: e2.span(),
-                v: Some(index.clone()),
-                msg: format!(
-                    "index value is not in the range [0, {}]",
-                    anon_array.len().saturating_sub(1)
-                ),
-            }
-            .emit();
+            Analysis::index_out_of_bounds(e2, index, anon_array.len()).emit();
             return ControlFlow::Break(());
         };
         let element = element.clone();
@@ -170,7 +204,7 @@ impl<'ast> FinalizeConstantExprs<'ast> {
             Some(ty) => match ty.deref() {
                 Type::AnonArray(anon) => Some(anon.elt_type.clone()),
                 Type::Array(arr) => Some(arr.anon_array.elt_type.clone()),
-                _ => None,
+                ty => ty.as_anon_vector().and_then(|v| v.elt_type.clone()),
             },
             None => None,
         };
@@ -311,6 +345,7 @@ impl<'ast> Visitor<'ast> for FinalizeConstantExprs<'ast> {
             ExprKind::ArraySubscript { e1, e2 } => self.expr_array_subscript_node(a, node, e1, e2),
             ExprKind::Dot { e, id } => self.expr_dot_node(a, node, e, &id.data),
             ExprKind::Struct(members) => self.expr_struct_node(a, node, members),
+            ExprKind::Vector(elts) => self.expr_vector_node(a, node, elts),
             // An identifier use was updated by constant_use during super_visit,
             // and every other kind of expression keeps the type and value it had
             // before the type definitions were finalized

@@ -12,6 +12,7 @@ pub enum ComponentMember {
     DefEnum(DefEnum),
     DefStateMachine(DefStateMachine),
     DefStruct(DefStruct),
+    DefVector(DefVector),
     SpecCommand(SpecCommand),
     SpecContainer(SpecContainer),
     SpecEvent(SpecEvent),

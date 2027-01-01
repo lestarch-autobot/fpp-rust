@@ -43,12 +43,26 @@ impl Value {
             Value::Array(ArrayValue { anon_array, ty }) => {
                 write!(f, "{}: {}", anon_array, ty.node.name.data)
             }
+            Value::AnonVector(vector) => vector_elements(&vector.elements, f),
+            Value::Vector(vector) => {
+                vector_elements(&vector.elements, f)?;
+                write!(f, ": {}", vector.ty.node.name.data)
+            }
             Value::AnonStruct(anon_struct) => fmt::Display::fmt(anon_struct, f),
             Value::Struct(StructValue { anon_struct, ty }) => {
                 write!(f, "{}: {}", anon_struct, ty.node.name.data)
             }
         }
     }
+}
+
+/// `< 1, 2 >`, or `< >` if there are no elements
+fn vector_elements(elements: &AnonArrayValue, f: &mut Formatter<'_>) -> fmt::Result {
+    f.write_str("<")?;
+    for (i, element) in elements.iter().enumerate() {
+        write!(f, "{} {element}", if i > 0 { "," } else { "" })?;
+    }
+    f.write_str(" >")
 }
 
 impl fmt::Display for AnonArrayValue {

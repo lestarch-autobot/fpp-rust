@@ -82,6 +82,44 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// `opt(dictionary) ~ (vector ~>! ident <~! equals) ~! (langle ~>! exprNode)
+    /// ~! opt(colon ~>! node(typeName)) ~! (rangle ~>! node(typeName)) ~!
+    /// opt(default ~>! exprNode) ~! opt(format ~>! node(literalString))`
+    pub(super) fn def_vector(&mut self) -> ParseResult<DefVector> {
+        self.syntax_scope(DEF_VECTOR, |p| {
+            let start = p.pos;
+            let dictionary = p.opt(|p| p.keyword(Dictionary))?;
+            p.keyword(Vector)?;
+            let name = p.name().commit(p)?;
+            p.accept(Equals).commit(p)?;
+            let (size, length_rep_type) = p
+                .syntax_scope(INDEX_OR_SIZE, |p| {
+                    p.accept(LeftAngle)?;
+                    let size = p.expr_node().commit(p)?;
+                    let length_rep_type = p.opt(|p| {
+                        p.accept(Colon)?;
+                        p.type_name().commit(p)
+                    })?;
+                    p.accept(RightAngle).commit(p)?;
+                    Ok((size, length_rep_type))
+                })
+                .commit(p)?;
+            let elt_type = p.type_name().commit(p)?;
+            let default = p.opt_clause(DEFAULT, Default, P::expr_node)?;
+            let format = p.opt_clause(FORMAT, Format, P::literal_string)?;
+            Ok(DefVector {
+                node_id: p.node(start),
+                name,
+                size,
+                length_rep_type,
+                elt_type,
+                default,
+                format,
+                is_dictionary_def: dictionary.is_some(),
+            })
+        })
+    }
+
     pub(super) fn interface_member_node(&mut self) -> ParseResult<InterfaceMember> {
         self.scope(|p| {
             alt!(
@@ -297,6 +335,7 @@ impl<'a> Parser<'a> {
                 p.def_struct().map(DefStruct),
                 p.def_system().map(DefSystem),
                 p.def_topology().map(DefTopology),
+                p.def_vector().map(DefVector),
                 p.spec_include().map(SpecInclude),
                 p.spec_loc().map(SpecLoc),
                 p.spec_template_expand().map(SpecTemplateExpand),

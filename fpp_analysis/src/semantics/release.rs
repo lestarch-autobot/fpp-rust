@@ -13,8 +13,9 @@
 
 use super::anon_array_value::Elements;
 use super::{
-    AliasType, AnonArrayType, AnonArrayValue, AnonStructType, AnonStructValue, ArrayType,
-    ArrayValue, StructType, StructValue, Type, Value,
+    AliasType, AnonArrayType, AnonArrayValue, AnonStructType, AnonStructValue, AnonVectorType,
+    AnonVectorValue, ArrayType, ArrayValue, StructType, StructValue, Type, Value, VectorType,
+    VectorValue,
 };
 use indexmap::IndexMap;
 use std::sync::{Arc, LazyLock};
@@ -34,6 +35,7 @@ enum Part {
     Type(Arc<Type>),
     Array(Arc<ArrayType>),
     Struct(Arc<StructType>),
+    Vector(Arc<VectorType>),
     Value(Value),
     Shared(Arc<Value>),
     Members(Arc<IndexMap<String, Value>>),
@@ -69,6 +71,17 @@ impl Release {
         }
     }
 
+    fn vector_type(&mut self, vector: &mut VectorType) {
+        self.anon_vector_type(&mut vector.anon_vector);
+        (self.0).extend(vector.length_rep_type.take().map(Part::Type));
+        let default = vector.default.take();
+        self.0.extend(default.map(Value::Vector).map(Part::Value));
+    }
+
+    fn anon_vector_type(&mut self, vector: &mut AnonVectorType) {
+        self.0.extend(vector.elt_type.take().map(Part::Type));
+    }
+
     fn anon_struct_value(&mut self, members: &mut AnonStructValue) {
         let members = std::mem::replace(&mut members.members, NO_MEMBERS.clone());
         self.0.push(Part::Members(members));
@@ -89,6 +102,17 @@ impl Release {
                 self.anon_struct_value(&mut anon_struct);
                 self.0.push(Part::Struct(ty));
             }
+            Value::AnonVector(AnonVectorValue {
+                mut elements,
+                elt_type,
+            }) => {
+                self.anon_array_value(&mut elements);
+                self.0.extend(elt_type.map(Part::Type));
+            }
+            Value::Vector(VectorValue { mut elements, ty }) => {
+                self.anon_array_value(&mut elements);
+                self.0.push(Part::Vector(ty));
+            }
             // These hold no type or value that holds another
             Value::PrimitiveInteger(_)
             | Value::AbsType(_)
@@ -107,6 +131,8 @@ impl Release {
             Type::AnonStruct(mut members) => self.anon_struct_type(&mut members),
             Type::Array(array) => self.0.push(Part::Array(array)),
             Type::Struct(members) => self.0.push(Part::Struct(members)),
+            Type::AnonVector(mut vector) => self.anon_vector_type(&mut vector),
+            Type::Vector(vector) => self.0.push(Part::Vector(vector)),
             Type::PrimitiveInt(_)
             | Type::Float(_)
             | Type::String(_)
@@ -144,6 +170,11 @@ impl Release {
                         self.anon_struct_type(&mut members.anon_struct);
                         let default = members.default.take();
                         self.0.extend(default.map(Value::Struct).map(Part::Value));
+                    }
+                }
+                Part::Vector(vector) => {
+                    if let Some(mut vector) = Arc::into_inner(vector) {
+                        self.vector_type(&mut vector);
                     }
                 }
                 Part::Value(value) => self.value(value),

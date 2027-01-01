@@ -61,6 +61,72 @@ fn an_error_in_a_template_that_is_never_expanded_is_reported() {
     one("direction", &topology("i.back -> i.out"), 7, "direction");
 }
 
+/// Review of range types: an abstract type stood for every type parameter, so
+/// what asks for a type of a kind was an error.
+#[test]
+fn a_use_that_some_type_allows_is_not_an_error() {
+    for (index, member) in [
+        "enum E: D { A, B }",
+        "type R = D in [0, 3]",
+        "array A = [3] D default [ 1, 2, 3 ]",
+        "array A = [3] D default [ \"a\", \"b\", \"c\" ]",
+        "array A = [2] D default [ [ 1, 2 ], [ 3, 4 ] ]",
+        "array A = [3] D format \"{.3f}\"",
+        "array A = [3] D format \"{x}\"",
+        "struct S { x: D } default { x = { y = 1 } }",
+        "dictionary array A = [3] D",
+        "constant c = sizeof(D)",
+        "vector V = <3: D> U8 default < 1 >",
+        "vector V = <3> D default < 1, 2 >",
+        "module Fw { port Cmd; port CmdReg; port CmdResponse; port Tlm; port Time\n\
+         port PrmGet; port PrmSet; port PrmVal; type ParamValid; type Time; type Tlm }\n\
+         active component C {\n\
+         async input port p: P\ncommand recv port a\ncommand reg port b\n\
+         command resp port c\ntelemetry port d\ntime get port e\n\
+         param get port f\nparam set port g\n\
+         telemetry Ch: D low { red 1 }\nparam P1: D default 5\n}",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let model = format!("{PORTS}module template T(type D, instance i: I) {{\n{member}\n}}\n");
+        let found = errors(&format!("type_{index}"), &model);
+        assert_eq!(found, [], "{member}");
+    }
+    let both = "module template T(type D, type E) {\n\
+                array A = [3] D default \"a\"\narray B = [3] E default 1\n}\n";
+    assert_eq!(errors("two_types", both), []);
+}
+
+#[test]
+fn an_error_with_every_type_is_one_of_the_template() {
+    let template = |member: &str| {
+        format!("{PORTS}module template T(type D, instance i: I) {{\n{member}\n}}\n")
+    };
+    for (index, (member, message)) in [
+        ("constant c = nosuch", "nosuch"),
+        // (the reference rejects it with an enum, too)
+        ("constant c = D.X", "symbol D is not defined"),
+        ("array A = [3] U32 default \"x\"", "cannot convert string"),
+        ("array A = [3] D default nosuch", "nosuch"),
+        ("struct S { x: U8 } default { y = 1 }", "cannot convert"),
+        ("struct S { x: D } default { y = 1 }", "cannot convert"),
+        ("vector V = <3> U32 default < \"x\" >", "cannot convert"),
+        (
+            "topology Top {\ninstance i\nconnections C { i.nosuch -> i.back }\n}",
+            "nosuch",
+        ),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let found = errors(&format!("every_type_{index}"), &template(member));
+        assert_eq!(found.len(), 1, "{member}: {found:?}");
+        assert!(found[0].1.contains(message), "{member}: {found:?}");
+        assert!(!found[0].1.contains("__fpp"), "{member}: {found:?}");
+    }
+}
+
 #[test]
 fn what_depends_on_an_argument_is_not_an_error() {
     let model = format!(

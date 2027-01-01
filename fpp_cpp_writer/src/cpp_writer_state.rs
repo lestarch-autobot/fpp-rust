@@ -3,7 +3,7 @@
 //! paths that follow from them.
 
 use crate::compute_cpp_files::file_names;
-use fpp_analysis::semantics::{StateMachine, Symbol, SymbolInterface, Type};
+use fpp_analysis::semantics::{StateMachine, Symbol, SymbolInterface, Type, Value};
 use fpp_analysis::{Analysis, UsedSymbols};
 use fpp_core::{File, Span};
 use std::collections::BTreeMap;
@@ -193,6 +193,7 @@ impl<'a> CppWriterState<'a> {
             Symbol::AbsType(_) => name,
             Symbol::AliasType(_) => file_names::get_alias_type(&name),
             Symbol::ArrayType(_) => file_names::get_array(&name),
+            Symbol::VectorType(_) => file_names::get_vector(&name),
             Symbol::Component(_) => file_names::get_component(&name),
             Symbol::EnumType(_) => file_names::get_enum(&name),
             Symbol::Port(_) => file_names::get_port(&name),
@@ -243,14 +244,35 @@ impl<'a> CppWriterState<'a> {
     }
 }
 
+/// The type that represents the values of `t` in C++: the underlying type,
+/// or for a range type that of its base type. The pinned reference writes a
+/// range type as a class, which it is not in C++ (`U8::SERIALIZED_SIZE`), so
+/// its C++ does not compile (docs/DEVIATIONS.md).
+pub fn representation_type(t: &Arc<Type>) -> Arc<Type> {
+    match &*Type::underlying_type(t) {
+        Type::Range(range) => Type::underlying_type(&range.base_type),
+        _ => Type::underlying_type(t),
+    }
+}
+
+/// The value that value initialization gives an object of type `t` in C++.
+/// For a range type that is the default value of its base type, which may not
+/// be in the range.
+pub fn value_initialized(t: &Arc<Type>) -> Option<Value> {
+    match &*Type::underlying_type(t) {
+        Type::Range(range) => range.base_type.default_value(),
+        _ => t.default_value(),
+    }
+}
+
 /// Whether `t` is a primitive type, which is not serializable.
 pub fn is_primitive(t: &Arc<Type>) -> bool {
-    Type::underlying_type(t).is_primitive()
+    representation_type(t).is_primitive()
 }
 
 /// Whether `t` is a string type.
 pub fn is_string_type(t: &Arc<Type>) -> bool {
-    matches!(*Type::underlying_type(t), Type::String(_))
+    matches!(*representation_type(t), Type::String(_))
 }
 
 /// An include directive for a user header.

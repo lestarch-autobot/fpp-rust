@@ -102,6 +102,16 @@ impl<'a> Parser<'a> {
                 .map(ExprKind::Array)
             }
 
+            /// `langle ~>! elementSequence(exprNode, comma) <~! rangle`
+            fn vector_expr(p: &mut P) -> ParseResult<ExprKind> {
+                p.syntax(EXPR_VECTOR, |p| {
+                    p.list(EXPR_VECTOR_MEMBER_LIST, LeftAngle, RightAngle, |p| {
+                        p.element_sequence(P::expr_node, Comma)
+                    })
+                })
+                .map(ExprKind::Vector)
+            }
+
             /// `opt(dot) ~ ident`
             fn ident_expr(p: &mut P) -> ParseResult<ExprKind> {
                 p.syntax(EXPR_IDENT, |p| {
@@ -179,6 +189,7 @@ impl<'a> Parser<'a> {
                 struct_expr(p),
                 p.syntax(EXPR_LITERAL, |p| p.keyword(True))
                     .map(|_| ExprKind::LiteralBool(true)),
+                vector_expr(p),
                 p.failure("expression expected"),
             )?;
             Ok(Expr {
