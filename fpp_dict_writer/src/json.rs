@@ -474,6 +474,12 @@ mod tests {
         assert_eq!(array.runs(), [(Json::int(7), 5), (Json::int(8), 1)]);
     }
 
+    #[test]
+    fn the_two_zeros_are_different_elements() {
+        let zeros = JsonArray::from_iter([Json::double(-0.0), Json::double(0.0)]);
+        assert_eq!(zeros.runs().len(), 2);
+    }
+
     /// The model of the builder, appending every copy of a run.
     struct EveryCopy(JavaStringBuilder);
 

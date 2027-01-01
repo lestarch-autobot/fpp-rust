@@ -6,13 +6,24 @@ use std::fmt;
 use fpp_analysis::semantics::{java_double_to_string, shortest_digits};
 
 /// A JSON number.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub enum JsonNumber {
     /// An integer of any size, printed in decimal.
     Integer(BigInt),
     /// A finite floating-point number, printed as `java.lang.Double.toString`
     /// prints it.
     Double(f64),
+}
+
+/// Equal numbers print the same: `-0.0` is not `0.0`.
+impl PartialEq for JsonNumber {
+    fn eq(&self, other: &JsonNumber) -> bool {
+        match (self, other) {
+            (JsonNumber::Integer(a), JsonNumber::Integer(b)) => a == b,
+            (JsonNumber::Double(a), JsonNumber::Double(b)) => a.to_bits() == b.to_bits(),
+            _ => false,
+        }
+    }
 }
 
 impl JsonNumber {

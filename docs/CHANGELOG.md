@@ -39,6 +39,7 @@ buried in it.
 
 | Pull request | What it did |
 | --- | --- |
+| v4.0.0: the two zeros | `-0.0` and `0.0` next to each other in the default value of an array were written as two copies of the first, which also changed the order of the types (`JsonNumber` compared them as equal). Older than the pin move; found by `fpp-to-dict/r4_flt_array_v4`. |
 | sixth external review | The locale findings were closed by #121's shared locale layer (`fpp_core/src/native_path.rs`) but for one case, fixed here: a locale whose character set cannot be asked for (no `locale` utility on `PATH`) is read from `LOCPATH` or its name, else taken for US-ASCII, so no directory is made that the user did not name. `scripts/differential-dict-layout-locales.py` (19 cases in 19 locales) replaces `differential-layout-locale.sh`. The launchers of the reference tools refuse a JDK other than the pinned one. `pyflakes` on every Python file. Workflow `differential-oversized.yml`, on request. 103 `r6_*` supplemental tests. |
 | #118 (fifth external review) | Oversized dictionaries end as the native image of the reference does; the JDK of the reference pinned to 25.0.5.1; `-XX:-UsePerfData` on every reference JVM; validity of generated models judged by Scala; typed errors in the encoder and the layout writer. |
 | #107 (fourth external review) | Arrays as runs of an element; the generated differential repaired; path cases run live in a throw-away root. |
