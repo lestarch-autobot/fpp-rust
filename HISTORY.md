@@ -3158,6 +3158,18 @@ What was measured for [docs/V4.md](docs/V4.md).
   not closed still takes it, for that text is ambiguous). `< 1, 2 >[1.0]` was
   an internal error. A stray `<`, as in `array A = <3> U8`, did not keep the
   error of the pin (`fpp/tests/vectors.rs`).
+- **Second look at those three** (`ba465531e`): the models of the findings
+  worked, and the fixes had broken others. A bracket closed on a later line
+  after an error lost most of the file; `< 1, 2 >[1e400]` was still an
+  internal error; a vector on the line after `a = true` was rejected in a file
+  with no vector definition. All are fixed, each with a test that fails
+  without its fix. Measured after that: of 416 ways to have a wrong bracket in
+  a definition, the definitions after it lose an answer of the language server
+  in 2 (`type Z = U8 in [[1`, and the same for an array); in 66 at
+  `ba465531e`, in 129 at `d8dc69b20`. 2,968 models with `<` and `>` put in
+  between their tokens: no vector that #1211 accepts is rejected, and the
+  error is the one of the pin or of #1211, except in 18 models that have
+  both a range type and a vector; neither Scala version has both.
 - **Found by that review in the Scala code generator**, and the same here: the
   C++ of the smallest `I64` value does not compile with `-Werror`; a vector
   has changed when its deserialization fails after the length.

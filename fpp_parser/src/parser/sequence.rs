@@ -363,15 +363,16 @@ impl<'a> Parser<'a> {
     /// of the input
     fn at_sequence_end(&mut self) -> bool {
         match self.peek() {
-            EOF | RightCurly | RightParen | RightSquare => true,
-            RightAngle => self.angle_is_paired(),
+            EOF | RightCurly => true,
+            RightParen | RightSquare | RightAngle => self.is_paired(),
             _ => false,
         }
     }
 
-    /// Whether the next token, `<` or `>`, has the other one. One that has
-    /// not is no bracket: a text without vectors may have it (`1 < 2`).
-    fn angle_is_paired(&mut self) -> bool {
+    /// Whether the next token, `<` or a closing token other than `}`, has the
+    /// other one. One that has not is no bracket: a text without vectors may
+    /// have `1 < 2`, and a `]` that nothing opens does not end a module.
+    fn is_paired(&mut self) -> bool {
         let pos = self.pos;
         self.closers()[pos] as usize != self.tokens.len()
     }
@@ -407,9 +408,9 @@ impl<'a> Parser<'a> {
         loop {
             let kind = self.peek();
             match kind {
-                EOF | RightCurly | RightParen | RightSquare => return false,
-                RightAngle if self.angle_is_paired() => return false,
-                LeftAngle if !self.angle_is_paired() => self.pos += 1,
+                EOF | RightCurly => return false,
+                RightParen | RightSquare | RightAngle if self.is_paired() => return false,
+                LeftAngle if !self.is_paired() => self.pos += 1,
                 LeftCurly | LeftParen | LeftSquare | LeftAngle => {
                     let opener = self.pos;
                     let closer = self.closers()[opener] as usize;
@@ -443,8 +444,8 @@ impl<'a> Parser<'a> {
     /// For each token that opens an enclosure, the index of the token that
     /// closes it, or the number of tokens. `}` closes the innermost `{`, `]`
     /// and `)` the innermost `[` or `(` (a range has one of each) that no `{`
-    /// encloses, and `>` closes `<` and nothing else. A `>` that closes has
-    /// its own index.
+    /// encloses, and `>` closes `<` and nothing else. A `]`, `)` or `>` that
+    /// closes has its own index.
     ///
     /// A `[` or `(` that a `}` or the end of the text leaves open is one that
     /// is not written to its end yet: it has the index of the next end of
@@ -483,6 +484,7 @@ impl<'a> Parser<'a> {
                             open.pop_if(|opener| tokens[*opener].kind != LeftCurly)
                         {
                             closers[opener] = i as u32;
+                            closers[i] = i as u32;
                         }
                     }
                     RightCurly => {

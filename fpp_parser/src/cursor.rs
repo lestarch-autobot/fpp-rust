@@ -156,8 +156,9 @@ impl<'a> Cursor<'a> {
                 TokenKind::Whitespace if !self.content[self.pos..].starts_with(['\\', '\x0c']) => {
                     self.pos += token.len;
                 }
-                // Skip comments
-                TokenKind::Comment => {
+                // Skip comments, and invalid tokens, which the lexer reported:
+                // one on its own line is in one run of newlines
+                TokenKind::Comment | TokenKind::Unknown => {
                     self.pos += token.len;
                 }
                 _ => return Some(token),

@@ -459,6 +459,23 @@ impl<'ast> EvalConstantExprs<'ast> {
         let index = match &a.index_value(e1, e2) {
             Some(Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }))
             | Some(Value::Integer(IntegerValue(value))) => &value.clone(),
+            // A float that has no integer value, and a vector: the reference
+            // has none
+            Some(Value::Float(FloatValue { value, .. }))
+                if !value.is_finite()
+                    && matches!(
+                        a.value_map.get(&e1.node_id),
+                        Some(Value::Vector(_) | Value::AnonVector(_))
+                    ) =>
+            {
+                SemanticError::InvalidIntValue {
+                    loc: e2.span(),
+                    v: None,
+                    msg: "value is not finite".to_string(),
+                }
+                .emit();
+                return ControlFlow::Break(());
+            }
             Some(_) => {
                 SemanticError::InvalidType {
                     loc: e2.span(),

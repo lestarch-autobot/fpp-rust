@@ -135,8 +135,42 @@ fn a_model_without_vectors_is_as_before() {
         ("struct S { <a>: U8 }", "1.12: invalid token: '<'"),
         ("struct S { a: U8, <b>: U8 }", "1.19: invalid token: '<'"),
         ("module M {\n< 1 >\n}", "2.1: invalid token: '<'"),
+        ("constant <a> = 1", "1.10: invalid token: '<'"),
+        ("module <M> { }", "1.8: invalid token: '<'"),
+        ("port P(<a>: U8)", "1.8: invalid token: '<'"),
+        ("port P(a: U8, <b>: U8)", "1.15: invalid token: '<'"),
+        ("struct S {\na: U8\n<b>: U8\n}", "3.1: invalid token: '<'"),
+        ("type T = U8 <1>", "1.13: invalid token: '<'"),
+        ("constant a = sizeof(<U8>)", "1.21: invalid token: '<'"),
+        ("constant a = true <1>", "1.19: invalid token: '<'"),
     ] {
         assert_eq!(errors(model)[0], first, "{model}");
+    }
+}
+
+/// A text that has vectors and no definition of one: `<` starts one wherever
+/// the grammar has an expression.
+#[test]
+fn a_vector_is_read_wherever_an_expression_is() {
+    for model in [
+        "constant s = {\n  a = true\n  b = < 1, 2 >\n}",
+        "constant s = {\n  a = false\n  b = < 1, 2 >\n  c = 1\n}",
+        "struct S { b: V } default {\n  a = true\n  b = <1>\n}",
+        "enum E {\n  A\n  B = <1>\n}",
+        "constant a =\n  <1>",
+        "constant a = [\n  true\n  <1>\n]",
+        "constant a = [ { x = <1>, y = (<2>) }, -<3>, 1 << <4>, a[<5>] ]",
+        "type T = U8 in (<1>, <2>]",
+        "array A = [<1>] U8 default <1>",
+        "expand T(constant <1>, type U8, constant <2>)",
+        "instance i: C base id <1> queue size <2> priority <3> cpu <4> { phase <5> \"x\" }",
+        "passive component C {\n  telemetry T: U8 id <1> low { red <2> } high { orange <3> }\n  \
+         event E severity fatal format \"\" throttle <4> every <5>\n  \
+         param P: U8 default <6> set opcode <7>\n}",
+    ] {
+        let out = run(env!("CARGO_BIN_EXE_fpp-syntax"), &[], model);
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{model}\n{stderr}");
     }
 }
 
@@ -214,6 +248,11 @@ fn what_the_specification_forbids_is_an_error() {
         (
             "constant a = < 1, 2 >[-1]",
             "2.23: invalid integer value -1",
+        ),
+        ("constant a = < 1, 2 >[1e400]", "2.23: value is not finite"),
+        (
+            "constant a = < 1, 2 >[1e308 * 10]",
+            "2.29: value is not finite",
         ),
         ("constant a = < >[0]", "2.14: < > has no element type"),
         (

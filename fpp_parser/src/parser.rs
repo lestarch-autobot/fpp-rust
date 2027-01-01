@@ -319,8 +319,15 @@ pub fn parse_with_missing_name<T>(
             // An enclosure that is not closed yet (`struct S { z:`,
             // `port P(a:`): the tokens that close the innermost ones are
             // read there too, after the name or without one (`z: T`)
+            // (not the ones that the text closes itself: the token that does
+            // would then close another one)
             let open = open_enclosures(&tokens[..place]);
-            for closed in 1..=open.len().min(ENCLOSURES_CLOSED) {
+            let closed_by_text = closed_later(&tokens, place, &content);
+            let to_close = (open.iter().rev())
+                .take_while(|(_, from)| !closed_by_text.contains(from))
+                .take(ENCLOSURES_CLOSED)
+                .count();
+            for closed in 1..=to_close {
                 let closers = || {
                     open.iter()
                         .rev()
@@ -339,7 +346,7 @@ pub fn parse_with_missing_name<T>(
                 ));
                 attempts.push((false, from, closers().chain(eol()).collect()));
                 // (`array A = [` and `port p: [`: the size, then the type)
-                if closed == 1 {
+                if closed <= 2 {
                     let both = [name()].into_iter().chain(closers()).chain([name()]);
                     attempts.push((true, from, both.chain(eol()).collect()));
                     // (`port p: [2`: the size is written, the type is not)
@@ -356,6 +363,15 @@ pub fn parse_with_missing_name<T>(
                     };
                     attempts.push((true, from, [name()].into_iter().chain(bound()).collect()));
                     attempts.push((false, from, bound().collect()));
+                    // (`array A = [(` and `vector V = <2: U8 in [`)
+                    if closed == 2 {
+                        let typed = [name(), token(TokenKind::Comma, None)]
+                            .into_iter()
+                            .chain([token(TokenKind::MinusMinus, None)])
+                            .chain(closers())
+                            .chain([name()]);
+                        attempts.push((true, from, typed.chain(eol()).collect()));
+                    }
                 }
             }
             for (named, closed_from, attempt) in attempts {
@@ -454,6 +470,50 @@ struct Closed<T> {
     result: T,
     left: Vec<usize>,
     from: BytePos,
+}
+
+/// The places of the brackets before the token `place` that the text closes
+/// after it: each `[` and `(`, which has its closing token in the definition
+/// that it is in, and each `{` with its `}` on the line of `place`. Another `}`
+/// may be that of a definition around it (`module M { struct S { a:`).
+fn closed_later(tokens: &[Token], place: usize, content: &str) -> Vec<BytePos> {
+    let mut open: Vec<usize> = Vec::new();
+    let mut closed = Vec::new();
+    let line = (place.checked_sub(1).map_or(0, |last| tokens[last].end)) as usize;
+    for (i, token) in tokens.iter().enumerate() {
+        let is_curly = |opener: &mut usize| tokens[*opener].kind == TokenKind::LeftCurly;
+        let is_angle = |opener: &mut usize| tokens[*opener].kind == TokenKind::LeftAngle;
+        let opener = match token.kind {
+            TokenKind::LeftCurly
+            | TokenKind::LeftParen
+            | TokenKind::LeftSquare
+            | TokenKind::LeftAngle => {
+                open.push(i);
+                None
+            }
+            TokenKind::RightAngle => open.pop_if(|opener| is_angle(opener)),
+            TokenKind::RightParen | TokenKind::RightSquare => {
+                while open.pop_if(|opener| is_angle(opener)).is_some() {}
+                open.pop_if(|opener| !is_curly(opener))
+            }
+            TokenKind::RightCurly => {
+                while open.pop_if(|opener| !is_curly(opener)).is_some() {}
+                (open.pop()).filter(|_| {
+                    !content
+                        .get(line..token.start as usize)
+                        .is_some_and(|between| between.contains('\n'))
+                })
+            }
+            _ => None,
+        };
+        if let Some(opener) = opener
+            && opener < place
+            && i >= place
+        {
+            closed.push(tokens[opener].start);
+        }
+    }
+    closed
 }
 
 /// The tokens that close the enclosures that are open after `tokens`,

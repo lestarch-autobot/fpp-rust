@@ -502,8 +502,8 @@ fn a_name_half_typed_silences_nothing_else() {
 
 /// The answers at the identifiers `names` of the file `asked`, in a
 /// workspace of `files` and in the same workspace with `valid` written
-/// where `typed` is in the first file: `typed` is on one line, and no
-/// name asked is on it
+/// where `typed` is in the first file: no name asked is in `typed`, which
+/// has as many lines as `valid`
 fn while_typed_and_after(
     model: &str,
     files: &[(&str, &str)],
@@ -557,25 +557,60 @@ fn while_typed_and_after(
 /// of its module, and the rest of the file with it
 #[test]
 fn a_bracket_that_is_not_closed_silences_nothing_else() {
-    for (index, (typed, valid)) in [
-        ("type Z = U8 in [lo", "type Z = U8 in [lo, 5]"),
-        ("type Z = U8 in (lo", "type Z = U8 in (lo, 5)"),
-        ("type Z = U8 in (1, 2 default", "type Z = U8 in (1, 2]"),
-        ("struct Z { x: U8 in [lo }", "struct Z { x: U8 in [lo, 5] }"),
-        ("array Z = [2] U8 in [", "array Z = [2] U8 in [0, 5]"),
-        ("vector Z = <(1", "vector Z = <(1)> U8"),
-        ("array Z = [(1", "array Z = [(1)] U8"),
-        ("constant z = < [ 1, <", "constant z = < [ 1 ] >"),
-    ]
-    .iter()
-    .enumerate()
-    {
+    assert_silences_nothing(
+        "open",
+        &[
+            ("type Z = U8 in [lo", "type Z = U8 in [lo, 5]"),
+            ("type Z = U8 in (lo", "type Z = U8 in (lo, 5)"),
+            ("type Z = U8 in (1, 2 default", "type Z = U8 in (1, 2]"),
+            ("struct Z { x: U8 in [lo }", "struct Z { x: U8 in [lo, 5] }"),
+            ("array Z = [2] U8 in [", "array Z = [2] U8 in [0, 5]"),
+            ("vector Z = <(1", "vector Z = <(1)> U8"),
+            ("array Z = [(1", "array Z = [(1)] U8"),
+            ("constant z = < [ 1, <", "constant z = < [ 1 ] >"),
+            ("vector Z = <2: U8 in [", "vector Z = <2: U8> U8"),
+            ("port Z(a: U8 in [", "port Z(a: U8 in [0, 5])"),
+            ("array Z = [(", "array Z = [(1)] U8"),
+            (
+                "struct Z { x: U8 in (1, 2 default 3 }",
+                "struct Z { x: U8 in (1, 2) }",
+            ),
+            // An invalid token on its own line
+            ("type Z = U8 in <1\n>", "type Z = U8\n"),
+            // Not opened
+            ("array Z = 2] U8", "array Z = [2] U8"),
+            ("constant z = 2)", "constant z = (2)"),
+        ],
+    );
+}
+
+/// The second look at M1: a bracket that the text closes itself, after an
+/// error in it
+#[test]
+fn an_error_in_a_bracket_closed_on_a_later_line_silences_nothing_else() {
+    assert_silences_nothing(
+        "closed",
+        &[
+            ("type Z = U8 in [lo\n  5]", "type Z = U8 in [lo,\n  5]"),
+            ("constant z = (lo\n  + 1)", "constant z = (lo +\n  1)"),
+            ("array Z = [ 1\n  2\n  ] U8", "array Z = [ 1 +\n  2\n  ] U8"),
+            (
+                "port Z(a: U8 in [lo\n  5]\n)",
+                "port Z(a: U8 in [lo,\n  5]\n)",
+            ),
+        ],
+    );
+}
+
+/// What is around the definition `typed` is answered as with `valid`
+fn assert_silences_nothing(model: &str, definitions: &[(&str, &str)]) {
+    for (index, (typed, valid)) in definitions.iter().enumerate() {
         let text = format!(
             "module M {{\nconstant lo = 1\narray B = [2] U8\n{typed}\narray C = [2] B\n}}\n\
              module N {{\narray Q = [2] M.B\narray P = [2] M.C\n}}\n"
         );
         let answers = while_typed_and_after(
-            &format!("bracket_{index}"),
+            &format!("bracket_{model}_{index}"),
             &[("m.fpp", &text)],
             (typed, valid),
             "m.fpp",
