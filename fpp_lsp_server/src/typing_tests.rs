@@ -615,6 +615,74 @@ fn an_invalid_token_at_the_end_of_a_line_silences_nothing_else() {
     );
 }
 
+/// A bracket closed by the closing token of the one around it, of the other
+/// kind: that token may close either (a range has one of each), and the one
+/// around it stayed open and took what follows
+#[test]
+fn a_bracket_closed_by_that_of_the_one_around_it_silences_nothing_else() {
+    for (index, (definition, typed, valid)) in [
+        (
+            "array D = [\n(lo + [2)\n] U8 default [\n1\n2\n]",
+            "[2)",
+            "1)",
+        ),
+        (
+            "passive component K {\nevent Ev(x: B) severity activity high format \"{}\"\n\
+             param R: U8 in [lo, (5] default 3\nparam Q: B\n}",
+            "(5]",
+            "(5)]",
+        ),
+        (
+            "passive component K {\nevent Ev(x: B) severity activity high format \"{}\"\n\
+             telemetry T: U8 in [lo, (5] id 2\ntelemetry Q: B\n}",
+            "(5]",
+            "(5)]",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let text = format!(
+            "module M {{\nconstant lo = 1\narray B = [2] U8\n{definition}\narray C = [2] B\n}}\n\
+             module N {{\narray Q = [2] M.B\narray P = [2] M.C\n}}\n"
+        );
+        let answers = while_typed_and_after(
+            &format!("other_closer_{index}"),
+            &[("m.fpp", &text)],
+            (typed, valid),
+            "m.fpp",
+            &["B", "C"],
+        );
+        for (place, is, was) in answers {
+            assert!(was.hover.is_some(), "{definition}: {place}");
+            assert_eq!(is.hover, was.hover, "{definition}: {place}");
+            assert_eq!(is.definition, was.definition, "{definition}: {place}");
+            assert_eq!(is.references, was.references, "{definition}: {place}");
+        }
+    }
+}
+
+/// The same in a port: its parameters keep their hover, and the names around
+/// it their answers (the types of the port itself are no references yet)
+#[test]
+fn a_range_not_closed_in_a_port_keeps_the_other_parameters() {
+    let text = "module M {\nconstant lo = 1\narray B = [2] U8\n\
+                port Z(\nb: U8 in [0, lo\nref c: B\nd: B\n)\narray C = [2] B\n}\n\
+                module N {\narray P = [2] M.C\n}\n";
+    let answers = while_typed_and_after(
+        "other_closer_port",
+        &[("m.fpp", text)],
+        ("[0, lo", "[0, lo]"),
+        "m.fpp",
+        &["c", "d", "C"],
+    );
+    for (place, is, was) in answers {
+        assert!(was.hover.is_some(), "{place}");
+        assert_eq!(is.hover, was.hover, "{place}");
+        assert_eq!(is.definition, was.definition, "{place}");
+    }
+}
+
 /// What is around the definition `typed` is answered as with `valid`
 fn assert_silences_nothing(model: &str, definitions: &[(&str, &str)]) {
     for (index, (typed, valid)) in definitions.iter().enumerate() {

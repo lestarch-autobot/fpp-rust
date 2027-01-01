@@ -3174,10 +3174,20 @@ What was measured for [docs/V4.md](docs/V4.md).
   major finding, and five minor ones, all in the language server while the
   text is invalid. Fixed: an invalid token at the end of a line, after a token
   that takes newlines (`constant v = < lo, <`), took the end of the line, and
-  the next definition had no answers. The other four are in `STATUS.md`.
+  the next definition had no answers. The other four are fixed below.
   The cause, a change of `4d45fe3bd`, was worse than the review saw: the
   lossless tree of 170 of 19,393 files did not hold such a token (`corpus.rs`,
   which only CI runs). It is redone in `cursor.rs`.
+- **The other four minor findings are fixed.** Three had one cause: a bracket
+  closed by the other kind of closing token counted as closed by the text,
+  also when that left the bracket around it open (`U8 in [lo, (5]`, `(lo +
+  [2)` in a size, `[0, lo` before the `)` of a port), so the missing token was
+  not tried. The fourth, the time of a text that is broken all over, is
+  bounded by the tokens that are read again: from opening the file to the
+  first answer, 20,000 lines `vector Z = <(1` took 11.0 s and take 1.2 s,
+  5,000 took 2.6 s and take 0.9 s. `a_bracket_closed_by_that_of_the_one_around_it_silences_nothing_else`
+  and `a_range_not_closed_in_a_port_keeps_the_other_parameters` fail without
+  the first fix.
 - **Checks of CI that the local checks do not run** (`ba465531e`, 33 red):
   most could not download the jar of the new pin, which is no asset of a
   release. The others were defects of the branch: a stub of the Python

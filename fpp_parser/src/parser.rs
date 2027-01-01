@@ -68,6 +68,12 @@ pub const MISSING_NAME: &str = "<missing>";
 /// tries a name: each costs a few parses of the text
 pub const MISSING_NAMES_TRIED: usize = 16;
 
+/// The most tokens that [`parse_with_missing_name`] reads again before it
+/// tries the next error: a large text that is broken all over (thousands of
+/// lines `vector Z = <(1`) costs each of them some forty parses. Counted in
+/// tokens, not in seconds, so that the result does not depend on the machine.
+const TOKENS_READ_AGAIN: usize = 2_000_000;
+
 /// The most enclosures that [`parse_with_missing_name`] closes at one place
 const ENCLOSURES_CLOSED: usize = 3;
 
@@ -110,7 +116,8 @@ pub struct TextNotRead {
 /// (`typeDemo` when `type` is written). The other errors of the text (lexer errors, elements that do not
 /// parse with a name either) are skipped as [`parse`] skips them, but an
 /// identifier next to a character of a lexer error is read as [`MISSING_NAME`]; a name is
-/// tried at the first [`MISSING_NAMES_TRIED`] errors. The diagnostics are
+/// tried at the first [`MISSING_NAMES_TRIED`] errors, and at fewer in a large
+/// text where that takes more than a fixed amount of work. The diagnostics are
 /// those of [`parse`]. The places of the names are returned with the result,
 /// and then the text that is not read as it is written: from the bracket
 /// of each enclosure that is closed here and not in the text, or that is
@@ -176,7 +183,9 @@ pub fn parse_with_missing_name<T>(
         return (result, names, to_the_end(unread, Vec::new(), goes_on));
     }
     // The errors of the text, in the way they are counted below
+    let tokens_read = std::cell::Cell::new(0);
     let silent = |tokens: &[Token]| {
+        tokens_read.set(tokens_read.get() + tokens.len());
         let mut parser = Parser::new(tokens, source_file, include_span, content.len());
         parser.silent = true;
         parser.recovery = Some(Recovery::default());
@@ -268,7 +277,10 @@ pub fn parse_with_missing_name<T>(
         hidden = true;
     }
     let mut nth = 0;
-    for _ in 0..MISSING_NAMES_TRIED {
+    for tried in 0..MISSING_NAMES_TRIED {
+        if tried > 0 && tokens_read.get() > TOKENS_READ_AGAIN {
+            break;
+        }
         let Some(at) = errors.get(nth) else {
             break;
         };
@@ -476,9 +488,22 @@ struct Closed<T> {
 /// after it: each `[` and `(`, which has its closing token in the definition
 /// that it is in, and each `{` with its `}` on the line of `place`. Another `}`
 /// may be that of a definition around it (`module M { struct S { a:`).
+///
+/// Not a bracket closed by the other kind of closing token (which is right in
+/// a range) when one around it is never closed (`U8 in [lo, (5]`): the token
+/// is that of the one around it.
 fn closed_later(tokens: &[Token], place: usize, content: &str) -> Vec<BytePos> {
     let mut open: Vec<usize> = Vec::new();
     let mut closed = Vec::new();
+    // The brackets closed by the other kind of token
+    let mut mixed: Vec<usize> = Vec::new();
+    // The ones of these around which a bracket is never closed
+    let mut of_another: Vec<BytePos> = Vec::new();
+    let mut leave_open = |outer: usize, mixed: &mut Vec<usize>| {
+        while let Some(opener) = mixed.pop_if(|opener| *opener > outer) {
+            of_another.push(tokens[opener].start);
+        }
+    };
     let line = (place.checked_sub(1).map_or(0, |last| tokens[last].end)) as usize;
     for (i, token) in tokens.iter().enumerate() {
         let is_curly = |opener: &mut usize| tokens[*opener].kind == TokenKind::LeftCurly;
@@ -494,10 +519,19 @@ fn closed_later(tokens: &[Token], place: usize, content: &str) -> Vec<BytePos> {
             TokenKind::RightAngle => open.pop_if(|opener| is_angle(opener)),
             TokenKind::RightParen | TokenKind::RightSquare => {
                 while open.pop_if(|opener| is_angle(opener)).is_some() {}
-                open.pop_if(|opener| !is_curly(opener))
+                let opener = open.pop_if(|opener| !is_curly(opener));
+                mixed.extend(opener.filter(|opener| {
+                    (tokens[*opener].kind == TokenKind::LeftParen)
+                        != (token.kind == TokenKind::RightParen)
+                }));
+                opener
             }
             TokenKind::RightCurly => {
-                while open.pop_if(|opener| !is_curly(opener)).is_some() {}
+                while let Some(outer) = open.pop_if(|opener| !is_curly(opener)) {
+                    if tokens[outer].kind != TokenKind::LeftAngle {
+                        leave_open(outer, &mut mixed);
+                    }
+                }
                 (open.pop()).filter(|_| {
                     !content
                         .get(line..token.start as usize)
@@ -513,6 +547,15 @@ fn closed_later(tokens: &[Token], place: usize, content: &str) -> Vec<BytePos> {
             closed.push(tokens[opener].start);
         }
     }
+    for outer in open {
+        if matches!(
+            tokens[outer].kind,
+            TokenKind::LeftParen | TokenKind::LeftSquare
+        ) {
+            leave_open(outer, &mut mixed);
+        }
+    }
+    closed.retain(|opener| !of_another.contains(opener));
     closed
 }
 
