@@ -126,11 +126,22 @@ mod tests {
     fn every_crate_of_the_tools_denies_the_print_macros() {
         let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let cargo = std::env::var_os("CARGO").unwrap_or("cargo".into());
+        // The packages of the workspace alone (`--no-deps`): with the
+        // resolved graph, Cargo needs the packages of every platform in
+        // its registry, and a build downloads only those of its own. The
+        // registry here is an empty directory, so the test is the same on
+        // every machine.
+        let registry = std::env::temp_dir().join(format!("fpp-no-registry-{}", std::process::id()));
+        std::fs::create_dir(&registry).unwrap();
         let metadata = std::process::Command::new(cargo)
             .args(["metadata", "--format-version", "1", "--offline", "--locked"])
+            .arg("--no-deps")
+            .env("CARGO_HOME", &registry)
             .current_dir(&workspace)
             .output()
             .unwrap();
+        // Cargo writes nothing there: a directory that is not empty stays
+        let _ = std::fs::remove_dir(&registry);
         assert!(
             metadata.status.success(),
             "{}",
@@ -160,16 +171,18 @@ mod tests {
         assert_eq!(linked.len(), tools.len());
         let mut next = 0;
         while next < linked.len() {
-            let node = (metadata["resolve"]["nodes"].as_array().unwrap().iter())
-                .find(|node| node["id"] == linked[next].as_str())
-                .unwrap();
-            for dependency in node["deps"].as_array().unwrap() {
+            let dependencies = package(&linked[next])["dependencies"].clone();
+            for dependency in dependencies.as_array().unwrap() {
                 // What is built into the tool or runs to build it, not what
-                // its tests use
-                let built = (dependency["dep_kinds"].as_array().unwrap().iter())
-                    .any(|kind| kind["kind"] != "dev");
-                let id = text(&dependency["pkg"]);
-                if built && members.contains(&id) && !linked.contains(&id) {
+                // its tests use; a crate of the workspace is named by a path
+                if dependency["kind"] == "dev" || dependency["path"].is_null() {
+                    continue;
+                }
+                let id = (members.iter())
+                    .find(|id| package(id)["name"] == dependency["name"])
+                    .unwrap_or_else(|| panic!("{} is not of the workspace", dependency["name"]))
+                    .clone();
+                if !linked.contains(&id) {
                     linked.push(id);
                 }
             }
