@@ -201,8 +201,15 @@ def check(results, deviations, stale, known_vacuous, args, skipped=frozenset()):
         report(f"families of supplemental tests that are new since {base} are mostly vacuous "
                f"(a tool that does nothing passes the tests; {ratchet.VACUITY_FLOOR.name})",
                ratchet.hollow_families(new, known_vacuous, ratchet.vacuity_floors()))
+        hollow = became_vacuous(base, required, known_vacuous, args)
+        real_passes = {test for test, passed in results.items() if passed} - known_vacuous.keys()
+        emptied, wrong = ratchet.check_emptied(base, hollow, real_passes, args.tool)
+        report(f"new lines of {ratchet.EMPTIED.name} are wrong", wrong)
+        if emptied:
+            print(f"{len(emptied)} tests are vacuous since the reference pin moved "
+                  f"({ratchet.EMPTIED.name}):\n  " + "\n  ".join(sorted(emptied)))
         report(f"tests that are real passes at {base} are vacuous now (a tool that does "
-               "nothing passes them)", became_vacuous(base, required, known_vacuous, args))
+               "nothing passes them)", hollow - emptied)
     return problems
 
 

@@ -83,6 +83,22 @@ def make_vacuous(directory=DIRECTORY):
     (expected / "status").write_text("0\n")
 
 
+EMPTIED_LINE = "new lines of emptied-tests.txt are wrong"
+
+
+def list_as_emptied():
+    """The line for a test that the reference accepts in silence since the pin
+    moved, where the pin did not move."""
+    with ratchet.EMPTIED.open("a") as emptied:
+        pin = ratchet.git("-C", "reference/fpp", "rev-parse", "HEAD").stdout.strip()
+        emptied.write(f"{TEST_ID} {pin} {ratchet.SUPPLEMENTAL}{TOOL}/v4pin_division_zero\n")
+
+
+def make_vacuous_and_list():
+    make_vacuous()
+    list_as_emptied()
+
+
 # A family that the base does not have
 FAMILY = [DIRECTORY.with_name(f"newfamily_{name}") for name in ("one", "two", "three")]
 HOLLOW_FAMILY = "are mostly vacuous"
@@ -407,6 +423,9 @@ MUTATIONS = [
      "were deleted or made known failures"),
     ("a real pass is made vacuous", make_vacuous,
      "are vacuous now"),
+    ("a real pass is made vacuous and listed as emptied by the reference", make_vacuous_and_list,
+     "are vacuous now"),
+    ("a test is listed as emptied by the reference with the same pin", list_as_emptied, EMPTIED_LINE),
     ("a family of new tests is mostly vacuous", add_hollow_family, HOLLOW_FAMILY),
     ("a passing test is renamed", rename_test,
      "were deleted or made known failures"),
@@ -550,6 +569,36 @@ def check_frame_rule():
     return failures
 
 
+def check_emptied_rule():
+    """One line of `emptied-tests.txt` that excuses a test, then each of its
+    conditions broken alone (`ratchet.excused_as_emptied`); return the number
+    that the rule decides wrongly."""
+    test, new, other = (f"supplemental/fpp-check/{name}" for name in ("old", "new", "other"))
+    reference, xml = "fpp-check/array/old", "supplemental/fpp-from-xml/new"
+    good = {"became_vacuous": {test}, "listed": {test: ("b", new)}, "pins": ("a", "b", "b"),
+            "real_passes": {new}, "base_tests": {test}, "silent": lambda _: True}
+    cases = [
+        ("the reference prints nothing since the pin moved", {}, True),
+        ("the pin did not move", {"pins": ("b", "b", "b")}, False),
+        ("the line names another commit", {"listed": {test: ("a", new)}}, False),
+        ("the expected output is that of another commit", {"pins": ("a", "b", "a")}, False),
+        ("the expected output is not empty", {"silent": lambda _: False}, False),
+        ("the test did not become vacuous", {"became_vacuous": {other}}, False),
+        ("a reference test", {"became_vacuous": {reference}, "listed": {reference: ("b", new)}}, False),
+        ("the new test is vacuous or fails", {"real_passes": set()}, False),
+        ("the new test is one of the base", {"base_tests": {test, new}}, False),
+        ("the new test is of another tool",
+         {"listed": {test: ("b", xml)}, "real_passes": {xml}}, False),
+    ]
+    failures = 0
+    for name, changes, accepted in cases:
+        excused, problems = ratchet.excused_as_emptied(**(good | changes))
+        right = (bool(excused), bool(problems)) == (accepted, not accepted)
+        print(f"{'PASSED' if right else 'FAILED'} emptied rule: {name}")
+        failures += not right
+    return failures
+
+
 # The empty tree, which every git repository has: a base with no tests and
 # no list of known failures
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
@@ -638,13 +687,13 @@ def check_base_ratchet():
 def main():
     SCRATCH.mkdir(parents=True, exist_ok=True)
     frame_rule_failures = (check_frame_rule() + check_platform_rule() + check_input_modes()
-                           + check_unusable_base() + check_base_ratchet())
+                           + check_emptied_rule() + check_unusable_base() + check_base_ratchet())
     status, output = conformance()
     if status != 0:
         sys.exit(f"error: the run without a mutation fails:\n{output}")
-    # What the mutations change: three tests and four lists
+    # What the mutations change: three tests and five lists
     changed = [DIRECTORY, DIRECTORY.with_name(OTHER), DIRECTORY.with_name(DEVIATION),
-               ratchet.KNOWN_FAILURES, ratchet.RENAMES, ratchet.DEVIATIONS,
+               ratchet.KNOWN_FAILURES, ratchet.RENAMES, ratchet.DEVIATIONS, ratchet.EMPTIED,
                ratchet.PLATFORM_DIFFERENTIALS]
     saved = SCRATCH / "saved"
     selected = run_one_supplemental_test()
