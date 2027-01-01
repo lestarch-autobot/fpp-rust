@@ -332,10 +332,11 @@ impl<'a> Parser<'a> {
                 p.def_module().map(DefModule),
                 p.def_port().map(DefPort),
                 p.def_state_machine().map(DefStateMachine),
+                // Before the others that `dictionary` can start: the error names the last
+                p.def_vector().map(DefVector),
                 p.def_struct().map(DefStruct),
                 p.def_system().map(DefSystem),
                 p.def_topology().map(DefTopology),
-                p.def_vector().map(DefVector),
                 p.spec_include().map(SpecInclude),
                 p.spec_loc().map(SpecLoc),
                 p.spec_template_expand().map(SpecTemplateExpand),

@@ -3188,12 +3188,18 @@ What was measured for [docs/V4.md](docs/V4.md).
   member not offered in `array D = [C.] U8`, which the second look at the
   recovery fixed too.
 - **Comparisons with Scala that CI cannot run on the branch** (no jar to
-  download), run by hand with the jar of the pin: the tools agree, and four
+  download), run by hand with the jar of the pin. One defect of the tools:
+  after an annotation, `dictionary` before something that is no type gave
+  `vector expected`, not the `struct expected` of the pin, in models with no
+  vector too (2 of 15,108 mutated sources; fixed, `v4pin_dictionary_*`). Five
   checks of the repository were out of date. `test-differential.sh` used a
   model on which the new pin no longer dies, `scripts/README.md` did not name
   `fprime/v4-types.sh`, a Python test had unused imports, and the coverage of
   the grammar had no vectors (`tests/corpus/syntax-productions-vectors`) and
-  did not list the commits inside a range. The mutants of that vector source
+  did not list the commits inside a range. Five reference
+  models with range types are now known to have other C++
+  (`conformance/differential-cpp-known.txt`): each line that differs is the
+  one deviation of `docs/DEVIATIONS.md`. The mutants of that vector source
   against the Scala of #1211: 2,287 of 2,543 files identical; each kind of
   difference is one that `docs/V4.md` names (`vector` can be a name here, and
   a stray `<` has the error of the pin).

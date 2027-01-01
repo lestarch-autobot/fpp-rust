@@ -34,8 +34,9 @@ impl<'a> Parser<'a> {
                 p.def_constant().map(DefConstant),
                 p.def_enum().map(DefEnum),
                 p.def_state_machine().map(DefStateMachine),
-                p.def_struct().map(DefStruct),
+                // Before the others that `dictionary` can start: the error names the last
                 p.def_vector().map(DefVector),
+                p.def_struct().map(DefStruct),
                 p.spec_command().map(SpecCommand),
                 p.spec_container().map(SpecContainer),
                 p.spec_event().map(SpecEvent),

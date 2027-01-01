@@ -1,0 +1,5 @@
+fpp-syntax
+[ local path prefix ]/a.fpp:2.12
+dictionary x = 1
+           ^
+error: struct expected
