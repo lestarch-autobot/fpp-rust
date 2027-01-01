@@ -67,14 +67,14 @@ expect 2 "unknown tool" fpp-no-such-tool
 
 # -f drops the stack frames of the reference and nothing else: a tool that
 # reports another message, or that prints frames of its own, still differs
-printf 'passive component C {\n}\ninstance c: C base id [1,2]\n' > trace.fpp
+printf 'constant a = [1, 2]\nconstant b = a[1.0]\n' > trace.fpp
 expect 1 "JVM stack trace of the reference" fpp-check trace.fpp
 expect 0 "-f: all but the frames is identical" -f fpp-check trace.fpp
 mkdir "$work/other"
 printf '#!/bin/sh\necho "Exception in thread \\"main\\" internal error: other" 1>&2\nexit 1\n' > "$work/other/fpp-check"
 chmod +x "$work/other/fpp-check"
 FPP_RUST_BIN=$work/other expect 1 "-f: another exception message differs" -f fpp-check trace.fpp
-message='Exception in thread \"main\" internal error: cannot convert value [ 1, 2 ] to type Integer'
+message='Exception in thread \"main\" internal error: type of index should be an integer type'
 printf '#!/bin/sh\nprintf "%%s\\n\\tat frame\\n" "%s" 1>&2\nexit 1\n' "$message" > "$work/other/fpp-check"
 FPP_RUST_BIN=$work/other expect 1 "-f: frames of the tool under test differ" -f fpp-check trace.fpp
 

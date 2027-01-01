@@ -12,9 +12,11 @@ The calls of the grammar (fpp_parser/src/parser/grammar/*.rs) that accept a
 token, commit to a result (`~!` in Parser.scala) or end a part of a sequence
 are read from its source. The parser, built with the feature
 `production-coverage`, then parses the corpus (default: the sources named in
-scripts/syntax-productions.txt), each source with one token
-deleted and each source cut off before and after each token: the mutants
-that the differential compares with the reference. The check fails unless
+scripts/syntax-productions.txt, and tests/corpus/syntax-productions-vectors,
+which the differential leaves out: the pinned reference has no vectors), each
+source with one token deleted and each source cut off before and after each
+token: but for the vectors, the mutants that the differential compares with
+the reference. The check fails unless
 
 - every call succeeded in some input: the production is exercised;
 - every commit failed in some input, and the errors of some input change
@@ -39,6 +41,7 @@ from scratch import remove_tree
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "target" / "production-coverage"
+VECTORS = ROOT / "tests" / "corpus" / "syntax-productions-vectors"
 GRAMMAR = ROOT / "fpp_parser" / "src" / "parser" / "grammar"
 
 # The calls that are recorded (fpp_parser/src/parser/coverage.rs)
@@ -105,7 +108,7 @@ def main():
 
     fuzz = load_fuzz()
     files = []
-    for path in args.corpus or fuzz.listed_sources():
+    for path in args.corpus or [*fuzz.listed_sources(), VECTORS]:
         files.extend(sorted(path.rglob("*.fpp")) if path.is_dir() else [path])
     texts = [file.read_text(errors="replace") for file in files]
     remove_tree(OUT, ignore_errors=True)

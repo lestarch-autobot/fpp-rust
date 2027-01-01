@@ -80,7 +80,7 @@ describes the workflows that use them.
 | `scala_oracle.py` | what these share: running an oracle, telling a rejected model from a failed run, retrying and keeping the evidence |
 | `fuzz-syntax.py` | syntax errors on mutated sources: random, each token deleted, the file cut at each token, each token changed, sequences of lexer errors (`--lexer-errors`), pairs of included files (`--lexer-includes`), every character class (`--code-points`); `--productions` takes the sources of `syntax-productions.txt` |
 | `java-identifier-part.py` | writes the table of the characters Java takes as part of an identifier (`fpp_lexer/src/identifier_part.rs`); `--check` compares it with the Java runtime |
-| `production-coverage.py` | those sources and their mutants run every call of the grammar and tell every commit from its absence, but those of `conformance/unobservable-commits.txt` |
+| `production-coverage.py` | those sources, `tests/corpus/syntax-productions-vectors` (vectors, which the pinned reference does not have) and their mutants run every call of the grammar and tell every commit from its absence, but those of `conformance/unobservable-commits.txt` |
 | `test-syntax-differential.sh` | plant a defect in the error selection of the parser, in each grammar area, and require that the check above reports it |
 | `audit-scala-collections.py` | the hashed collections of the reference against `docs/SCALA-COLLECTIONS.md` (`scala-audit/`) |
 | `scala-crash-sites.py` | the partial operations of the reference (from its bytecode) against `docs/scala-crash-sites.tsv` and `docs/SCALA-CRASH-SITES.md`; generates `docs/CRASH-REACHABILITY.md` (`--write`) |
@@ -97,6 +97,7 @@ describes the workflows that use them.
 | `fprime/check-junit.py` | fails unless the JUnit report of the Ref integration tests has tests and none failed or was skipped (`--self-test`) |
 | `fprime/failures.py` | the compiler errors of a build log, in a form that builds with two tool sets share (`--self-test`) |
 | `fprime/compare-failures.sh` | a build of F Prime may fail to compile only as it does with the reference tools (`FPRIME_KEEP_GOING=1` of `build.sh`; `--self-test`) |
+| `fprime/v4-types.sh` | compile the C++ of vector and range types with the headers of F Prime and run a program on the types ([docs/V4.md](../docs/V4.md)) |
 | `fprime/build.sh` | build F Prime with the tools on `PATH`; collect generated files and tool runs |
 | `fprime/project.sh` | make a project outside the F Prime repository (the build `project`) |
 | `fprime/compare.sh` | compare two collections byte for byte (fpp-rust with the reference, and with the `fprime-fpp` release) |

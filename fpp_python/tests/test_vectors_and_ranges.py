@@ -4,7 +4,7 @@ import pytest
 
 import fpp as f
 from fpp import AstVisitor, Type, Value
-from fpp.ast import DefVector, Expr, IntegerKind, TypeName
+from fpp.ast import DefVector, IntegerKind
 
 SRC = """
 type FwSizeStoreType = U16
