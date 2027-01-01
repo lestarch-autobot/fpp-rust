@@ -3,12 +3,8 @@
 3 |   async command C opcode "abc"
   |                          ^^^^^ cannot convert string to a numeric type
 
- --> [ local path prefix ]/command/bad_opcode.fpp:1:1
+ --> [ local path prefix ]/command/bad_opcode.fpp:3:26
   |
-1 | / active component C {
-2 | |
-3 | |   async command C opcode "abc"
-4 | |
-5 | | }
-  | |_^ component with command specifiers must have command recv port
+3 |   async command C opcode "abc"
+  |                          ^^^^^ cannot convert value "abc" to type Integer
 

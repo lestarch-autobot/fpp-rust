@@ -89,6 +89,7 @@ syntax_kinds! {
     IF_KW,
     IMPLEMENTS_KW,
     IMPORT_KW,
+    IN_KW,
     INCLUDE_KW,
     INITIAL_KW,
     INPUT_KW,
@@ -172,6 +173,7 @@ syntax_kinds! {
 
     RIGHT_ARROW,
     MINUS,
+    MINUS_MINUS,
     PLUS,
     SEMI,
     SLASH,
@@ -296,6 +298,7 @@ syntax_kinds! {
     THEN_CLAUSE,
     TRANSITION_EXPR,
     TYPE_NAME,
+    TYPE_NAME_RANGE,
     QUAL_IDENT,
     IMPLEMENTS_CLAUSE,
     TOPOLOGY_MEMBER_LIST,
@@ -386,6 +389,7 @@ impl From<TokenKind> for SyntaxKind {
                 KeywordKind::If => IF_KW,
                 KeywordKind::Implements => IMPLEMENTS_KW,
                 KeywordKind::Import => IMPORT_KW,
+                KeywordKind::In => IN_KW,
                 KeywordKind::Include => INCLUDE_KW,
                 KeywordKind::Initial => INITIAL_KW,
                 KeywordKind::Input => INPUT_KW,
@@ -465,6 +469,7 @@ impl From<TokenKind> for SyntaxKind {
             TokenKind::RightSquare => RIGHT_SQUARE,
             TokenKind::RightArrow => RIGHT_ARROW,
             TokenKind::Minus => MINUS,
+            TokenKind::MinusMinus => MINUS_MINUS,
             TokenKind::Plus => PLUS,
             TokenKind::Semi => SEMI,
             TokenKind::Slash => SLASH,
@@ -625,6 +630,7 @@ impl SyntaxKind {
                 | IF_KW
                 | IMPLEMENTS_KW
                 | IMPORT_KW
+                | IN_KW
                 | INCLUDE_KW
                 | INITIAL_KW
                 | INPUT_KW
@@ -719,6 +725,7 @@ impl SyntaxKind {
             RIGHT_SQUARE => "]",
             RIGHT_ARROW => "->",
             MINUS => "-",
+            MINUS_MINUS => "--",
             PLUS => "+",
             SEMI => ";",
             SLASH => "/",

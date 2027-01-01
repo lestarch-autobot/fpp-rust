@@ -344,6 +344,9 @@ impl<'a> Lexer<'a> {
                 if self.first() == '>' {
                     self.bump();
                     RightArrow
+                } else if self.first() == '-' {
+                    self.bump();
+                    MinusMinus
                 } else {
                     Minus
                 }

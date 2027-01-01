@@ -1,6 +1,6 @@
 use super::AnonArrayValue;
 use crate::semantics::{
-    AbsType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
+    AbsType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type, integer_limits,
 };
 use fpp_ast::FloatKind;
 use indexmap::IndexMap;
@@ -45,13 +45,13 @@ impl Value {
         )
     }
 
-    /// Check whether a value is zero for purposes of division. A float is zero
-    /// when it is nearer zero than [`FloatValue::EPSILON`].
+    /// Check whether a value is zero for purposes of division. Both `+0.0` and
+    /// `-0.0` are zero, and no other float is.
     pub fn is_zero(&self) -> bool {
         fpp_core::stack::grow(|| match self {
             Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. })
             | Value::Integer(IntegerValue(value)) => value.is_zero(),
-            Value::Float(FloatValue { value, .. }) => value.abs() < FloatValue::EPSILON,
+            Value::Float(FloatValue { value, .. }) => *value == 0.0,
             Value::EnumConstant(EnumConstantValue { value: (_, v), .. }) => v.is_zero(),
             _ => false,
         })
@@ -65,32 +65,41 @@ impl Value {
             match &self {
                 Value::PrimitiveInteger(PrimitiveIntegerValue { value: from, .. })
                 | Value::Integer(IntegerValue(from)) => match ty.deref() {
-                    Type::PrimitiveInt(to_kind) => {
-                        Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                            value: from.clone(),
+                    Type::PrimitiveInt(to_kind) => primitive_integer(from.clone(), *to_kind),
+                    Type::Float(to_kind) => {
+                        // Rounded once to the nearest value of the type, which
+                        // is an error if that is infinite
+                        let value = match to_kind {
+                            FloatKind::F32 => f64::from(int_to_float(from)),
+                            FloatKind::F64 => int_to_double(from),
+                        };
+                        value.is_finite().then_some(Value::Float(FloatValue {
+                            value,
                             kind: *to_kind,
                         }))
                     }
-                    Type::Float(to_kind) => Some(Value::Float(FloatValue {
-                        value: int_to_double(from),
-                        kind: *to_kind,
-                    })),
                     Type::Integer => Some(Value::Integer(IntegerValue(from.clone()))),
                     _ => None,
                 },
 
                 Value::Float(from) => match ty.deref() {
+                    // Truncated first, then checked against the type
                     Type::PrimitiveInt(to_kind) => {
-                        Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                            value: float_to_int(from.value),
-                            kind: *to_kind,
-                        }))
+                        primitive_integer(float_to_int(from.value)?, *to_kind)
                     }
-                    Type::Float(to_kind) => Some(Value::Float(FloatValue {
-                        value: from.value,
-                        kind: *to_kind,
-                    })),
-                    Type::Integer => Some(Value::Integer(IntegerValue(float_to_int(from.value)))),
+                    Type::Float(to_kind) => {
+                        let value = match to_kind {
+                            FloatKind::F32 => f64::from(from.value as f32),
+                            FloatKind::F64 => from.value,
+                        };
+                        (value.is_finite() || !from.value.is_finite()).then_some(Value::Float(
+                            FloatValue {
+                                value,
+                                kind: *to_kind,
+                            },
+                        ))
+                    }
+                    Type::Integer => Some(Value::Integer(IntegerValue(float_to_int(from.value)?))),
                     _ => None,
                 },
 
@@ -163,6 +172,13 @@ impl Value {
 
     /// Convert this value to a type
     pub fn convert(&self, ty_a: &Arc<Type>) -> Option<Value> {
+        // A value of a range type is a value of its base type that is in the
+        // range
+        if let Type::Range(range) = Type::underlying_type(ty_a).deref() {
+            return self
+                .convert(&range.base_type)
+                .filter(|v| range.is_valid_value(v));
+        }
         // As in the reference, a value that has the type already is not
         // rebuilt; nested aggregates then share what they contain
         if self.has_type(&Type::underlying_type(ty_a), &mut HashSet::new()) {
@@ -238,8 +254,8 @@ impl Value {
     /// Divide one value by another
     pub fn div(&self, other: &Value) -> MathResult {
         // The divisor is tested for zero before the operator is applied, so a
-        // float divisor within `EPSILON` of zero is a division by zero even
-        // though the raw `f64` division would succeed
+        // float divisor of zero is a division by zero even though the raw
+        // `f64` division would succeed
         if other.is_zero() {
             return Err(MathError::DivByZero);
         }
@@ -254,134 +270,53 @@ impl Value {
     }
 
     /// Generic binary operation
+    ///
+    /// Integers of any type give an `Integer`, and numbers of which one is a
+    /// float give an `F64`.
     fn binop(&self, op: Binop, other: &Value) -> MathResult {
-        match self {
-            Value::PrimitiveInteger(PrimitiveIntegerValue {
-                value: left,
-                kind: kind_left,
-            }) => match other {
-                Value::PrimitiveInteger(PrimitiveIntegerValue {
-                    value: right,
-                    kind: kind_right,
-                }) => {
-                    let result = (op.int_op)(left, right)?;
-                    if kind_left == kind_right {
-                        Ok(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                            value: result,
-                            kind: *kind_left,
-                        }))
-                    } else {
-                        Ok(Value::Integer(IntegerValue(result)))
-                    }
-                }
-                Value::Integer(IntegerValue(right)) => {
-                    Ok(Value::Integer(IntegerValue((op.int_op)(left, right)?)))
-                }
-                Value::Float(FloatValue { value: right, .. }) => Ok(Value::Float(FloatValue {
-                    value: single_precision((op.double_op)(&f64::from(int_to_float(left)), right)?),
-                    kind: FloatKind::F64,
-                })),
-                Value::EnumConstant(enum_constant) => {
-                    self.binop(op, &enum_constant.convert_to_rep_type())
-                }
-                _ => Err(MathError::InvalidInputs),
-            },
-
-            Value::Integer(IntegerValue(left)) => match other {
-                Value::PrimitiveInteger(PrimitiveIntegerValue { value: right, .. })
-                | Value::Integer(IntegerValue(right)) => {
-                    Ok(Value::Integer(IntegerValue((op.int_op)(left, right)?)))
-                }
-                Value::Float(FloatValue { value: right, .. }) => Ok(Value::Float(FloatValue {
-                    value: single_precision((op.double_op)(&f64::from(int_to_float(left)), right)?),
-                    kind: FloatKind::F64,
-                })),
-                Value::EnumConstant(enum_constant) => {
-                    self.binop(op, &enum_constant.convert_to_rep_type())
+        fn float(value: f64) -> MathResult {
+            Ok(Value::Float(FloatValue {
+                value,
+                kind: FloatKind::F64,
+            }))
+        }
+        /// An `Integer` operand of a floating-point operation, which has been
+        /// checked to convert to `F64`
+        fn finite(value: &BigInt) -> Result<f64, MathError> {
+            Some(int_to_double(value))
+                .filter(|v| v.is_finite())
+                .ok_or(MathError::InvalidInputs)
+        }
+        match (self, other) {
+            (Value::String(StringValue(left)), Value::String(StringValue(right))) => {
+                let string_op = op.string_op_opt.ok_or(MathError::InvalidInputs)?;
+                Ok(Value::String(StringValue(string_op(left, right)?)))
+            }
+            (Value::Float(left), Value::Float(right)) => {
+                float((op.double_op)(&left.value, &right.value)?)
+            }
+            (Value::Float(left), _) => {
+                let right = other.as_integer().ok_or(MathError::InvalidInputs)?;
+                float((op.double_op)(&left.value, &finite(&right)?)?)
+            }
+            (_, Value::Float(right)) => {
+                let left = self.as_integer().ok_or(MathError::InvalidInputs)?;
+                float((op.double_op)(&finite(&left)?, &right.value)?)
+            }
+            _ => match (self.as_integer(), other.as_integer()) {
+                (Some(left), Some(right)) => {
+                    Ok(Value::Integer(IntegerValue((op.int_op)(&left, &right)?)))
                 }
                 _ => Err(MathError::InvalidInputs),
             },
-
-            Value::Float(FloatValue {
-                value: left,
-                kind: kind_left,
-            }) => match other {
-                // A float and an integral value give an F64
-                Value::PrimitiveInteger(PrimitiveIntegerValue { value: right, .. }) => {
-                    Ok(Value::Float(FloatValue {
-                        value: single_precision((op.double_op)(left, &int_to_double(right))?),
-                        kind: FloatKind::F64,
-                    }))
-                }
-                Value::Integer(IntegerValue(right)) => Ok(Value::Float(FloatValue {
-                    value: (op.double_op)(left, &int_to_double(right))?,
-                    kind: FloatKind::F64,
-                })),
-                Value::Float(FloatValue {
-                    value: right,
-                    kind: kind_right,
-                }) => Ok(Value::Float(FloatValue {
-                    value: (op.double_op)(left, right)?,
-                    kind: if kind_left == kind_right {
-                        *kind_left
-                    } else {
-                        FloatKind::F64
-                    },
-                })),
-                Value::EnumConstant(enum_constant) => {
-                    self.binop(op, &enum_constant.convert_to_rep_type())
-                }
-                _ => Err(MathError::InvalidInputs),
-            },
-
-            Value::String(StringValue(left)) => match (other, op.string_op_opt) {
-                (Value::String(StringValue(right)), Some(string_op)) => {
-                    Ok(Value::String(StringValue(string_op(left, right)?)))
-                }
-                _ => Err(MathError::InvalidInputs),
-            },
-
-            Value::EnumConstant(value) => value.convert_to_rep_type().binop(op, other),
-
-            _ => Err(MathError::InvalidInputs),
         }
     }
 
-    /// Shift-only binary operation
-    ///
-    /// The left operand determines the result: a `PrimitiveInteger` keeps its
-    /// kind when the shift amount is a `PrimitiveInteger` but degrades to
-    /// `Integer` when the amount is an `Integer`; an `Integer` always stays an
-    /// `Integer`; an enum constant, as either operand, shifts as its
-    /// representation type. Any other value is not shiftable.
+    /// Shift-only binary operation: the operands are integers or enumerated
+    /// constants, and the result is an `Integer`
     fn int_shift_op(&self, op: IntShiftOp, other: &Value) -> MathResult {
-        match self {
-            Value::PrimitiveInteger(PrimitiveIntegerValue { value, kind }) => match other {
-                Value::PrimitiveInteger(PrimitiveIntegerValue { value: amount, .. }) => {
-                    Ok(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                        value: op(value, amount)?,
-                        kind: *kind,
-                    }))
-                }
-                Value::Integer(IntegerValue(amount)) => {
-                    Ok(Value::Integer(IntegerValue(op(value, amount)?)))
-                }
-                Value::EnumConstant(enum_constant) => {
-                    self.int_shift_op(op, &enum_constant.convert_to_rep_type())
-                }
-                _ => Err(MathError::InvalidInputs),
-            },
-            Value::Integer(IntegerValue(value)) => match other {
-                Value::PrimitiveInteger(PrimitiveIntegerValue { value: amount, .. })
-                | Value::Integer(IntegerValue(amount)) => {
-                    Ok(Value::Integer(IntegerValue(op(value, amount)?)))
-                }
-                Value::EnumConstant(enum_constant) => {
-                    self.int_shift_op(op, &enum_constant.convert_to_rep_type())
-                }
-                _ => Err(MathError::InvalidInputs),
-            },
-            Value::EnumConstant(v) => v.convert_to_rep_type().int_shift_op(op, other),
+        match (self.as_integer(), other.as_integer()) {
+            (Some(value), Some(amount)) => Ok(Value::Integer(IntegerValue(op(&value, &amount)?))),
             _ => Err(MathError::InvalidInputs),
         }
     }
@@ -461,23 +396,18 @@ impl Value {
     /// Negate a value
     ///
     /// Reports [`MathError::InvalidInputs`] for values that cannot be negated
-    /// (strings, booleans, aggregates). Enums negate through their integer
-    /// representation type.
+    /// (strings, booleans, aggregates). The result is an `Integer` or an
+    /// `F64`.
     pub fn negate(&self) -> MathResult {
         match self {
-            Value::PrimitiveInteger(PrimitiveIntegerValue { value, kind }) => {
-                Ok(Value::PrimitiveInteger(PrimitiveIntegerValue {
-                    value: -value,
-                    kind: *kind,
-                }))
-            }
-            Value::Integer(IntegerValue(value)) => Ok(Value::Integer(IntegerValue(-value))),
-            Value::Float(FloatValue { value, kind }) => Ok(Value::Float(FloatValue {
+            Value::Float(FloatValue { value, .. }) => Ok(Value::Float(FloatValue {
                 value: -value,
-                kind: *kind,
+                kind: FloatKind::F64,
             })),
-            Value::EnumConstant(v) => v.convert_to_rep_type().negate(),
-            _ => Err(MathError::InvalidInputs),
+            _ => match self.as_integer() {
+                Some(value) => Ok(Value::Integer(IntegerValue(-value))),
+                None => Err(MathError::InvalidInputs),
+            },
         }
     }
 
@@ -584,27 +514,25 @@ impl Value {
 
     // Rust helpers
 
-    /// Extract an integer value for use as a shift operand or shift amount.
-    /// Returns `None` for non-integer values.
-    pub fn as_shift_int(&self) -> Option<&BigInt> {
+    /// The value as an integer: that of an integer or an enumerated constant.
+    /// Returns `None` for other values.
+    pub fn as_integer(&self) -> Option<BigInt> {
         match self {
-            Value::Integer(IntegerValue(v)) => Some(v),
-            Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }) => Some(value),
-            Value::EnumConstant(EnumConstantValue { value: (_, v), .. }) => Some(v),
+            Value::Integer(IntegerValue(v)) => Some(v.clone()),
+            Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }) => Some(value.clone()),
+            Value::EnumConstant(EnumConstantValue { value: (_, v), .. }) => Some(v.clone()),
             _ => None,
         }
     }
 }
 
-/// A double rounded to single precision.
-///
-/// The reference rounds through `Float` when an integer is the left operand of
-/// a floating-point number (the operand and the result) and when a
-/// floating-point number is the left operand of a primitive integer (the
-/// result), although the value it builds is an `F64`. So `1 + 0.1` is
-/// `1.100000023841858`, while `0.1 + 1` is `1.1`.
-fn single_precision(value: f64) -> f64 {
-    f64::from(value as f32)
+/// The value `value` of the primitive integer type `kind`, if the type has it
+fn primitive_integer(value: BigInt, kind: fpp_ast::IntegerKind) -> Option<Value> {
+    let (min, max) = integer_limits(kind);
+    (value >= min && value <= max).then_some(Value::PrimitiveInteger(PrimitiveIntegerValue {
+        value,
+        kind,
+    }))
 }
 
 /// Why an operation on values has no result
@@ -644,8 +572,15 @@ pub struct FloatValue {
 }
 
 impl FloatValue {
-    /// Epsilon for nearness to zero
-    pub const EPSILON: f64 = 0.0000001;
+    /// The value whose decimal digits identify this one at its kind
+    /// (`decimalString` of the reference): an `F32` of `0.1` is the double
+    /// `0.10000000149011612`, and generated code shows `0.1`.
+    pub fn decimal_value(&self) -> f64 {
+        match self.kind {
+            FloatKind::F32 => super::single_as_printed(self.value),
+            FloatKind::F64 => self.value,
+        }
+    }
 }
 
 /// Boolean values

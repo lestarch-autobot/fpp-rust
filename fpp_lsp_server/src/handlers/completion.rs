@@ -265,7 +265,7 @@ fn name_group_of(rule: SyntaxKind) -> Option<NameGroup> {
         // Likewise, the only qualified identifier in a template parameter is
         // the port interface an instance parameter declares.
         SyntaxKind::TEMPLATE_PARAM => Some(NameGroup::PortInterface),
-        SyntaxKind::TYPE_NAME => Some(NameGroup::Type),
+        SyntaxKind::TYPE_NAME | SyntaxKind::TYPE_NAME_RANGE => Some(NameGroup::Type),
         _ => None,
     }
 }

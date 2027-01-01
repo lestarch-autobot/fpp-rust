@@ -18,7 +18,6 @@ use fpp_scala::hash::{
 use crate::Analysis;
 use std::collections::HashMap;
 
-use crate::semantics::AnonArrayValue;
 use crate::semantics::command::{Command, NonParamKind, ParamKind};
 use crate::semantics::component::{Component, PortMatching};
 use crate::semantics::component_instance::ComponentInstance;
@@ -40,6 +39,7 @@ use crate::semantics::types::{
     AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
 };
 use crate::semantics::value::{AnonStructValue, ArrayValue, EnumConstantValue, StructValue, Value};
+use crate::semantics::{AnonArrayValue, RangeBound};
 use crate::semantics::{GeneralKind, GeneralPortInstance, SpecialPortInstance};
 
 /// The hash of a `scala.math.BigInt` of any width
@@ -484,6 +484,30 @@ impl Analysis {
             Type::Array(ty) => self.array_type_hash(ty),
             Type::AnonArray(ty) => self.anon_array_type_hash(ty, None),
             Type::Enum(ty) => self.enum_type_hash(ty),
+            Type::Range(ty) => {
+                let base_name = match name.map(|name| &name.kind) {
+                    Some(TypeNameKind::Range { type_name, .. }) => Some(&**type_name),
+                    _ => None,
+                };
+                let bound = |bound: &RangeBound| {
+                    product_hash(
+                        "Bound",
+                        &[
+                            bound.kind.scala_hash(),
+                            node(&*bound.node),
+                            option(bound.value.as_ref(), |v| self.value_hash(v)),
+                        ],
+                    )
+                };
+                product_hash(
+                    "Range",
+                    &[
+                        self.type_hash(&ty.base_type, base_name),
+                        option(ty.lower.as_ref(), bound),
+                        option(ty.upper.as_ref(), bound),
+                    ],
+                )
+            }
             Type::Struct(ty) => self.struct_type_hash(ty),
             Type::AnonStruct(ty) => self.anon_struct_type_hash(ty, &[]),
         })

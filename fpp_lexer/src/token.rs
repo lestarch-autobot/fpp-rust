@@ -58,6 +58,7 @@ pub enum KeywordKind {
     If,
     Implements,
     Import,
+    In,
     Include,
     Initial,
     Input,
@@ -125,7 +126,7 @@ pub enum KeywordKind {
 }
 
 /// The keywords and their spellings, sorted by spelling
-pub(crate) const KEYWORDS: [(&str, KeywordKind); 118] = [
+pub(crate) const KEYWORDS: [(&str, KeywordKind); 119] = [
     ("F32", KeywordKind::F32),
     ("F64", KeywordKind::F64),
     ("I16", KeywordKind::I16),
@@ -184,6 +185,7 @@ pub(crate) const KEYWORDS: [(&str, KeywordKind); 118] = [
     ("if", KeywordKind::If),
     ("implements", KeywordKind::Implements),
     ("import", KeywordKind::Import),
+    ("in", KeywordKind::In),
     ("include", KeywordKind::Include),
     ("initial", KeywordKind::Initial),
     ("input", KeywordKind::Input),
@@ -328,6 +330,7 @@ pub enum TokenKind {
     LeftSquare,
     LeftParen,
     Minus,
+    MinusMinus,
     Plus,
     RightArrow,
     RightCurly,
@@ -364,6 +367,7 @@ impl std::fmt::Display for TokenKind {
             TokenKind::LeftSquare => "[",
             TokenKind::LeftParen => "(",
             TokenKind::Minus => "-",
+            TokenKind::MinusMinus => "--",
             TokenKind::Plus => "+",
             TokenKind::RightArrow => "->",
             TokenKind::RightCurly => "}",

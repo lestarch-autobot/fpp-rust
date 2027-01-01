@@ -13,7 +13,7 @@ is open and what was not run. Three other documents hold the rest:
 
 | What | Pin | Where |
 | --- | --- | --- |
-| Reference: nasa/fpp | `8677d76b3ae48669e0c698349f4e3f838b1e9595` (`v4.0.0a3`) | `reference/fpp` (submodule), `scripts/reference.sh` |
+| Reference: nasa/fpp | `6bad79fb99ee5ffa432bcd2df2404a53e35cda5c` (branch `range-types-default`, not merged upstream; [docs/V4.md](docs/V4.md)) | `reference/fpp` (submodule), `scripts/reference.sh` |
 | Native reference | `fprime-fpp==4.0.0a3`, and the native image built from the pin | `scripts/build-reference-native.sh`, `scripts/native-options.py` |
 | Java runtime of the reference | JDK 25.0.5.1 | `scripts/reference.sh`, `scripts/check-reference-jdk.sh` |
 | nasa/fprime (builds, per-directory differential, developer-tool tests, benchmarks) | `93b672bac7ebe329a6776f6053aedeb52f9cdd70` | `scripts/fprime/pins.sh`, the only pin of nasa/fprime |

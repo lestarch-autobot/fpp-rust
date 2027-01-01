@@ -337,6 +337,7 @@ impl<'a> Cursor<'a> {
                 | TokenKind::Dot
                 | TokenKind::RightParen
                 | TokenKind::RightCurly
+                | TokenKind::MinusMinus
                 | TokenKind::RightSquare
                 | TokenKind::ShiftLeft
                 | TokenKind::ShiftRight => {

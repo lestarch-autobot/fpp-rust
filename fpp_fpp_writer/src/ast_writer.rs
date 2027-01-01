@@ -142,6 +142,29 @@ fn type_name(tn: &TypeName) -> Vec<Line> {
         TypeNameKind::Floating(kind) => lines(&format!("type name {kind}")),
         TypeNameKind::Integer(kind) => lines(&format!("type name {kind}")),
         TypeNameKind::QualIdent(qid) => add_prefix("type name", qual_ident(qid)),
+        TypeNameKind::Range {
+            type_name: base,
+            lower_kind,
+            lower,
+            upper,
+            upper_kind,
+        } => {
+            let bound = |position: &str, kind: &RangeBoundKind, value: &Option<Expr>| {
+                let prefix = format!("{kind} {position} bound");
+                match value {
+                    Some(e) => add_prefix(&prefix, expr(e)),
+                    None => lines(&format!("{prefix} --")),
+                }
+            };
+            node(
+                "type name range",
+                concat([
+                    type_name(base),
+                    bound("lower", lower_kind, lower),
+                    bound("upper", upper_kind, upper),
+                ]),
+            )
+        }
         TypeNameKind::String(size) => node("type name string", opt_expr("size", size)),
     }
 }

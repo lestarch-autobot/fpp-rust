@@ -496,7 +496,63 @@ impl<'a> Parser<'a> {
                 })
             }
 
+            /// `minusMinus | exprNode`
+            fn range_bound(p: &mut P) -> ParseResult<Option<Expr>> {
+                p.scope(|p| {
+                    alt!(
+                        p,
+                        p.accept(MinusMinus).map(|_| None),
+                        p.expr_node().map(Some)
+                    )
+                })
+            }
+
+            /// `open | closed | failure(expected)`
+            fn bound_kind(
+                p: &mut P,
+                inclusive: fpp_lexer::TokenKind,
+                exclusive: fpp_lexer::TokenKind,
+                expected: &'static str,
+            ) -> ParseResult<RangeBoundKind> {
+                p.scope(|p| {
+                    alt!(
+                        p,
+                        p.accept(inclusive).map(|_| RangeBoundKind::Inclusive),
+                        p.accept(exclusive).map(|_| RangeBoundKind::Exclusive),
+                        p.failure(expected),
+                    )
+                })
+            }
+
+            /// `lowerBoundKind ~! rangeBound ~! (comma ~>! rangeBound) ~! upperBoundKind`
+            fn range(p: &mut P) -> ParseResult<Range> {
+                let lower_kind = bound_kind(p, LeftSquare, LeftParen, "[ or ( expected")?;
+                let lower = range_bound(p).commit(p)?;
+                let upper = p
+                    .group(|p| {
+                        p.accept(Comma)?;
+                        range_bound(p).commit(p)
+                    })
+                    .commit(p)?;
+                let upper_kind =
+                    bound_kind(p, RightSquare, RightParen, "] or ) expected").commit(p)?;
+                Ok(Range {
+                    lower_kind,
+                    lower,
+                    upper,
+                    upper_kind,
+                })
+            }
+
+            struct Range {
+                lower_kind: RangeBoundKind,
+                lower: Option<Expr>,
+                upper: Option<Expr>,
+                upper_kind: RangeBoundKind,
+            }
+
             let start = p.pos;
+            let mark = p.syntax_mark();
             let kind = alt!(
                 p,
                 p.keyword(Bool).map(|_| TypeNameKind::Bool),
@@ -506,6 +562,33 @@ impl<'a> Parser<'a> {
                 p.qual_ident().map(TypeNameKind::QualIdent),
                 p.failure("type name expected"),
             )?;
+            // `rep(inToken ~>! range)`: each range wraps the type name on its
+            // left in a node, which the Scala parser creates after it parsed
+            // all the ranges
+            let mut inner = vec![];
+            let ranges = p.rep(|p| {
+                let node_id = p.plain_node(start);
+                p.keyword(In)?;
+                let range = range(p).commit(p)?;
+                p.syntax_wrap(TYPE_NAME_RANGE, mark, start);
+                inner.push(node_id);
+                // The tree is as deep as the chain is long
+                fpp_core::stack::chain(inner.len());
+                Ok(range)
+            })?;
+            let kind = ranges
+                .into_iter()
+                .zip(inner)
+                .fold(kind, |kind, (range, node_id)| {
+                    fpp_core::Node::number(&node_id);
+                    TypeNameKind::Range {
+                        type_name: Box::new(TypeName { node_id, kind }),
+                        lower_kind: range.lower_kind,
+                        lower: range.lower,
+                        upper: range.upper,
+                        upper_kind: range.upper_kind,
+                    }
+                });
             Ok(TypeName {
                 node_id: p.node(start),
                 kind,

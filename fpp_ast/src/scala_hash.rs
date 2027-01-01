@@ -298,8 +298,38 @@ impl ScalaHash for TypeName {
             TypeNameKind::Floating(name) => product_hash("TypeNameFloat", &[name.scala_hash()]),
             TypeNameKind::Integer(name) => product_hash("TypeNameInt", &[name.scala_hash()]),
             TypeNameKind::QualIdent(name) => product_hash("TypeNameQualIdent", &[node(name)]),
+            TypeNameKind::Range {
+                type_name,
+                lower_kind,
+                lower,
+                upper,
+                upper_kind,
+            } => product_hash(
+                "TypeNameRange",
+                &[
+                    node(&**type_name),
+                    range_bound(*lower_kind, lower),
+                    range_bound(*upper_kind, upper),
+                ],
+            ),
             TypeNameKind::String(size) => product_hash("TypeNameString", &[option(size, node)]),
         }
+    }
+}
+
+/// `TypeNameRange.Bound`: the pair of its kind and its expression
+fn range_bound(kind: RangeBoundKind, value: &Option<Expr>) -> i32 {
+    tuple_hash(&[kind.scala_hash(), option(value, node)])
+}
+
+/// `TypeNameRange.BoundKind`, a Scala `enum`: a value has the hash of its
+/// name
+impl ScalaHash for RangeBoundKind {
+    fn scala_hash(&self) -> i32 {
+        string_hash(match self {
+            RangeBoundKind::Inclusive => "INCLUSIVE",
+            RangeBoundKind::Exclusive => "EXCLUSIVE",
+        })
     }
 }
 

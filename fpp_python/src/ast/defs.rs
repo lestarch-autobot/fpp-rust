@@ -20,6 +20,7 @@ fpp_python_macros::fpp_ast_bindings! {
         InputPortKind { Async, Guarded, Sync },
         IntegerKind { U8, I8, U16, I16, U32, I32, U64, I64 },
         QueueFull { Assert, Block, Drop, Hook },
+        RangeBoundKind { Inclusive, Exclusive },
         SpecLocKind { Component, Instance, Constant, Port, StateMachine, Template, System, Type, Interface },
         SpecialPortInstanceKind { CommandRecv, CommandReg, CommandResp, Event, ParamGet, ParamSet, ProductGet, ProductRecv, ProductRequest, ProductSend, Telemetry, TextEvent, TimeGet },
         TlmChannelLimitKind { Red, Orange, Yellow },
@@ -562,6 +563,7 @@ fpp_python_macros::fpp_ast_bindings! {
         Floating(FloatKind),
         Integer(IntegerKind),
         QualIdent(QualIdent),
+        Range { type_name: TypeName, lower_kind: RangeBoundKind, lower: Expr?, upper: Expr?, upper_kind: RangeBoundKind },
         String(Expr?),
     }
 

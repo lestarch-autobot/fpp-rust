@@ -229,6 +229,29 @@ fn type_name(tn: &TypeName) -> Vec<Line> {
         TypeNameKind::Floating(kind) => lines(&kind.to_string()),
         TypeNameKind::Integer(kind) => lines(&kind.to_string()),
         TypeNameKind::QualIdent(qid) => qual_ident(qid),
+        TypeNameKind::Range {
+            type_name: base,
+            lower_kind,
+            lower,
+            upper,
+            upper_kind,
+        } => {
+            let bound = |value: &Option<Expr>| match value {
+                Some(e) => expr(e),
+                None => lines("--"),
+            };
+            let open = match lower_kind {
+                RangeBoundKind::Inclusive => "[",
+                RangeBoundKind::Exclusive => "(",
+            };
+            let close = match upper_kind {
+                RangeBoundKind::Inclusive => "]",
+                RangeBoundKind::Exclusive => ")",
+            };
+            let range =
+                Line::add_prefix_and_suffix(open, bound(lower).join(", ", bound(upper)), close);
+            type_name(base).join(" in ", range)
+        }
         TypeNameKind::String(size) => lines("string").join_opt(size.as_ref(), " size ", expr),
     }
 }

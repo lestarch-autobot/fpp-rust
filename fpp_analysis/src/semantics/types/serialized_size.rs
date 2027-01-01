@@ -1,6 +1,6 @@
 //! The serialized size of a type.
 
-use super::{AliasType, ArrayType, EnumType, StringSize, StructType, Type};
+use super::{AliasType, ArrayType, EnumType, RangeType, StringSize, StructType, Type};
 use crate::semantics::{SymbolInterface, TypeVisitor};
 use fpp_ast::{FloatKind, IntegerKind};
 use num_bigint::BigInt;
@@ -107,6 +107,10 @@ impl TypeVisitor for SerializedSize {
             IntegerKind::I32 | IntegerKind::U32 => Ok(BigInt::from(4)),
             IntegerKind::I64 | IntegerKind::U64 => Ok(BigInt::from(8)),
         }
+    }
+
+    fn range(&self, a: &crate::Analysis, t: &Arc<RangeType>) -> Self::Out {
+        self.ty(a, &t.base_type)
     }
 
     fn string(&self, a: &crate::Analysis, size: &Option<StringSize>) -> Self::Out {

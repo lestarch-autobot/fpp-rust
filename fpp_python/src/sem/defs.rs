@@ -53,7 +53,8 @@ fpp_python_macros::fpp_sem_bindings! {
             get_array_size(node: node, loc: span) throws(SemanticError) -> i128,
             get_array_size_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> i128,
             get_big_int_value(node: node) -> opt(bigint),
-            get_big_int_value_opt(expr: ref opt(astnode(Expr))) -> opt(bigint),
+            get_big_int_value_checked(node: node, loc: span) throws(SemanticError) -> bigint,
+            get_big_int_value_opt(expr: ref opt(astnode(Expr))) throws(SemanticError) -> opt(bigint),
             get_component(id: node) throws(SemanticError) -> opt(entity(Component)),
             get_component_instance(id: node) throws(SemanticError) -> opt(rewrap(InterfaceInstance::Component)),
             get_component_instance_symbol(id: node) throws(SemanticError) -> opt(union(Symbol)),
@@ -311,6 +312,7 @@ fpp_python_macros::fpp_sem_bindings! {
             Array => ArrayType : payload,
             AnonArray => AnonArrayType : payload,
             Enum => EnumType : payload,
+            Range => RangeType : payload,
             Struct => StructType : payload,
             AnonStruct => AnonStructType : payload,
         }
@@ -357,7 +359,7 @@ fpp_python_macros::fpp_sem_bindings! {
         }
         methods {
             add(other: ref union(Value)) throws(MathError) -> union(Value),
-            as_shift_int -> opt(bigint),
+            as_integer -> opt(bigint),
             convert(ty_a: ref arc(union(Type))) -> opt(union(Value)),
             div(other: ref union(Value)) throws(MathError) -> union(Value),
             get_type -> union(Type),
@@ -418,6 +420,18 @@ fpp_python_macros::fpp_sem_bindings! {
         methods {
             get_member(name: str) -> opt(union(Type)),
             has_member(name: str) -> bool,
+        }
+    }
+
+    payload RangeType native fpp_analysis::semantics::RangeType {
+        fields {
+            base_type: union(Type),
+            lower: opt(entity(RangeBound)),
+            upper: opt(entity(RangeBound)),
+        }
+        methods {
+            default_value -> opt(union(Value)),
+            is_valid_value(v: ref union(Value)) -> bool,
         }
     }
 
@@ -958,6 +972,14 @@ fpp_python_macros::fpp_sem_bindings! {
     }
 
     entity StateMachineScope native fpp_analysis::semantics::state_machine::StateMachineScope repr display {
+    }
+
+    entity RangeBound native fpp_analysis::semantics::RangeBound {
+        fields {
+            kind: leaf(crate::ast::RangeBoundKind),
+            node: astdef(Expr),
+            value: opt(union(Value)),
+        }
     }
 
     entity StringSize native fpp_analysis::semantics::StringSize {

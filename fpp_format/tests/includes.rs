@@ -69,7 +69,7 @@ fn recurses_and_derives_entrypoints() {
         "sync input port pIn: P\noutput port pOut: P\n",
     );
     // Topology fragment: connections (invalid at module scope).
-    dir.write("conns.fppi", "connections C {\na.out -> b.in\n}\n");
+    dir.write("conns.fppi", "connections C {\na.out -> b.$in\n}\n");
 
     let units = fmt(&dir.0.join("root.fpp")).expect("format should succeed");
 

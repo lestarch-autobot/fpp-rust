@@ -3,3 +3,8 @@
 9 |   async product recv port productRecvIn priority "abc"
   |                                                  ^^^^^ cannot convert string to a numeric type
 
+ --> [ local path prefix ]/port_instance/bad_priority_product_recv.fpp:9:50
+  |
+9 |   async product recv port productRecvIn priority "abc"
+  |                                                  ^^^^^ cannot convert value "abc" to type Integer
+

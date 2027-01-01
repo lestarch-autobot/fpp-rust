@@ -3,11 +3,12 @@
 use super::helpers::{expr_lit_int, name_with_id, node_for};
 use crate::semantics::StringSize;
 use crate::semantics::{
-    AbsType, AliasType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
+    AbsType, AliasType, AnonArrayType, AnonStructType, ArrayType, EnumType, RangeBound, RangeType,
+    StructType, Type, Value,
 };
 use fpp_ast::{
-    DefAbsType, DefAliasType, DefArray, DefEnum, DefStruct, FloatKind, IntegerKind, TypeName,
-    TypeNameKind,
+    DefAbsType, DefAliasType, DefArray, DefEnum, DefStruct, FloatKind, IntegerKind, RangeBoundKind,
+    TypeName, TypeNameKind,
 };
 use rustc_hash::FxHashMap as HashMap;
 use std::ops::Deref;
@@ -275,4 +276,34 @@ pub fn assert_common_type_eq(actual: &Option<Arc<Type>>, expected: &Arc<Type>) {
         ),
         None => panic!("expected common type `{expected}`, got None (no common type)"),
     }
+}
+
+fn bound(kind: RangeBoundKind, value: Option<Value>) -> Option<RangeBound> {
+    let node = Arc::new(expr_lit_int("0", 8));
+    Some(RangeBound { kind, node, value })
+}
+
+pub fn incl(value: Value) -> Option<RangeBound> {
+    bound(RangeBoundKind::Inclusive, Some(value))
+}
+
+pub fn excl(value: Value) -> Option<RangeBound> {
+    bound(RangeBoundKind::Exclusive, Some(value))
+}
+
+/// A bound whose value is not known
+pub fn unknown() -> Option<RangeBound> {
+    bound(RangeBoundKind::Inclusive, None)
+}
+
+pub fn range(
+    base_type: Arc<Type>,
+    lower: Option<RangeBound>,
+    upper: Option<RangeBound>,
+) -> Arc<Type> {
+    Arc::new(Type::Range(Arc::new(RangeType {
+        base_type,
+        lower,
+        upper,
+    })))
 }

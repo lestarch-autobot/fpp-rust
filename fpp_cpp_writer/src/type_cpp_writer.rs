@@ -31,6 +31,8 @@ pub fn get_name_with_string_type(
         Type::Enum(e) => s.write_symbol(&Symbol::EnumType(e.node.clone())),
         Type::Float(kind) => kind.to_string(),
         Type::PrimitiveInt(kind) => kind.to_string(),
+        // As in the reference, which has no C++ type for a range
+        Type::Range(range) => get_name_with_string_type(s, &range.base_type, string_type_name),
         Type::String(_) => string_type_name.to_string(),
         Type::Struct(st) => s.write_symbol(&Symbol::StructType(st.node.clone())),
         Type::Integer | Type::AnonArray(_) | Type::AnonStruct(_) => {

@@ -41,10 +41,27 @@ impl Analysis {
         }
     }
 
+    /// Gets the integer value of an AST node. A node with no value has the
+    /// value 0; a value that has no integer part (an infinity or NaN) is an
+    /// error.
+    pub fn get_big_int_value_checked(
+        &self,
+        node: fpp_core::Node,
+        loc: Span,
+    ) -> SemanticResult<BigInt> {
+        let Some(v) = self.value_map.get(&node) else {
+            return Ok(BigInt::ZERO);
+        };
+        match Analysis::convert_value_to_type(loc, v, &Arc::new(Type::Integer))? {
+            Value::Integer(IntegerValue(v)) => Ok(v),
+            _ => Ok(BigInt::ZERO),
+        }
+    }
+
     /// Gets an int value from an AST node: an integer in the range of an
     /// `i32`. A node with no value has the value 0.
     pub fn get_int_value_checked(&self, node: fpp_core::Node, loc: Span) -> SemanticResult<i128> {
-        let v = self.get_big_int_value(node).unwrap_or_default();
+        let v = self.get_big_int_value_checked(node, loc)?;
         match v.to_i32() {
             Some(v) => Ok(v.into()),
             None => Err(SemanticError::InvalidIntValue {
@@ -61,7 +78,7 @@ impl Analysis {
         node: fpp_core::Node,
         loc: Span,
     ) -> SemanticResult<BigInt> {
-        let v = self.get_big_int_value(node).unwrap_or_default();
+        let v = self.get_big_int_value_checked(node, loc)?;
         if v.is_negative() {
             Err(SemanticError::InvalidIntValue {
                 loc,
@@ -92,9 +109,13 @@ impl Analysis {
     }
 
     /// Gets an optional integer value from an AST node
-    pub fn get_big_int_value_opt(&self, expr: &Option<Expr>) -> Option<BigInt> {
-        expr.as_ref()
-            .and_then(|e| self.get_big_int_value(e.node_id))
+    pub fn get_big_int_value_opt(&self, expr: &Option<Expr>) -> SemanticResult<Option<BigInt>> {
+        match expr {
+            Some(e) if self.value_map.contains_key(&e.node_id) => {
+                Ok(Some(self.get_big_int_value_checked(e.node_id, e.span())?))
+            }
+            _ => Ok(None),
+        }
     }
 
     /// Gets an optional nonnegative integer value from an AST node
@@ -139,7 +160,7 @@ impl Analysis {
         node: fpp_core::Node,
         loc: fpp_core::Span,
     ) -> SemanticResult<i128> {
-        if self.get_big_int_value(node).is_none() {
+        if !self.value_map.contains_key(&node) {
             return Ok(1);
         }
         let v = self.get_int_value_checked(node, loc)?;

@@ -110,7 +110,7 @@ async function main() {
         "action", "always", "array", "assert", "at", "base", "block", "bool", "change",
         "choice", "command", "component", "connections", "constant", "container", "cpu",
         "default", "do", "drop", "else", "enter", "entry", "enum", "event", "exit", "expand",
-        "format", "get", "group", "guard", "health", "hook", "id", "if", "import", "include",
+        "format", "get", "group", "guard", "health", "hook", "id", "if", "import", "in", "include",
         "initial", "input", "instance", "interface", "internal", "locate", "machine", "match",
         "module", "omit", "on", "opcode", "orange", "output", "packet", "packets", "param",
         "phase", "port", "priority", "private", "product", "queue", "record", "recv", "red",

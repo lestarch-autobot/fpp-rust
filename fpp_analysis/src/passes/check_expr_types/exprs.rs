@@ -223,7 +223,9 @@ impl<'ast> CheckExprTypes<'ast> {
         node: &'ast Expr,
         type_name: &'ast TypeName,
     ) -> ControlFlow<()> {
-        if let Some(t) = a.type_map.get(&type_name.node_id) {
+        if let Some(t) = a.type_map.get(&type_name.node_id)
+            && !a.is_unknown_type(t)
+        {
             let msg = format!("size of type {} is not known in the model", t);
             let result = a.check_displayable_type(type_name.node_id, type_name.span(), &msg);
             if Self::emit_error(result).is_none() {

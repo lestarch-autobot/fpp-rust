@@ -24,10 +24,6 @@ use std::sync::Arc;
 /// Compute the values of constants symbols and expressions
 pub struct EvalConstantExprs<'ast> {
     super_: UseAnalyzer<'ast, Self>,
-    /// Set while visiting the type name of an alias type definition, whose
-    /// string size expression is evaluated without a type (see
-    /// `CheckExprTypes::visit_def_alias_type`)
-    in_alias: std::cell::Cell<bool>,
     /// The module definitions, to print a module symbol as the reference does
     modules: ModuleDefs<'ast>,
 }
@@ -42,7 +38,6 @@ impl<'ast> EvalConstantExprs<'ast> {
     pub fn new() -> EvalConstantExprs<'ast> {
         Self {
             super_: UseAnalyzer::new(),
-            in_alias: std::cell::Cell::new(false),
             modules: ModuleDefs::default(),
         }
     }
@@ -148,17 +143,6 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
         ControlFlow::Continue(())
     }
 
-    fn visit_def_alias_type(
-        &self,
-        a: &mut Self::State,
-        node: &'ast fpp_ast::DefAliasType,
-    ) -> ControlFlow<Self::Break> {
-        let in_alias = self.in_alias.replace(true);
-        let result = self.super_visit(a, Node::DefAliasType(node));
-        self.in_alias.set(in_alias);
-        result
-    }
-
     fn visit_def_constant(
         &self,
         a: &mut Self::State,
@@ -169,12 +153,7 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
             return ControlFlow::Continue(());
         }
 
-        // The expression of a constant is checked for its type, also where
-        // the size of an alias of a string type uses the constant
-        let in_alias = self.in_alias.replace(false);
-        let result = self.super_visit(a, Node::DefConstant(node));
-        self.in_alias.set(in_alias);
-        result?;
+        self.super_visit(a, Node::DefConstant(node))?;
         if let Some(v) = a.value_map.get(&node.value.node_id).cloned() {
             a.assign_value(node.node_id, v);
         }
@@ -231,24 +210,28 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
         };
 
         self.super_visit(a, Node::DefEnumConstant(node))?;
-        // A value that does not convert to Integer does not have a numeric
-        // type, and that error is already reported
-        let int_value = match a
-            .value_map
-            .get(&e.node_id)
-            .and_then(|v| v.convert(&Arc::new(Type::Integer)))
-        {
-            Some(Value::Integer(IntegerValue(int_value))) => int_value,
-            _ => {
-                a.skip("the integer value of an enum constant");
-                return ControlFlow::Continue(());
-            }
-        };
         let enum_type = match a.type_map.get(&node.node_id).map(|t| t.deref()) {
             Some(Type::Enum(enum_type)) => enum_type.clone(),
             _ => {
                 a.skip("the enum type of an enum constant");
                 return ControlFlow::Continue(());
+            }
+        };
+        let rep_type = Arc::new(Type::PrimitiveInt(enum_type.rep_type));
+        // A value that is not a number has an error that is already reported
+        let Some(v) = a
+            .value_map
+            .get(&e.node_id)
+            .filter(|v| Type::convert(&v.get_type(), &rep_type).is_ok())
+        else {
+            a.skip("the integer value of an enum constant");
+            return ControlFlow::Continue(());
+        };
+        let int_value = match Analysis::convert_value_to_type(e.span(), v, &rep_type) {
+            Ok(v) => v.as_integer().unwrap_or_default(),
+            Err(err) => {
+                err.emit();
+                return ControlFlow::Break(());
             }
         };
         let enum_value = EnumConstantValue::new(node.name.data.clone(), int_value, enum_type);
@@ -264,7 +247,7 @@ impl<'ast> Visitor<'ast> for EvalConstantExprs<'ast> {
         }
         // An expression with no type failed to type check, and that error is
         // already reported, so it has no value
-        if !a.type_map.contains_key(&node.node_id) && !self.in_alias.get() {
+        if !a.type_map.contains_key(&node.node_id) {
             a.early();
             return ControlFlow::Continue(());
         }
@@ -496,6 +479,15 @@ impl<'ast> EvalConstantExprs<'ast> {
             return ControlFlow::Continue(());
         }
         let (id1, id2) = (e1.node_id, e2.node_id);
+        // Each operand must have a value of the type of the expression
+        if let Some(t) = a.type_map.get(&node.node_id) {
+            let check =
+                |e: &Expr| Analysis::convert_value_to_type(e.span(), &a.value_map[&e.node_id], t);
+            if let Err(err) = check(e1).and_then(|_| check(e2)) {
+                err.emit();
+                return ControlFlow::Break(());
+            }
+        }
         let v = match op {
             Binop::Add => a.add(id1, id2),
             Binop::Div => a.div(id1, id2),

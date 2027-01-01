@@ -3,12 +3,8 @@
 3 |   event E severity activity low id "abc" format ""
   |                                    ^^^^^ cannot convert string to a numeric type
 
- --> [ local path prefix ]/event/bad_id.fpp:1:1
+ --> [ local path prefix ]/event/bad_id.fpp:3:36
   |
-1 | / active component C {
-2 | |
-3 | |   event E severity activity low id "abc" format ""
-4 | |
-5 | | }
-  | |_^ active component must have async input
+3 |   event E severity activity low id "abc" format ""
+  |                                    ^^^^^ cannot convert value "abc" to type Integer
 

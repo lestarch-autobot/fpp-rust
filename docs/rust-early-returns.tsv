@@ -20,7 +20,7 @@ construct_dictionary_map.rs	if !node.is_deployment {	Done: only a deployment top
 construct_implied_use_map.rs	if !node.is_deployment {	Done: only a deployment topology has implied uses, as in the reference	expansion_e0204.fpp
 enter_template_expansion_symbols.rs	Ok(_) => {	Reported: the template name did not resolve and CheckTemplateUses reported it; a name that resolves to another kind is the internal error of the arm above	expansion_e0586.fpp
 enter_template_expansion_symbols.rs	let Some(members) = &node.members else {	Reported: the template name did not resolve and CheckTemplateUses reported it	expansion_e0165.fpp
-eval_constant_exprs.rs	if !a.type_map.contains_key(&node.node_id) && !self.in_alias.get() {	Reported: an expression with no type failed in CheckExprTypes; the compiler tools stop after that pass	multi_error_m0412.fpp
+eval_constant_exprs.rs	if !a.type_map.contains_key(&node.node_id) {	Reported: an expression with no type failed in CheckExprTypes; the compiler tools stop after that pass	multi_error_m0412.fpp
 eval_constant_exprs.rs	if a.value_map.contains_key(&node.node_id) {	Done: the constant was evaluated by an earlier visit	multi_error_m0509.fpp
 eval_constant_exprs.rs	if a.value_map.contains_key(&node.node_id) { #2	Done: the enum constant was evaluated by an earlier visit	expansion_e0425.fpp
 eval_constant_exprs.rs	if a.value_map.contains_key(&node.node_id) { #3	Done: the expression was evaluated by an earlier visit	multi_error_m0239.fpp
@@ -28,7 +28,6 @@ eval_constant_exprs.rs	if a.value_map.contains_key(&node.node_id) { #4	Done: the
 eval_constant_exprs.rs	}	Done: the value of `sizeof` of a string type was assigned on the lines above	multi_error_m0096.fpp
 finalize_constant_exprs.rs	if !a.value_map.contains_key(&node.node_id) {	Reported: an expression with no value failed in CheckExprTypes or EvalConstantExprs; the compiler tools stop after those passes	multi_error_m0412.fpp
 finalize_constant_exprs.rs	if !self.finalized_constants.borrow_mut().insert(node.node_id) {	Done: the constant was finalized by an earlier visit	multi_error_m0315.fpp
-finalize_constant_exprs.rs	if !self.in_alias.get() || a.type_map.contains_key(&node.node_id) {	Done: the check applies only to an untyped expression of an alias type; otherwise there is nothing to check	multi_error_m0315.fpp
 finalize_constant_exprs.rs	if a.use_def_map.contains_key(&node.node_id) {	Done: the dot expression is a use, finalized by the visit of the use	multi_error_m0310.fpp
 state_machine/check_state_machine_semantics.rs	if sma.blocking_error {	Reported: `blocking_error` is set only where CheckStateMachineUses emits an error	multi_error_m0023.fpp
 state_machine/check_state_machine_semantics.rs	if sma.blocking_error { #2	Reported: set only where the check of the initial transitions emits an error	multi_error_m0592.fpp

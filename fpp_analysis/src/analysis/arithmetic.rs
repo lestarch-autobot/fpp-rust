@@ -104,7 +104,7 @@ impl Analysis {
             notes: vec![],
         };
 
-        let Some(shift_amount) = v2.as_shift_int() else {
+        let Some(shift_amount) = v2.as_integer() else {
             return Err(
                 not_an_integer(id2, v2).reference_internal_error(format_args!(
                     "{op_name}: shift amount is not an integer"
@@ -112,7 +112,7 @@ impl Analysis {
             );
         };
 
-        if shift_amount.is_negative() || *shift_amount > BigInt::from(255) {
+        if shift_amount.is_negative() || shift_amount > BigInt::from(255) {
             let loc = id2.span();
             Err(SemanticError::InvalidShiftAmount { loc })
         } else {

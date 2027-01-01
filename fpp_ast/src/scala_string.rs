@@ -317,9 +317,32 @@ impl ScalaString for TypeName {
             TypeNameKind::Floating(name) => product("TypeNameFloat", &[name.scala_string()]),
             TypeNameKind::Integer(name) => product("TypeNameInt", &[name.scala_string()]),
             TypeNameKind::QualIdent(name) => product("TypeNameQualIdent", &[node(name)]),
+            TypeNameKind::Range {
+                type_name,
+                lower_kind,
+                lower,
+                upper,
+                upper_kind,
+            } => product(
+                "TypeNameRange",
+                &[
+                    node(&**type_name),
+                    range_bound(*lower_kind, lower),
+                    range_bound(*upper_kind, upper),
+                ],
+            ),
             TypeNameKind::String(size) => product("TypeNameString", &[option(size, node)]),
         }
     }
+}
+
+/// `TypeNameRange.Bound`
+fn range_bound(kind: RangeBoundKind, value: &Option<Expr>) -> String {
+    let kind = match kind {
+        RangeBoundKind::Inclusive => "INCLUSIVE",
+        RangeBoundKind::Exclusive => "EXCLUSIVE",
+    };
+    tuple(&[string(kind), option(value, node)])
 }
 
 impl ScalaString for QualIdent {

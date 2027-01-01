@@ -31,7 +31,7 @@ pub fn write(s: &CppWriterState, v: &Value) -> String {
         Value::Boolean(b) => b.0.to_string(),
         Value::EnumConstant(constant) => format!("{}::{}", type_name(), constant.value.0),
         Value::Float(float) => {
-            let digits = java_double_to_string(float.value);
+            let digits = java_double_to_string(float.decimal_value());
             match float.kind {
                 FloatKind::F32 => format!("{digits}f"),
                 FloatKind::F64 => digits,

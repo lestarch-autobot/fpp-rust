@@ -11,7 +11,7 @@ module M {
         instance .M.i
         port p = .M.i.out
         connections C {
-            .M.i.out -> .M.j.in
+            .M.i.out -> .M.j.$in
         }
         telemetry packets P {
             packet A group 0 {

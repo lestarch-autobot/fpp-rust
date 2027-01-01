@@ -5,11 +5,10 @@ use crate::analyzers::use_analyzer::UseAnalyzer;
 use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{AnonStructType, QualifiedName, Symbol, Type};
 use fpp_ast::{
-    DefAliasType, DefArray, DefConstant, DefEnum, DefEnumConstant, DefStruct, EventThrottle, Expr,
-    ExprKind, IntegerKind, Node, SpecCommand, SpecContainer, SpecEvent, SpecGeneralPortInstance,
-    SpecInit, SpecInternalPort, SpecParam, SpecRecord, SpecSpecialPortInstance,
-    SpecStateMachineInstance, SpecTlmChannel, SpecTlmPacket, StructTypeMember, TypeName,
-    TypeNameKind, Visitor,
+    DefArray, DefConstant, DefEnum, DefEnumConstant, DefStruct, EventThrottle, Expr, ExprKind,
+    IntegerKind, Node, SpecCommand, SpecContainer, SpecEvent, SpecGeneralPortInstance, SpecInit,
+    SpecInternalPort, SpecParam, SpecRecord, SpecSpecialPortInstance, SpecStateMachineInstance,
+    SpecTlmChannel, SpecTlmPacket, StructTypeMember, TypeName, TypeNameKind, Visitor,
 };
 use fpp_core::{Span, Spanned};
 use rustc_hash::FxHashSet as HashSet;
@@ -161,24 +160,6 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
 
         self.super_visit(a, Node::DefConstant(node))?;
         if let Some(t) = a.type_map.get(&node.value.node_id).cloned() {
-            a.assign_type(node.node_id, t);
-        }
-
-        ControlFlow::Continue(())
-    }
-
-    fn visit_def_alias_type(
-        &self,
-        a: &mut Self::State,
-        node: &'ast DefAliasType,
-    ) -> ControlFlow<Self::Break> {
-        // `CheckTypeUses` has given the definition its type. As in the
-        // reference, the type name is not visited: the size expression of
-        // `string size e` has no type, `EvalConstantExprs` evaluates it as
-        // it is, and `FinalizeTypeDefs` converts the value to an integer.
-        if !a.type_map.contains_key(&node.node_id)
-            && let Some(t) = a.type_map.get(&node.type_name.node_id).cloned()
-        {
             a.assign_type(node.node_id, t);
         }
 
@@ -409,12 +390,48 @@ impl<'ast> Visitor<'ast> for CheckExprTypes<'ast> {
         if let TypeNameKind::String(size) = &node.kind {
             Self::emit_error(Self::convert_node_to_numeric_opt(a, size));
         }
+        if let TypeNameKind::Range {
+            type_name,
+            lower,
+            upper,
+            ..
+        } = &node.kind
+        {
+            Self::emit_error(Self::check_range(a, type_name, [lower, upper]));
+        }
 
         ControlFlow::Continue(())
     }
 }
 
 impl<'ast> CheckExprTypes<'ast> {
+    /// Check the base type of a range type and the types of its bounds
+    fn check_range(a: &Analysis, base: &TypeName, bounds: [&Option<Expr>; 2]) -> SemanticResult {
+        let Some(base_type) = a.type_map.get(&base.node_id) else {
+            return Ok(());
+        };
+        if a.is_unknown_type(base_type) {
+            return Ok(());
+        }
+        // In particular, the base type may not be a range type
+        if !matches!(
+            Type::underlying_type(base_type).deref(),
+            Type::PrimitiveInt(_) | Type::Float(_)
+        ) {
+            return Err(SemanticError::InvalidType {
+                loc: base.span(),
+                msg: format!("{base_type} is not a primitive numeric type"),
+                notes: vec![],
+            });
+        }
+        for bound in bounds.into_iter().flatten() {
+            if let Some(t) = a.type_map.get(&bound.node_id) {
+                Analysis::convert_types(bound.span(), t, base_type)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Check that the type of a default value may be converted to the type
     /// of the node that it is the default for
     fn convert_default(
@@ -506,10 +523,10 @@ impl<'ast> CheckExprTypes<'ast> {
         }
     }
 
-    /// The numeric type that a type converts to: the type itself if it is
-    /// numeric, otherwise Integer if the type may be converted to Integer
+    /// The numeric type that a type converts to: the type itself if it is a
+    /// floating-point type, otherwise Integer if the type may be converted to Integer
     fn convert_to_numeric(loc: Span, t: &Arc<Type>) -> SemanticResult<Arc<Type>> {
-        if t.is_numeric() {
+        if Type::underlying_type(t).is_float() {
             Ok(t.clone())
         } else if Type::convert(t, &Arc::new(Type::Integer)).is_ok() {
             Ok(Arc::new(Type::Integer))

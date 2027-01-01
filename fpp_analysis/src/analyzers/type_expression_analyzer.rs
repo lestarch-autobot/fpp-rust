@@ -84,6 +84,16 @@ impl<'ast, V: Visitor<'ast, State = Analysis>> Analyzer<'ast, V>
                 member.type_name.visit(a, visitor)
             }
             Node::TypeName(type_name) => match &type_name.kind {
+                TypeNameKind::Range {
+                    type_name,
+                    lower,
+                    upper,
+                    ..
+                } => {
+                    type_name.visit(a, visitor)?;
+                    lower.visit(a, visitor)?;
+                    upper.visit(a, visitor)
+                }
                 TypeNameKind::String(size) => size.visit(a, visitor),
                 TypeNameKind::Bool
                 | TypeNameKind::Floating(_)

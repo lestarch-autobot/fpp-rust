@@ -5,7 +5,6 @@ use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{
     NameGroup, NestedScope, Scope, ScopeOwner, Symbol, SymbolInterface, TemplateExpansion, Type,
 };
-use fpp_ast::Expr;
 use fpp_core::{Span, Spanned};
 use std::sync::Arc;
 
@@ -45,6 +44,14 @@ impl Analysis {
         ty
     }
 
+    /// Whether `ty` is the type of a use that failed to resolve, which has
+    /// been reported
+    pub fn is_unknown_type(&self, ty: &Arc<Type>) -> bool {
+        self.unknown_type
+            .as_ref()
+            .is_some_and(|unknown| Arc::ptr_eq(unknown, ty))
+    }
+
     /// Gets the finalized type of a type-name use node.
     ///
     /// `FinalizeTypeDefs` records the finalized type of a definition at the
@@ -70,41 +77,6 @@ impl Analysis {
             loc: id.span(),
             msg: msg.to_string(),
             def_loc: symbol.node().span(),
-        }
-    }
-
-    /// Checks that the type of an expression converts to a numeric type, so
-    /// that the expression has an integer value to read. `CheckExprTypes`
-    /// leaves the expressions of a component instance definition and the port
-    /// numbers of a connection unchecked; this check runs where their values
-    /// are read. An expression with no type failed to type check, and that
-    /// error is already reported.
-    pub(crate) fn check_numeric_type(&self, e: &Expr) -> SemanticResult {
-        match self.type_map.get(&e.node_id) {
-            Some(t) if !t.is_numeric() && Type::convert(t, &Arc::new(Type::Integer)).is_err() => {
-                let error = SemanticError::InvalidType {
-                    loc: e.span(),
-                    msg: format!("cannot convert {} to a numeric type", t),
-                    notes: vec![],
-                };
-                // The reference reads the value with `Analysis.convertValueToType`
-                Err(match self.value_map.get(&e.node_id) {
-                    Some(v) => error.reference_internal_error(format_args!(
-                        "cannot convert value {v} to type Integer"
-                    )),
-                    None => error,
-                })
-            }
-            _ => Ok(()),
-        }
-    }
-
-    /// Checks the type of an optional expression with
-    /// [`Analysis::check_numeric_type`]
-    pub(crate) fn check_numeric_type_opt(&self, e: &Option<Expr>) -> SemanticResult {
-        match e {
-            Some(e) => self.check_numeric_type(e),
-            None => Ok(()),
         }
     }
 

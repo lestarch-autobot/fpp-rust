@@ -9,6 +9,7 @@ use crate::semantics::{
 use indexmap::IndexMap;
 use std::sync::Arc;
 
+mod conversions;
 mod rust_only;
 
 /// Structural equality on `Value` (which does not derive `PartialEq`): Scala's
@@ -179,12 +180,12 @@ fn value_get_type() {
 fn value_add() {
     with_test_ctx(|| {
         let cases: Vec<(Value, Value, Option<Value>)> = vec![
-            (create_i8(1), create_i8(2), Some(create_i8(3))),
+            (create_i8(1), create_i8(2), Some(create_integer(3))),
             (create_i8(1), create_integer(2), Some(create_integer(3))),
             (create_i8(1), create_f32(2.0), Some(create_f64(3.0))),
-            (create_f32(1.0), create_f32(2.0), Some(create_f32(3.0))),
+            (create_f32(1.0), create_f32(2.0), Some(create_f64(3.0))),
             (create_f32(1.0), create_f64(2.0), Some(create_f64(3.0))),
-            (enumeration_value(), create_i32(1), Some(create_i32(1))),
+            (enumeration_value(), create_i32(1), Some(create_integer(1))),
             (enumeration_value(), create_i16(1), Some(create_integer(1))),
             (create_i32(1), create_string("abc"), None),
             (create_i32(1), default_anon_array_3_u32(), None),
@@ -209,12 +210,12 @@ fn value_add() {
 fn value_sub() {
     with_test_ctx(|| {
         let cases: Vec<(Value, Value, Option<Value>)> = vec![
-            (create_i8(1), create_i8(2), Some(create_i8(-1))),
+            (create_i8(1), create_i8(2), Some(create_integer(-1))),
             (create_i8(1), create_integer(2), Some(create_integer(-1))),
             (create_i8(1), create_f32(2.0), Some(create_f64(-1.0))),
-            (create_f32(1.0), create_f32(2.0), Some(create_f32(-1.0))),
+            (create_f32(1.0), create_f32(2.0), Some(create_f64(-1.0))),
             (create_f32(1.0), create_f64(2.0), Some(create_f64(-1.0))),
-            (enumeration_value(), create_i32(1), Some(create_i32(-1))),
+            (enumeration_value(), create_i32(1), Some(create_integer(-1))),
             (enumeration_value(), create_i16(1), Some(create_integer(-1))),
             (create_i32(1), create_string("abc"), None),
             (create_i32(1), default_anon_array_3_u32(), None),
@@ -235,12 +236,12 @@ fn value_sub() {
 fn value_mul() {
     with_test_ctx(|| {
         let cases: Vec<(Value, Value, Option<Value>)> = vec![
-            (create_i8(1), create_i8(2), Some(create_i8(2))),
+            (create_i8(1), create_i8(2), Some(create_integer(2))),
             (create_i8(1), create_integer(2), Some(create_integer(2))),
             (create_i8(1), create_f32(2.0), Some(create_f64(2.0))),
-            (create_f32(1.0), create_f32(2.0), Some(create_f32(2.0))),
+            (create_f32(1.0), create_f32(2.0), Some(create_f64(2.0))),
             (create_f32(1.0), create_f64(2.0), Some(create_f64(2.0))),
-            (enumeration_value(), create_i32(1), Some(create_i32(0))),
+            (enumeration_value(), create_i32(1), Some(create_integer(0))),
             (enumeration_value(), create_i16(1), Some(create_integer(0))),
             (create_i32(1), create_string("abc"), None),
             (create_i32(1), default_anon_array_3_u32(), None),
@@ -261,12 +262,12 @@ fn value_mul() {
 fn value_div() {
     with_test_ctx(|| {
         let cases: Vec<(Value, Value, Option<Value>)> = vec![
-            (create_i8(1), create_i8(2), Some(create_i8(0))),
+            (create_i8(1), create_i8(2), Some(create_integer(0))),
             (create_i8(1), create_integer(2), Some(create_integer(0))),
             (create_i8(1), create_f32(2.0), Some(create_f64(0.5))),
-            (create_f32(1.0), create_f32(2.0), Some(create_f32(0.5))),
+            (create_f32(1.0), create_f32(2.0), Some(create_f64(0.5))),
             (create_f32(1.0), create_f64(2.0), Some(create_f64(0.5))),
-            (enumeration_value(), create_i32(1), Some(create_i32(0))),
+            (enumeration_value(), create_i32(1), Some(create_integer(0))),
             (enumeration_value(), create_i16(1), Some(create_integer(0))),
             (create_i32(1), create_string("abc"), None),
             (create_i32(1), default_anon_array_3_u32(), None),
@@ -287,9 +288,9 @@ fn value_div() {
 fn value_lshift() {
     with_test_ctx(|| {
         let cases: Vec<(Value, Value, Option<Value>)> = vec![
-            (create_i8(1), create_i8(2), Some(create_i8(4))),
-            (create_i32(1), create_i32(3), Some(create_i32(8))),
-            (create_i8(-1), create_i8(1), Some(create_i8(-2))),
+            (create_i8(1), create_i8(2), Some(create_integer(4))),
+            (create_i32(1), create_i32(3), Some(create_integer(8))),
+            (create_i8(-1), create_i8(1), Some(create_integer(-2))),
             (create_i32(1), create_integer(4), Some(create_integer(16))),
             (create_integer(1), create_i32(5), Some(create_integer(32))),
             (
@@ -297,13 +298,13 @@ fn value_lshift() {
                 create_integer(10),
                 Some(create_integer(1024)),
             ),
-            (enumeration_value(), create_i32(3), Some(create_i32(0))),
+            (enumeration_value(), create_i32(3), Some(create_integer(0))),
             (
                 enumeration_value(),
                 create_integer(3),
                 Some(create_integer(0)),
             ),
-            (create_i32(1), enumeration_value(), Some(create_i32(1))),
+            (create_i32(1), enumeration_value(), Some(create_integer(1))),
             (
                 create_integer(1),
                 enumeration_value(),
@@ -332,9 +333,9 @@ fn value_lshift() {
 fn value_rshift() {
     with_test_ctx(|| {
         let cases: Vec<(Value, Value, Option<Value>)> = vec![
-            (create_i8(8), create_i8(1), Some(create_i8(4))),
-            (create_i32(16), create_i32(2), Some(create_i32(4))),
-            (create_i8(-8), create_i8(1), Some(create_i8(-4))),
+            (create_i8(8), create_i8(1), Some(create_integer(4))),
+            (create_i32(16), create_i32(2), Some(create_integer(4))),
+            (create_i8(-8), create_i8(1), Some(create_integer(-4))),
             (create_i32(16), create_integer(2), Some(create_integer(4))),
             (create_integer(32), create_i32(2), Some(create_integer(8))),
             (
@@ -342,13 +343,17 @@ fn value_rshift() {
                 create_integer(3),
                 Some(create_integer(8)),
             ),
-            (enumeration_value(), create_i32(1), Some(create_i32(0))),
+            (enumeration_value(), create_i32(1), Some(create_integer(0))),
             (
                 enumeration_value(),
                 create_integer(1),
                 Some(create_integer(0)),
             ),
-            (create_i32(16), enumeration_value(), Some(create_i32(16))),
+            (
+                create_i32(16),
+                enumeration_value(),
+                Some(create_integer(16)),
+            ),
             (
                 create_integer(16),
                 enumeration_value(),
@@ -472,10 +477,13 @@ fn value_convert_to_type() {
 #[test]
 fn value_negate() {
     with_test_ctx(|| {
-        assert!(values_eq(&create_i8(1).negate().unwrap(), &create_i8(-1)));
+        assert!(values_eq(
+            &create_i8(1).negate().unwrap(),
+            &create_integer(-1)
+        ));
         assert!(values_eq(
             &create_f32(1.0).negate().unwrap(),
-            &create_f32(-1.0)
+            &create_f64(-1.0)
         ));
         assert!(values_eq(
             &create_integer(1).negate().unwrap(),
@@ -484,10 +492,9 @@ fn value_negate() {
         assert!(default_string().negate().is_err());
         assert!(default_anon_array_3_u32().negate().is_err());
         assert!(anon_struct_value().negate().is_err());
-        // Enum constant negates through its rep type (default_enum rep is I32).
         assert!(values_eq(
             &create_enum_constant("X", 1).negate().unwrap(),
-            &create_i32(-1)
+            &create_integer(-1)
         ));
     });
 }

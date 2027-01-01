@@ -1,5 +1,5 @@
 use crate::Analysis;
-use crate::errors::SemanticError;
+use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::SymbolInterface;
 use crate::semantics::{Symbol, Type};
 use fpp_core::Spanned;
@@ -44,15 +44,19 @@ fn check_map_entry(a: &Analysis, name: &str, s: &Symbol) -> CheckResult {
 
 /// The value of a framework constant and the location of its value
 /// expression. A constant with no value has had its error reported.
-fn value_of(a: &Analysis, s: &Symbol) -> Option<(BigInt, fpp_core::Span)> {
+fn value_of(a: &Analysis, s: &Symbol) -> SemanticResult<Option<(BigInt, fpp_core::Span)>> {
     let Symbol::Constant(def) = s else {
-        return None;
+        return Ok(None);
     };
-    Some((a.get_big_int_value(def.node_id)?, def.value.span()))
+    if !a.value_map.contains_key(&def.node_id) {
+        return Ok(None);
+    }
+    let v = a.get_big_int_value_checked(def.node_id, def.span())?;
+    Ok(Some((v, def.value.span())))
 }
 
 fn require_nonnegative_integer_constant(a: &Analysis, name: &str, s: &Symbol) -> CheckResult {
-    let Some((v, loc)) = value_of(a, s) else {
+    let Some((v, loc)) = value_of(a, s)? else {
         a.skip("the value of a framework constant");
         return Ok(());
     };
@@ -71,7 +75,7 @@ fn require_nonnegative_integer_constant(a: &Analysis, name: &str, s: &Symbol) ->
 }
 
 fn require_positive_integer_constant(a: &Analysis, name: &str, s: &Symbol) -> CheckResult {
-    let Some((v, loc)) = value_of(a, s) else {
+    let Some((v, loc)) = value_of(a, s)? else {
         a.skip("the value of a framework constant");
         return Ok(());
     };
@@ -90,7 +94,7 @@ fn require_positive_integer_constant(a: &Analysis, name: &str, s: &Symbol) -> Ch
 }
 
 fn require_string_size_constant(a: &Analysis, name: &str, s: &Symbol) -> CheckResult {
-    let Some((v, loc)) = value_of(a, s) else {
+    let Some((v, loc)) = value_of(a, s)? else {
         a.skip("the value of a framework constant");
         return Ok(());
     };

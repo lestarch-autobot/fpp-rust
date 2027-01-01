@@ -6,7 +6,7 @@
 //! package is formatted without a bound: the formatting stops when the
 //! bound is reached, in time and memory proportional to the bound.
 
-use fpp_analysis::semantics::{AnonArrayValue, AnonStructValue, Text, Type, Value};
+use fpp_analysis::semantics::{AnonArrayValue, AnonStructValue, RangeBound, Text, Type, Value};
 use pyo3::PyResult;
 use pyo3::exceptions::PyValueError;
 use std::fmt::{self, Write};
@@ -317,6 +317,15 @@ fn type_parts_within(ty: &Type, room: &mut usize) -> bool {
         Type::Alias(alias) => type_within(&alias.alias_type, room),
         Type::Array(array) => type_within(&array.anon_array.elt_type, room),
         Type::AnonArray(array) => type_within(&array.elt_type, room),
+        Type::Range(range) => {
+            let bound = |bound: &Option<RangeBound>, room: &mut usize| {
+                let value = bound.as_ref().and_then(|bound| bound.value.as_ref());
+                value.is_none_or(|value| value_within(value, room))
+            };
+            type_within(&range.base_type, room)
+                && bound(&range.lower, room)
+                && bound(&range.upper, room)
+        }
         Type::Struct(struct_) => members(&struct_.anon_struct.members, room),
         Type::AnonStruct(struct_) => members(&struct_.members, room),
         Type::PrimitiveInt(_)

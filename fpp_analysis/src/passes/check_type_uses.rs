@@ -5,7 +5,7 @@ use crate::analyzers::use_analyzer::UseAnalyzer;
 use crate::errors::SemanticError;
 use crate::semantics::{
     AbsType, AliasType, AnonArrayType, AnonStructType, ArrayType, EnumType, QualifiedName,
-    StructType, Symbol, SymbolInterface, Type,
+    RangeBound, RangeType, StructType, Symbol, SymbolInterface, Type,
 };
 use fpp_ast::*;
 use fpp_core::Spanned;
@@ -285,6 +285,35 @@ impl<'ast> Visitor<'ast> for CheckTypeUses<'ast> {
                 }
                 a.early();
                 return ControlFlow::Continue(());
+            }
+            TypeNameKind::Range {
+                type_name,
+                lower_kind,
+                lower,
+                upper,
+                upper_kind,
+            } => {
+                self.super_visit(a, Node::TypeName(node))?;
+                let base_type = a
+                    .type_map
+                    .get(&type_name.node_id)
+                    .expect("the type of the node is in the type map")
+                    .clone();
+                // The bounds have no values yet: `CheckExprTypes` checks the
+                // base type and the types of the bounds, and
+                // `FinalizeTypeDefs` computes the values
+                let bound = |kind: &RangeBoundKind, e: &Option<Expr>| {
+                    e.as_ref().map(|e| RangeBound {
+                        kind: *kind,
+                        node: Arc::new(e.clone()),
+                        value: None,
+                    })
+                };
+                Type::Range(Arc::new(RangeType {
+                    base_type,
+                    lower: bound(lower_kind, lower),
+                    upper: bound(upper_kind, upper),
+                }))
             }
             TypeNameKind::String(_) => {
                 self.super_visit(a, Node::TypeName(node))?;

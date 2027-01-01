@@ -1,10 +1,9 @@
 use crate::Analysis;
 use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{
-    AnonStructType, AnonStructValue, Format, IntegerValue, PrimitiveIntegerValue, StructValue,
-    Type, Value,
+    AnonStructType, Format, PrimitiveIntegerValue, RangeBound, RangeType, Type, Value,
 };
-use fpp_ast::{EventThrottle, Expr, FormalParam, IntegerKind, SpecEvent};
+use fpp_ast::{EventThrottle, Expr, ExprKind, FormalParam, IntegerKind, RangeBoundKind, SpecEvent};
 use fpp_core::{Span, Spanned};
 use num_bigint::BigInt;
 use num_traits::ToPrimitive;
@@ -86,67 +85,56 @@ pub struct Throttle {
 
 /// Gets the time interval of an event throttle.
 ///
-/// Returns `None` when the interval expression has no value of the shape
-/// `{ seconds: U32, useconds: U32 }`. That can only happen on an expression
-/// whose error CheckExprTypes already reported, so there is nothing to add here;
-/// the only diagnostics from here are the range checks.
+/// Returns `None` when the interval expression has no value, or a value of
+/// another type. `CheckExprTypes` has reported that.
 fn get_every_interval_value(a: &Analysis, every: &Expr) -> SemanticResult<Option<TimeInterval>> {
-    let loc = every.span();
     let u32_type = Arc::new(Type::PrimitiveInt(IntegerKind::U32));
+    let bound = |n: i32| {
+        Some(RangeBound {
+            kind: RangeBoundKind::Inclusive,
+            node: Arc::new(Expr {
+                node_id: every.node_id,
+                kind: ExprKind::LiteralInt(n.to_string()),
+            }),
+            value: Some(Value::PrimitiveInteger(PrimitiveIntegerValue {
+                value: n.into(),
+                kind: IntegerKind::U32,
+            })),
+        })
+    };
+    let useconds_type = Arc::new(Type::Range(Arc::new(RangeType {
+        base_type: u32_type.clone(),
+        lower: bound(0),
+        upper: bound(999_999),
+    })));
     let interval_type = Arc::new(Type::AnonStruct(AnonStructType {
         members: vec![
-            ("seconds".to_string(), u32_type.clone()),
-            ("useconds".to_string(), u32_type.clone()),
+            ("seconds".to_string(), u32_type),
+            ("useconds".to_string(), useconds_type),
         ],
     }));
     let Some(value) = a.value_map.get(&every.node_id) else {
         a.skip("the value of an event throttle interval");
         return Ok(None);
     };
-    let interval_value = match value.convert(&interval_type) {
-        Some(Value::Struct(StructValue { anon_struct, .. }))
-        | Some(Value::AnonStruct(anon_struct)) => anon_struct,
-        _ => return Ok(None),
-    };
-    let Some(seconds) = get_member(&interval_value, "seconds", u32::MAX as i128, loc)? else {
+    if Type::convert(&value.get_type(), &interval_type).is_err() {
+        return Ok(None);
+    }
+    let value = Analysis::convert_value_to_type(every.span(), value, &interval_type)?;
+    let Value::AnonStruct(interval_value) = value else {
         return Ok(None);
     };
-    let Some(useconds) = get_member(&interval_value, "useconds", 999_999, loc)? else {
+    let member = |name: &str| match interval_value.members.get(name) {
+        Some(Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. })) => value.to_i64(),
+        _ => None,
+    };
+    let (Some(seconds), Some(useconds)) = (member("seconds"), member("useconds")) else {
         return Ok(None);
     };
     Ok(Some(TimeInterval {
-        seconds: seconds as i64,
+        seconds,
         useconds: useconds as i32,
     }))
-}
-
-/// Gets one member of a throttle interval, checking it against its range.
-/// Returns `None` if the member is absent or not an integer; see
-/// [`get_every_interval_value`].
-fn get_member(
-    interval_value: &AnonStructValue,
-    member: &str,
-    max_value: i128,
-    loc: Span,
-) -> SemanticResult<Option<i128>> {
-    let u32_type = Arc::new(Type::PrimitiveInt(IntegerKind::U32));
-    let v = match interval_value
-        .members
-        .get(member)
-        .and_then(|v| v.convert(&u32_type))
-    {
-        Some(Value::PrimitiveInteger(PrimitiveIntegerValue { value, .. }))
-        | Some(Value::Integer(IntegerValue(value))) => value,
-        _ => return Ok(None),
-    };
-    match v.to_i128() {
-        Some(v) if (0..=max_value).contains(&v) => Ok(Some(v)),
-        _ => Err(SemanticError::InvalidIntValue {
-            loc,
-            v: Some(v),
-            msg: format!("{} must be in the range [0, {}]", member, max_value),
-        }),
-    }
 }
 
 /// Checks an event throttle

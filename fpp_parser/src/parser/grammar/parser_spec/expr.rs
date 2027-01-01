@@ -58,13 +58,18 @@ fn expression_ok() {
             "sizeof(U32)",
             "sizeof(string size 10)",
             "sizeof(a.b.c)",
+            "sizeof(U32 in [0, 10])",
+            "1 - -1",
         ],
     );
 }
 
 #[test]
 fn expression_error() {
-    parse_all_error(|p| p.expr_node(), &["a.", "bool"]);
+    parse_all_error(
+        |p| p.expr_node(), // `--` is a single token, not two minus signs
+        &["a.", "bool", "--1", "1--1"],
+    );
 }
 
 #[test]

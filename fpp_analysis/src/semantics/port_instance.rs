@@ -212,7 +212,7 @@ impl PortInstance {
                 Ok(())
             }
         };
-        let priority = a.get_big_int_value_opt(&node.priority);
+        let priority = a.get_big_int_value_opt(&node.priority)?;
         Analysis::check_for_duplicate_parameter(&node.params)?;
         check_ref_params(&node.params)?;
         Ok(InternalPortInstance {
@@ -247,7 +247,7 @@ impl PortInstance {
         // Get the size
         let size = get_array_size(a, &specifier.size)?;
         // Get the priority
-        let priority = a.get_big_int_value_opt(&specifier.priority);
+        let priority = a.get_big_int_value_opt(&specifier.priority)?;
         // Get the type
         let ty = match &specifier.port {
             Some(qid) => match a.use_def_map.get(&qid.id()) {
@@ -368,7 +368,7 @@ impl PortInstance {
             }
         }
         // Get the priority
-        let priority = a.get_big_int_value_opt(&specifier.priority);
+        let priority = a.get_big_int_value_opt(&specifier.priority)?;
         let queue_full = match specifier.kind {
             SpecialPortInstanceKind::ProductRecv => Some(Analysis::get_queue_full(
                 &specifier.queue_full.as_ref().map(|q| q.kind.clone()),

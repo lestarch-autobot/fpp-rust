@@ -61,7 +61,7 @@ topology Topo {
 
     connections C {
 
-        a.out -> b.in
+        a.out -> b.$in
 
     }
 

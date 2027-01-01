@@ -23,13 +23,35 @@ const MAX_DIGITS: usize = 17;
 /// above it as below). Hence the first `n`, from two, for which one of them
 /// rounds back to `value` gives the result.
 pub fn shortest_digits(value: f64) -> (String, i64) {
+    shortest_digits_that(value, |decimal, n| rounds_to(decimal, n, value))
+}
+
+/// The double nearest to the decimal that `java.lang.Float.toString` prints
+/// for a single-precision value, which is the decimal that
+/// [`java_double_to_string`] prints for the result
+pub fn single_as_printed(value: f64) -> f64 {
+    if !value.is_finite() || value == 0.0 {
+        return value;
+    }
+    let single = value.abs() as f32;
+    let (digits, exponent) = shortest_digits_that(f64::from(single), |(digits, exponent), n| {
+        format!("{digits}e{}", exponent - (n as i64 - 1)).parse() == Ok(single)
+    });
+    let scale = exponent - (digits.len() as i64 - 1);
+    format!("{digits}e{scale}")
+        .parse::<f64>()
+        .map_or(value, |v| v.copysign(value))
+}
+
+/// The shortest digits nearest to `value` for which `identifies` holds
+fn shortest_digits_that(value: f64, identifies: impl Fn(Decimal, usize) -> bool) -> (String, i64) {
     let (digits, exponent) = (2..MAX_DIGITS)
         .find_map(|n| {
             let closest = closest_decimal(value, n);
             let candidates = [closest, neighbor(closest, n, 1), neighbor(closest, n, -1)];
             candidates
                 .into_iter()
-                .find(|decimal| rounds_to(*decimal, n, value))
+                .find(|decimal| identifies(*decimal, n))
         })
         .unwrap_or_else(|| closest_decimal(value, MAX_DIGITS));
     let digits = digits.to_string();

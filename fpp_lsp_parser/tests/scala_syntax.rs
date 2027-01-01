@@ -226,7 +226,7 @@ const CASES: &[(TopEntryPoint, &str, bool)] = &[
     ),
     (
         Module,
-        "module M { topology T { instance .M.i\n port p = .M.i.out\n connections C { .M.i.out -> .M.j.in }\n telemetry packets P { packet A group 0 { .M.i.ch } } omit { .M.i.ch2 } } }\n",
+        "module M { topology T { instance .M.i\n port p = .M.i.out\n connections C { .M.i.out -> .M.j.$in }\n telemetry packets P { packet A group 0 { .M.i.ch } } omit { .M.i.ch2 } } }\n",
         true,
     ),
     (

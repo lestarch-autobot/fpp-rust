@@ -121,10 +121,23 @@ impl Type {
             if Type::identical(t1, t2) {
                 return Ok(());
             }
+            // Replace each range type with its base type
+            let range = || match (t1, t2) {
+                (Type::Range(r1), _) => Some(Type::may_be_converted(
+                    Type::underlying_type(&r1.base_type).deref(),
+                    t2,
+                )),
+                (_, Type::Range(r2)) => Some(Type::may_be_converted(
+                    t1,
+                    Type::underlying_type(&r2.base_type).deref(),
+                )),
+                _ => None,
+            };
             numeric()
                 .or_else(string)
                 .or_else(array)
                 .or_else(struct_)
+                .or_else(range)
                 .unwrap_or_else(|| {
                     Err(TypeConversionError::Mismatch {
                         from: Box::new(t1.clone()),
@@ -140,7 +153,7 @@ impl Type {
     pub fn common_type(t1_a: &Arc<Type>, t2_a: &Arc<Type>) -> Option<Arc<Type>> {
         fpp_core::stack::grow(|| {
             let (t1, t2) = (t1_a, t2_a);
-            let rules: [CommonTypeRule; 7] = [
+            let rules: [CommonTypeRule; 8] = [
                 Type::common_type_identical,
                 Type::common_type_alias,
                 Type::common_type_numeric,
@@ -148,6 +161,7 @@ impl Type {
                 Type::common_type_enumeration,
                 Type::common_type_array,
                 Type::common_type_struct,
+                Type::common_type_range,
             ];
             rules.iter().find_map(|rule| rule(t1, t2))
         })
@@ -251,6 +265,15 @@ impl Type {
             }
             (_, Type::AnonArray(anon_array)) => single_anon_array(anon_array, t1),
             (Type::AnonArray(anon_array), _) => single_anon_array(anon_array, t2),
+            _ => None,
+        }
+    }
+
+    /// Replace each range type with its base type
+    fn common_type_range(t1: &Arc<Type>, t2: &Arc<Type>) -> Option<Arc<Type>> {
+        match (t1.deref(), t2.deref()) {
+            (Type::Range(range), _) => Type::common_type(&range.base_type, t2),
+            (_, Type::Range(range)) => Type::common_type(t1, &range.base_type),
             _ => None,
         }
     }

@@ -113,7 +113,10 @@ impl Release {
             | Type::Boolean
             | Type::Integer
             | Type::Abs(_)
-            | Type::Enum(_) => (),
+            | Type::Enum(_)
+            // The base type is a primitive type behind aliases, which are
+            // released by their own `Drop`
+            | Type::Range(_) => (),
         }
     }
 

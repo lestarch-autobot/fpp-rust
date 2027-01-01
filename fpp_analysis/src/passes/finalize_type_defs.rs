@@ -1,15 +1,15 @@
 use crate::Analysis;
 use crate::analyzers::analyzer::Analyzer;
 use crate::analyzers::type_expression_analyzer::TypeExpressionAnalyzer;
-use crate::errors::SemanticError;
-use crate::semantics::StringSize;
+use crate::errors::{SemanticError, SemanticResult};
 use crate::semantics::{
     AliasType, AnonArrayType, AnonStructType, ArrayType, ArrayValue, Format, StructType,
     StructValue, Symbol, Type, Value,
 };
+use crate::semantics::{RangeBound, RangeType, StringSize, SymbolInterface};
 use fpp_ast::{
     AstNode, DefAliasType, DefArray, DefEnum, DefModuleTemplate, DefStruct, Expr, LitString, Node,
-    TemplateParam, TypeName, TypeNameKind, Visitor,
+    RangeBoundKind, TemplateParam, TypeName, TypeNameKind, Visitor,
 };
 use fpp_core::Spanned;
 use num_traits::ToPrimitive;
@@ -107,22 +107,6 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
     ) -> ControlFlow<Self::Break> {
         self.visit_if_needed(a, node, |a| {
             let def = a.interned_def(node);
-            // The size of a string type is not type checked when the type
-            // name is that of an alias. The reference converts its value
-            // with `Analysis.convertValueToType` at this point.
-            if let TypeNameKind::String(Some(size)) = &node.type_name.kind
-                && let Some(v) = a.value_map.get(&size.node_id)
-                && v.convert(&Arc::new(Type::Integer)).is_none()
-            {
-                SemanticError::InvalidType {
-                    loc: size.span(),
-                    msg: format!("cannot convert {} to a numeric type", v.get_type()),
-                    notes: vec![],
-                }
-                .reference_internal_error(format_args!("cannot convert value {v} to type Integer"))
-                .emit();
-                return ControlFlow::Break(());
-            }
             // Visit the referenced type
             let referenced_type = self.type_name_node(a, &node.type_name)?;
             // Update A in the type map
@@ -149,7 +133,7 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
             // Visit the element type of A, to update its members
             let elt_type = self.type_name_node(a, &node.elt_type)?;
             // Update the size and element type in A
-            if a.get_big_int_value(node.size.node_id).is_none() {
+            if !a.value_map.contains_key(&node.size.node_id) {
                 a.skip("the size of an array type");
                 return ControlFlow::Continue(());
             }
@@ -302,7 +286,7 @@ impl<'ast> Visitor<'ast> for FinalizeTypeDefs<'ast> {
             // Compute the sizes
             for member in &node.members {
                 let Some(size) = &member.size else { continue };
-                if a.get_big_int_value(size.node_id).is_none() {
+                if !a.value_map.contains_key(&size.node_id) {
                     continue;
                 }
                 match a.get_array_size(size.node_id, size.span()) {
@@ -462,22 +446,26 @@ impl<'ast> FinalizeTypeDefs<'ast> {
                 },
                 None => None,
             },
-            TypeNameKind::String(Some(size)) => match a.get_big_int_value(size.node_id) {
-                Some(size_v) => match size_v.to_i128() {
-                    Some(size_v) if Type::is_valid_string_size(size_v) => {
-                        let value = Arc::new(a.value_map[&size.node_id].clone());
-                        let size = StringSize {
-                            size: size_v,
-                            value,
-                        };
-                        Some(Arc::new(Type::String(Some(size))))
-                    }
-                    _ => {
-                        SemanticError::InvalidStringSize {
-                            loc: size.span(),
-                            size: size_v,
-                        }
-                        .emit();
+            TypeNameKind::Range {
+                type_name,
+                lower_kind,
+                lower,
+                upper,
+                upper_kind,
+            } => {
+                let base_type = self.finalized_type(a, type_name)?;
+                Some(Self::range_type(
+                    a,
+                    &base_type,
+                    (*lower_kind, lower),
+                    (*upper_kind, upper),
+                )?)
+            }
+            TypeNameKind::String(Some(size)) => match a.value_map.get(&size.node_id) {
+                Some(v) => match Self::string_size(a, size, v) {
+                    Ok(size) => Some(Arc::new(Type::String(Some(size)))),
+                    Err(err) => {
+                        err.emit();
                         return ControlFlow::Break(());
                     }
                 },
@@ -495,6 +483,88 @@ impl<'ast> FinalizeTypeDefs<'ast> {
             None => a.unknown_type(node.span()),
         };
         ControlFlow::Continue(ty)
+    }
+
+    /// Computes the size of a string type from the value `v` of its size
+    /// expression: a value of `FwSizeStoreType` that fits in an `i32`
+    fn string_size(a: &Analysis, size: &Expr, v: &Value) -> SemanticResult<StringSize> {
+        let store_type = a
+            .framework_definitions
+            .type_map
+            .get("FwSizeStoreType")
+            .and_then(|symbol| a.type_map.get(&symbol.node()))
+            .map_or_else(|| Arc::new(Type::Integer), Type::underlying_type);
+        let loc = size.span();
+        let converted = Analysis::convert_value_to_type(loc, v, &store_type)?;
+        let size_v = converted.as_integer().unwrap_or_default();
+        match size_v.to_i128() {
+            Some(n) if Type::is_valid_string_size(n) => Ok(StringSize {
+                size: n,
+                value: Arc::new(v.clone()),
+            }),
+            _ => Err(SemanticError::InvalidStringSize { loc, size: size_v }),
+        }
+    }
+
+    /// Computes the values of the bounds of a range type, converted to the
+    /// base type, and checks that the range has a value (spec, Type Names,
+    /// Range Type Names)
+    fn range_type(
+        a: &mut Analysis,
+        base_type: &Arc<Type>,
+        lower: (RangeBoundKind, &Option<Expr>),
+        upper: (RangeBoundKind, &Option<Expr>),
+    ) -> ControlFlow<(), Arc<Type>> {
+        // `CheckExprTypes` reported another base type
+        let is_valid_base = matches!(
+            Type::underlying_type(base_type).deref(),
+            Type::PrimitiveInt(_) | Type::Float(_)
+        );
+        let bound = |(kind, e): (RangeBoundKind, &Option<Expr>)| -> SemanticResult<_> {
+            let Some(e) = e else { return Ok(None) };
+            let value = match a.value_map.get(&e.node_id) {
+                Some(v) if is_valid_base && Type::convert(&v.get_type(), base_type).is_ok() => {
+                    Some(Analysis::convert_value_to_type(e.span(), v, base_type)?)
+                }
+                _ => None,
+            };
+            Ok(Some(RangeBound {
+                kind,
+                node: Arc::new(e.clone()),
+                value,
+            }))
+        };
+        let range = bound(lower).and_then(|lower| {
+            let range = RangeType {
+                base_type: base_type.clone(),
+                lower,
+                upper: bound(upper)?,
+            };
+            // The default value of a range that has values is one of them
+            let first = range.lower.as_ref().or(range.upper.as_ref());
+            match first {
+                Some(bound)
+                    if is_valid_base
+                        && !range
+                            .default_value()
+                            .is_some_and(|v| range.is_valid_value(&v)) =>
+                {
+                    Err(SemanticError::InvalidType {
+                        loc: bound.node.span(),
+                        msg: format!("range type {range} contains no values"),
+                        notes: vec![],
+                    })
+                }
+                _ => Ok(range),
+            }
+        });
+        match range {
+            Ok(range) => ControlFlow::Continue(Arc::new(Type::Range(Arc::new(range)))),
+            Err(err) => {
+                err.emit();
+                ControlFlow::Break(())
+            }
+        }
     }
 
     /// Computes a default value for a definition of type `ty`. The value of the

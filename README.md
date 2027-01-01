@@ -4,7 +4,8 @@ A native Rust implementation of [FPP (F Prime Prime)](https://github.com/nasa/fp
 the modeling language of NASA's [F Prime](https://github.com/nasa/fprime) flight
 software framework. The goal is a drop-in replacement for the `nasa/fpp` tools
 that produces byte-identical output and runs much faster. Where it stands
-against that goal, at nasa/fpp `8677d76` (`v4.0.0a3`):
+against that goal, at nasa/fpp `6bad79f` (the branch `range-types-default`, on the way to
+v4.0.0; [docs/V4.md](docs/V4.md)):
 
 - In an F Prime build (framework, Ref, FppTest and their unit-test builds at
   nasa/fprime `93b672bac7`, the one pin of `scripts/fprime/pins.sh`) every
@@ -126,7 +127,7 @@ Azerbaijani). On Linux the locale of the environment decides. See
 ## Reference
 
 The behavior to match is `nasa/fpp` at commit
-`8677d76b3ae48669e0c698349f4e3f838b1e9595` (the `reference/fpp` submodule).
+`6bad79fb99ee5ffa432bcd2df2404a53e35cda5c` (the `reference/fpp` submodule).
 
 ## License
 

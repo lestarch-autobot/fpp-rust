@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 mod convert;
 pub use convert::*;
+mod range;
+pub use range::*;
 mod serialized_size;
 pub use serialized_size::*;
 
@@ -75,6 +77,8 @@ pub enum Type {
     Struct(Arc<StructType>),
     /// An anonymous struct type
     AnonStruct(AnonStructType),
+    /// A range type
+    Range(Arc<RangeType>),
 }
 
 impl Type {
@@ -116,6 +120,7 @@ impl Type {
                     arr.size?,
                 ))),
                 Type::Enum(ty) => ty.default.clone().map(Value::EnumConstant),
+                Type::Range(ty) => ty.default_value(),
                 Type::Struct(def) => Some(Value::Struct(def.default.clone()?)),
                 Type::AnonStruct(struct_) => {
                     let mut members = vec![];
@@ -202,7 +207,8 @@ impl Type {
     /// Is this type convertible to a numeric type?
     pub fn is_convertible_to_numeric(&self) -> bool {
         match self {
-            Type::Enum(_) => true,
+            Type::Enum(_) | Type::Range(_) => true,
+            Type::Alias(ty) => Type::underlying_type(&ty.alias_type).is_convertible_to_numeric(),
             _ => self.is_numeric(),
         }
     }
@@ -212,7 +218,7 @@ impl Type {
         match self {
             Type::String(_) => true,
             Type::Boolean => true,
-            Type::Enum(_) => true,
+            Type::Enum(_) | Type::Range(_) => true,
             _ => self.is_numeric(),
         }
     }
@@ -254,6 +260,7 @@ impl Type {
                             .all(|(_, member)| member.is_displayable_but_for(seen))
                 }
                 Type::AnonStruct(_) => false,
+                Type::Range(_) => true,
             }
         })
     }
@@ -336,6 +343,7 @@ impl Type {
                 IntegerKind::I64 | IntegerKind::U64 => 8,
             }),
             Type::Enum(ty) => Type::PrimitiveInt(ty.rep_type).primitive_serialized_size(),
+            Type::Range(ty) => ty.base_type.primitive_serialized_size(),
             _ => None,
         })
     }
@@ -372,6 +380,7 @@ impl Type {
                 None => write!(f, "array of {}", anon_arr.elt_type),
             },
             Type::Enum(ty) => write!(f, "enum {}", ty.node.name.data),
+            Type::Range(ty) => Display::fmt(ty, f),
             Type::Struct(ty) => write!(f, "struct {}", ty.node.name.data),
             Type::AnonStruct(anon_struct) => match anon_struct.members.len() {
                 0 => f.write_str("{ }"),

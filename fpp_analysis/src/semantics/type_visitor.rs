@@ -1,6 +1,7 @@
 use crate::semantics::StringSize;
 use crate::semantics::{
-    AbsType, AliasType, AnonArrayType, AnonStructType, ArrayType, EnumType, StructType, Type,
+    AbsType, AliasType, AnonArrayType, AnonStructType, ArrayType, EnumType, RangeType, StructType,
+    Type,
 };
 use fpp_ast::{FloatKind, IntegerKind};
 use std::sync::Arc;
@@ -55,6 +56,10 @@ pub(crate) trait TypeVisitor {
         self.default(input, &Type::Integer)
     }
 
+    fn range(&self, input: Self::In<'_>, t: &Arc<RangeType>) -> Self::Out {
+        self.default(input, &Type::Range(t.clone()))
+    }
+
     fn primitive_int(&self, input: Self::In<'_>, kind: IntegerKind) -> Self::Out {
         self.default(input, &Type::PrimitiveInt(kind))
     }
@@ -84,6 +89,7 @@ pub(crate) trait TypeVisitor {
             Type::Float(kind) => self.float(input, *kind),
             Type::Integer => self.integer(input),
             Type::PrimitiveInt(kind) => self.primitive_int(input, *kind),
+            Type::Range(t) => self.range(input, t),
             Type::String(size) => self.string(input, size),
             Type::Struct(t) => self.struct_(input, t),
         }
