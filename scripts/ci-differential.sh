@@ -27,19 +27,16 @@ cli)
     done
     # The syntax of the workflow files: an invalid file never runs and
     # reports nothing
-    curl -fsSL --retry 5 -o target/actionlint.tar.gz \
-        https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
-    echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  target/actionlint.tar.gz" | sha256sum -c -
-    mkdir -p target/actionlint
-    tar -xzf target/actionlint.tar.gz -C target/actionlint actionlint
+    scripts/test-fetch-actionlint.sh
+    actionlint=$(scripts/fetch-actionlint.sh)
     # ... and the scripts in them: shellcheck at the level of the line above
     # (its info-level notes are not failures), pyflakes for the Python steps
     python3 -m pip install -q pyflakes==3.2.0
-    SHELLCHECK_OPTS='-S warning' target/actionlint/actionlint \
+    SHELLCHECK_OPTS='-S warning' "$actionlint" \
         -ignore 'label "macos-15-intel" is unknown'
     # The lint itself: it rejects planted workflows, with shellcheck and
     # pyflakes at work (actionlint skips their checks when they are missing)
-    scripts/test-workflow-lint.sh target/actionlint/actionlint
+    scripts/test-workflow-lint.sh "$actionlint"
     # The Python scripts of the repository: undefined names, unused imports
     # (every Python file of the repository: actionlint only sees Python that
     # is inline in a workflow; the one file left out re-exports the native
